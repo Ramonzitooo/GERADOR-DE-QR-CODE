@@ -1,0 +1,19 @@
+{
+  "border": {
+    "none": { "value": "0px", "type": "borderWidth" },
+    "sm": { "value": "2px", "type": "borderWidth" },
+    "base": { "value": "3px", "type": "borderWidth" },
+    "lg": { "value": "4px", "type": "borderWidth" }
+  },
+  "shadow": {
+    "none": { "value": "none", "type": "boxShadow" },
+    "sm": { "value": "2px 2px 0 var(--shadow-col)", "type": "boxShadow" },
+    "base": { "value": "4px 4px 0 var(--shadow-col)", "type": "boxShadow" },
+    "lg": { "value": "6px 6px 0 var(--shadow-col)", "type": "boxShadow" },
+    "xl": { "value": "8px 8px 0 var(--shadow-col)", "type": "boxShadow" }
+  },
+  "transition": {
+    "fast": { "value": "0.07s ease-out", "type": "time" },
+    "base": { "value": "0.14s ease-out", "type": "time" }
+  }
+}

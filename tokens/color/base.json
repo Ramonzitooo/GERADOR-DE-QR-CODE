@@ -1,0 +1,44 @@
+{
+  "color": {
+    "base": {
+      "black": { "value": "#0C0C0C", "type": "color" },
+      "white": { "value": "#FFFFFF", "type": "color" },
+      "offWhite": { "value": "#F4F4EF", "type": "color" },
+      "darkSurface": { "value": "#191919", "type": "color" },
+      "darkSurface2": { "value": "#242424", "type": "color" },
+      "lightSurface2": { "value": "#EBEBDF", "type": "color" },
+      "gray": {
+        "100": { "value": "#F1F5F9", "type": "color" },
+        "200": { "value": "#E2E8F0", "type": "color" },
+        "400": { "value": "#94A3B8", "type": "color" },
+        "500": { "value": "#545450", "type": "color" },
+        "600": { "value": "#9E9E96", "type": "color" },
+        "800": { "value": "#3A3A3A", "type": "color" },
+        "900": { "value": "#1E293B", "type": "color" }
+      },
+      "brand": {
+        "whatsapp": { "value": "#25D366", "type": "color" },
+        "whatsappDark": { "value": "#075E54", "type": "color" },
+        "pix": { "value": "#32BCAD", "type": "color" },
+        "pixDark": { "value": "#1B6B63", "type": "color" },
+        "cyber": { "value": "#A855F7", "type": "color" },
+        "industrial": { "value": "#FACC15", "type": "color" },
+        "url": { "value": "#00CFFF", "type": "color" },
+        "vcard": { "value": "#A78BFA", "type": "color" },
+        "event": { "value": "#F43F5E", "type": "color" },
+        "email": { "value": "#FB923C", "type": "color" },
+        "sms": { "value": "#F472B6", "type": "color" },
+        "tel": { "value": "#60A5FA", "type": "color" },
+        "geo": { "value": "#34D399", "type": "color" }
+      },
+      "feedback": {
+        "errorLight": { "value": "#E53535", "type": "color" },
+        "errorDark": { "value": "#F87171", "type": "color" },
+        "successLight": { "value": "#15803D", "type": "color" },
+        "successDark": { "value": "#4ADE80", "type": "color" },
+        "warnLight": { "value": "#B45309", "type": "color" },
+        "warnDark": { "value": "#FBBF24", "type": "color" }
+      }
+    }
+  }
+}

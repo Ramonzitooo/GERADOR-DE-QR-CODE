@@ -1,5 +1,11 @@
-# Dependencies
+# Dependencies & Build
 node_modules/
+dist/
+build/
+
+# Secrets & Environment
+.env*
+!.env.example
 
 # OS
 .DS_Store
@@ -9,5 +15,14 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Logs
-*.log
+# AI Studio & Local Artifacts
+.aistudio/
+studio/.aistudio/
+.claude/
+
+# Backups e temporários
+*.bak
+*.tmp
+
+# Scripts locais
+atualizar_github.bat

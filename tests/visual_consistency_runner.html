@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR PRO — Runner de Consistência Visual & Design Responsivo (@Design-QA)</title>
+    <style>
+        :root {
+            --bg: #0C0C0C;
+            --surface: #191919;
+            --surface-2: #242424;
+            --border: #3A3A3A;
+            --fg: #F4F4EF;
+            --accent: #25D366;
+            --danger: #EF4444;
+            --warning: #F59E0B;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            padding: 1.5rem;
+            line-height: 1.5;
+        }
+        header {
+            margin-bottom: 1.5rem;
+            border-bottom: 2px solid var(--border);
+            padding-bottom: 1rem;
+        }
+        h1 {
+            color: var(--accent);
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+            margin-bottom: 0.25rem;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin: 1.25rem 0;
+        }
+        .stat-card {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            padding: 1rem;
+            font-weight: 700;
+        }
+        .stat-val { font-size: 1.8rem; line-height: 1; margin-top: 0.35rem; }
+        .stat-pass { color: var(--accent); }
+        .stat-fail { color: var(--danger); }
+        .stat-warn { color: var(--warning); }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--surface);
+            border: 2px solid var(--border);
+            margin-top: 1rem;
+        }
+        th, td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+            font-size: 0.88rem;
+        }
+        th {
+            background: var(--surface-2);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            font-weight: 800;
+            font-size: 0.75rem;
+            border-radius: 2px;
+        }
+        .badge-pass { background: #15803D; color: #FFF; }
+        .badge-fail { background: #B91C1C; color: #FFF; }
+        .badge-warn { background: #B45309; color: #FFF; }
+
+        .viewport-previews {
+            display: flex;
+            gap: 1rem;
+            overflow-x: auto;
+            margin-top: 2rem;
+            padding-bottom: 1rem;
+        }
+        .preview-box {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            padding: 0.75rem;
+            flex-shrink: 0;
+        }
+        .preview-title {
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--accent);
+            text-transform: uppercase;
+        }
+        iframe {
+            border: 2px solid var(--border);
+            background: #FFF;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🎨 Runner de Consistência Visual (@Design-QA)</h1>
+        <p style="color:#A3A3A3; font-size:0.9rem;">
+            Auditoria automatizada de alinhamento, colisões, alvos de toque e vazamento lateral em 5 resoluções críticas.
+        </p>
+    </header>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div>RESOLUÇÕES TESTADAS</div>
+            <div class="stat-val" id="totalViewports">5</div>
+        </div>
+        <div class="stat-card">
+            <div>TOTAL DE VERIFICAÇÕES</div>
+            <div class="stat-val" id="totalChecks">0</div>
+        </div>
+        <div class="stat-card">
+            <div>TESTES APROVADOS</div>
+            <div class="stat-val stat-pass" id="passedChecks">0</div>
+        </div>
+        <div class="stat-card">
+            <div>FALHAS / SOBREPOSIÇÕES</div>
+            <div class="stat-val stat-fail" id="failedChecks">0</div>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Viewport</th>
+                <th>Resolução</th>
+                <th>Dispositivo</th>
+                <th>Overflow Horizontal</th>
+                <th>Alvos de Toque (WCAG)</th>
+                <th>Colisão de Botões</th>
+                <th>Status Geral</th>
+            </tr>
+        </thead>
+        <tbody id="matrixBody"></tbody>
+    </table>
+
+    <h2 style="font-size:1.1rem; margin-top:2rem; text-transform:uppercase; color:var(--accent);">
+        👁️ Pré-Visualizações em Tempo Real dos Viewports
+    </h2>
+    <div class="viewport-previews" id="previewsContainer"></div>
+
+    <script>
+        const VIEWPORTS = [
+            { id: 'vp360', name: 'Mobile Entrada', w: 360, h: 640, device: 'Xiaomi / Android Compacto' },
+            { id: 'vp390', name: 'Mobile Padrão', w: 390, h: 844, device: 'iPhone 14 / Telas Padrão' },
+            { id: 'vp412', name: 'Phablet Long', w: 412, h: 915, device: 'Samsung Galaxy / Pixel' },
+            { id: 'vp768', name: 'Tablet', w: 768, h: 1024, device: 'iPad / Tablets' },
+            { id: 'vp1280', name: 'Desktop', w: 1280, h: 800, device: 'Notebook / Desktop' }
+        ];
+
+        let totalChecksCount = 0;
+        let passedChecksCount = 0;
+        let failedChecksCount = 0;
+
+        const previewsContainer = document.getElementById('previewsContainer');
+        const matrixBody = document.getElementById('matrixBody');
+
+        VIEWPORTS.forEach(vp => {
+            // Container preview
+            const box = document.createElement('div');
+            box.className = 'preview-box';
+            box.innerHTML = `
+                <div class="preview-title">${vp.name} (${vp.w} × ${vp.h}) — ${vp.device}</div>
+                <iframe id="frame_${vp.id}" src="../src/qr-pro.html" style="width:${vp.w}px; height:450px;"></iframe>
+            `;
+            previewsContainer.appendChild(box);
+
+            const iframe = box.querySelector('iframe');
+            iframe.onload = () => auditViewport(vp, iframe);
+        });
+
+        function auditViewport(vp, iframe) {
+            try {
+                const doc = iframe.contentDocument || iframe.contentWindow.document;
+                const win = iframe.contentWindow;
+
+                // 1. Checar Overflow Horizontal
+                const scrollW = doc.documentElement.scrollWidth || doc.body.scrollWidth;
+                const clientW = doc.documentElement.clientWidth || doc.body.clientWidth;
+                const hasHorizontalOverflow = scrollW > clientW + 2; // tolerância 2px
+                totalChecksCount++;
+                if (!hasHorizontalOverflow) passedChecksCount++; else failedChecksCount++;
+
+                // 2. Checar Alvos de Toque em Botões (Conformidade WCAG 2.5.8 Target Size)
+                const buttons = doc.querySelectorAll('button:not([style*="display:none"]):not(.sr-only)');
+                let smallButtonsCount = 0;
+                buttons.forEach(btn => {
+                    const rect = btn.getBoundingClientRect();
+                    // Para mobile (< 640px), botões interativos devem respeitar área mínima de toque
+                    if (vp.w < 640 && rect.width > 0 && rect.height > 0) {
+                        if (rect.height < 36 || rect.width < 36) {
+                            smallButtonsCount++;
+                        }
+                    }
+                });
+                const touchPass = smallButtonsCount === 0;
+                totalChecksCount++;
+                if (touchPass) passedChecksCount++; else failedChecksCount++;
+
+                // 3. Checar Colisões entre Botões da Barra Superior
+                const topBtns = Array.from(doc.querySelectorAll('.top-bar button:not([style*="display:none"])'));
+                let overlapsCount = 0;
+                for (let i = 0; i < topBtns.length; i++) {
+                    for (let j = i + 1; j < topBtns.length; j++) {
+                        const r1 = topBtns[i].getBoundingClientRect();
+                        const r2 = topBtns[j].getBoundingClientRect();
+                        if (r1.width > 0 && r2.width > 0) {
+                            const overlap = !(r1.right < r2.left || r1.left > r2.right || r1.bottom < r2.top || r1.top > r2.bottom);
+                            if (overlap) overlapsCount++;
+                        }
+                    }
+                }
+                const overlapPass = overlapsCount === 0;
+                totalChecksCount++;
+                if (overlapPass) passedChecksCount++; else failedChecksCount++;
+
+                // Montar Linha na Tabela
+                const tr = document.createElement('tr');
+                const allGood = !hasHorizontalOverflow && touchPass && overlapPass;
+
+                tr.innerHTML = `
+                    <td><strong>${vp.name}</strong></td>
+                    <td style="font-family:monospace">${vp.w} × ${vp.h}</td>
+                    <td>${vp.device}</td>
+                    <td><span class="badge ${!hasHorizontalOverflow ? 'badge-pass' : 'badge-fail'}">${!hasHorizontalOverflow ? 'ZERO OVERFLOW' : 'VAZAMENTO (' + (scrollW - clientW) + 'px)'}</span></td>
+                    <td><span class="badge ${touchPass ? 'badge-pass' : 'badge-warn'}">${touchPass ? 'ADEQUADO' : smallButtonsCount + ' PEQUENOS'}</span></td>
+                    <td><span class="badge ${overlapPass ? 'badge-pass' : 'badge-fail'}">${overlapPass ? 'SEM COLISÃO' : overlapsCount + ' SOBREPOSTOS'}</span></td>
+                    <td><span class="badge ${allGood ? 'badge-pass' : 'badge-fail'}">${allGood ? 'APROVADO' : 'AJUSTE NECESSÁRIO'}</span></td>
+                `;
+                matrixBody.appendChild(tr);
+
+                // Atualizar Placar
+                document.getElementById('totalChecks').textContent = totalChecksCount;
+                document.getElementById('passedChecks').textContent = passedChecksCount;
+                document.getElementById('failedChecks').textContent = failedChecksCount;
+
+            } catch (e) {
+                console.error('Erro na auditoria do viewport', vp.name, e);
+            }
+        }
+    </script>
+</body>
+</html>

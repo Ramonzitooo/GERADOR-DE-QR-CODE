@@ -1,0 +1,32 @@
+{
+  "color": {
+    "semantic": {
+      "light": {
+        "bg": { "value": "{color.base.offWhite}", "type": "color" },
+        "surface": { "value": "{color.base.white}", "type": "color" },
+        "surface2": { "value": "{color.base.lightSurface2}", "type": "color" },
+        "fg": { "value": "{color.base.black}", "type": "color" },
+        "fg2": { "value": "{color.base.gray.800}", "type": "color" },
+        "fgMuted": { "value": "{color.base.gray.500}", "type": "color" },
+        "border": { "value": "{color.base.black}", "type": "color" },
+        "shadow": { "value": "{color.base.black}", "type": "color" },
+        "error": { "value": "{color.base.feedback.errorLight}", "type": "color" },
+        "success": { "value": "{color.base.feedback.successLight}", "type": "color" },
+        "warn": { "value": "{color.base.feedback.warnLight}", "type": "color" }
+      },
+      "dark": {
+        "bg": { "value": "{color.base.black}", "type": "color" },
+        "surface": { "value": "{color.base.darkSurface}", "type": "color" },
+        "surface2": { "value": "{color.base.darkSurface2}", "type": "color" },
+        "fg": { "value": "{color.base.offWhite}", "type": "color" },
+        "fg2": { "value": "{color.base.gray.200}", "type": "color" },
+        "fgMuted": { "value": "{color.base.gray.600}", "type": "color" },
+        "border": { "value": "{color.base.offWhite}", "type": "color" },
+        "shadow": { "value": "{color.base.black}", "type": "color" },
+        "error": { "value": "{color.base.feedback.errorDark}", "type": "color" },
+        "success": { "value": "{color.base.feedback.successDark}", "type": "color" },
+        "warn": { "value": "{color.base.feedback.warnDark}", "type": "color" }
+      }
+    }
+  }
+}
