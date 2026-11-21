@@ -101,15 +101,23 @@
         const tbody = document.getElementById('testResultsBody');
         const frame = document.getElementById('appFrame');
 
+        function escHtml(s) {
+            return String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
         function recordTest(id, module, description, passed, details = '') {
             results.push({ id, module, description, passed, details });
             const tr = document.createElement('tr');
             tr.innerHTML = `
-                <td>${id}</td>
-                <td><strong>${module}</strong></td>
-                <td>${description}</td>
+                <td>${escHtml(id)}</td>
+                <td><strong>${escHtml(module)}</strong></td>
+                <td>${escHtml(description)}</td>
                 <td><span class="badge ${passed ? 'badge-pass' : 'badge-fail'}">${passed ? 'PASS' : 'FAIL'}</span></td>
-                <td style="font-family:monospace; font-size:0.8rem; color:${passed ? '#86EFAC' : '#FCA5A5'}">${details}</td>
+                <td style="font-family:monospace; font-size:0.8rem; color:${passed ? '#86EFAC' : '#FCA5A5'}">${escHtml(details)}</td>
             `;
             tbody.appendChild(tr);
 
@@ -136,7 +144,8 @@
                         amount: '50.00',
                         txid: 'PRO123'
                     });
-                    const hasCrc = /6304[A-F0-9]{4}$/i.test(pix);
+                    const expectedCrc = typeof win.crc16 === 'function' ? win.crc16(pix.slice(0, -4)) : pix.slice(-4);
+                    const hasCrc = /6304[A-F0-9]{4}$/i.test(pix) && pix.slice(-4) === expectedCrc;
                     recordTest(1, 'Protocolo PIX', 'Geração de payload EMV com CRC16 válido', hasCrc, `Payload final termina com CRC16 válido: ${pix.slice(-8)}`);
                 } catch(e) {
                     recordTest(1, 'Protocolo PIX', 'Geração de payload EMV', false, e.message);
@@ -232,15 +241,17 @@
                 try {
                     const dummyContact = {
                         fullName: 'Mariana Duarte',
-                        role: 'Diretora de Arte',
+                        jobTitle: 'Diretora de Arte',
                         company: 'Studio Neo',
                         phone: '+55 11 98888-2222',
                         email: 'mariana@studio.com',
-                        theme: 'brutalist-light'
+                        website: 'studioneo.com.br',
+                        cardTheme: 'brutalist-light',
+                        qrTarget: 'vcard'
                     };
                     const dummyQrSvg = '<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#000"/></svg>';
                     const cardSvg = win.renderBusinessCardSvg(dummyContact, dummyQrSvg, true);
-                    const isCardSvgValid = cardSvg.includes('viewBox="0 0 1135 663"') && cardSvg.includes('Mariana Duarte') && cardSvg.includes('STUDIO NEO');
+                    const isCardSvgValid = cardSvg.includes('viewBox="0 0 1135 663"') && cardSvg.includes('Mariana Duarte') && cardSvg.includes('Diretora de Arte') && cardSvg.includes('STUDIO NEO');
                     recordTest(14, 'Studio de Cartões', 'Geração de SVG 90x50mm com sangria 3mm (1135x663px) e marcas de corte', isCardSvgValid, 'Dimensões exatas de gráfica profissional @ 300 DPI');
                 } catch(e) {
                     recordTest(14, 'Studio de Cartões', 'Geração de SVG 90x50mm com sangria', false, e.message);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   QrCode,
   ScanLine,
@@ -8,27 +8,12 @@ import {
   Sun,
   Moon,
   Copy,
-  Download,
-  Archive,
-  Upload,
-  Trash2,
   Check,
   Sparkles,
-  Eye,
-  EyeOff,
   HelpCircle,
-  X,
-  MessageSquare,
-  Link as LinkIcon,
-  Landmark,
-  Wifi,
-  UserSquare2,
-  Calendar,
-  Mail,
-  MessageCircle,
-  Phone,
-  MapPin,
-  FileText,
+  AlertTriangle,
+  Info,
+  XCircle,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
@@ -42,6 +27,7 @@ import {
 } from './utils/qrEngine';
 import {
   QRProtocolType,
+  BusinessCardContact,
   buildWhatsappUrl,
   isSafeUrlScheme,
   buildPix,
@@ -65,51 +51,24 @@ import {
 import { ScannerView } from './components/ScannerView';
 import { HistoryView, HistoryRecord } from './components/HistoryView';
 import { BusinessCardStudio } from './components/BusinessCardStudio';
+import { ModalDialog } from './components/ModalDialog';
+import { ProtocolForm, PROTOCOL_TABS } from './components/ProtocolForm';
+import { StyleCustomizer } from './components/StyleCustomizer';
+import { PreviewStage } from './components/PreviewStage';
+import { BatchView } from './components/BatchView';
+import { svgToPngBlob, triggerDownload, copyTextSafe } from './lib/exportUtils';
 
 type AppWorkspaceMode = 'generator' | 'cards' | 'scanner' | 'history' | 'batch';
+type ToastType = 'info' | 'success' | 'warning' | 'error';
 
-interface GeneratedBatchItem {
+export interface GeneratedBatchItem {
   name: string;
   label: string;
   payload: string;
   svgData: string;
+  bgColor: string;
+  transparentBg: boolean;
 }
-
-const PROTOCOL_TABS: {
-  id: QRProtocolType;
-  label: string;
-  accent: string;
-  batch: boolean;
-  icon: React.FC<{ className?: string }>;
-}[] = [
-  { id: 'whatsapp', label: 'WhatsApp', accent: '#25D366', batch: true, icon: MessageSquare },
-  { id: 'url', label: 'URL / Link', accent: '#00CFFF', batch: true, icon: LinkIcon },
-  { id: 'pix', label: 'PIX Bacen', accent: '#32BCAD', batch: false, icon: Landmark },
-  { id: 'vcard', label: 'vCard', accent: '#A78BFA', batch: false, icon: UserSquare2 },
-  { id: 'wifi', label: 'Wi-Fi', accent: '#FACC15', batch: false, icon: Wifi },
-  { id: 'event', label: 'Evento', accent: '#F43F5E', batch: false, icon: Calendar },
-  { id: 'email', label: 'E-mail', accent: '#FB923C', batch: true, icon: Mail },
-  { id: 'sms', label: 'SMS', accent: '#F472B6', batch: true, icon: MessageCircle },
-  { id: 'tel', label: 'Telefone', accent: '#60A5FA', batch: true, icon: Phone },
-  { id: 'geo', label: 'Local / GPS', accent: '#34D399', batch: false, icon: MapPin },
-  { id: 'text', label: 'Texto Livre', accent: '#94A3B8', batch: true, icon: FileText },
-];
-
-const STYLE_PRESETS: {
-  id: string;
-  name: string;
-  fg: string;
-  bg: string;
-  moduleStyle: ModuleStyle;
-  eyeStyle: EyeStyle;
-}[] = [
-  { id: 'classic', name: 'Clássico', fg: '#000000', bg: '#FFFFFF', moduleStyle: 'square', eyeStyle: 'square' },
-  { id: 'whatsapp', name: 'Zap Verde', fg: '#075E54', bg: '#FFFFFF', moduleStyle: 'rounded', eyeStyle: 'rounded' },
-  { id: 'pix', name: 'PIX Ciano', fg: '#1B6B63', bg: '#FFFFFF', moduleStyle: 'dots', eyeStyle: 'circle' },
-  { id: 'cyber', name: 'Violeta', fg: '#A855F7', bg: '#0C0C0C', moduleStyle: 'dots', eyeStyle: 'circle' },
-  { id: 'industrial', name: 'Industrial', fg: '#0C0C0C', bg: '#FACC15', moduleStyle: 'square', eyeStyle: 'square' },
-  { id: 'minimal', name: 'Grafite', fg: '#1E293B', bg: '#F8FAFC', moduleStyle: 'rounded', eyeStyle: 'square' },
-];
 
 const WHATSAPP_SUGGESTIONS = [
   'Olá! Escaneie seu cartão de visita e gostaria de conversar.',
@@ -119,6 +78,150 @@ const WHATSAPP_SUGGESTIONS = [
 ];
 
 const HISTORY_STORAGE_KEY = 'qrpro_history_v1';
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
+const MAX_BATCH_ITEMS = 5000;
+
+function loadHistoryRecords(): HistoryRecord[] {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is HistoryRecord =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              typeof item.payload === 'string' &&
+              typeof item.type === 'string'
+          )
+      )
+      .map((item) => ({
+        id: item.id,
+        type: item.type,
+        source: item.source === 'scan' ? 'scan' : 'gen',
+        label: String(item.label || item.type),
+        payload: item.payload,
+        timestamp: Number.isFinite(Number(item.timestamp)) ? Number(item.timestamp) : Date.now(),
+      }));
+  } catch {
+    return [];
+  }
+}
+
+function parseStrictGeoCoordinate(raw: string, min: number, max: number): number | null {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(trimmed)) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < min || num > max) return null;
+  return num;
+}
+
+function normalizeTelPayload(rawDigits: string): string {
+  const digits = rawDigits.replace(/\D/g, '');
+  if ((digits.length === 10 || digits.length === 11) && !digits.startsWith('55')) {
+    return `tel:+55${digits}`;
+  }
+  return `tel:+${digits}`;
+}
+
+const LazyBatchCard: React.FC<{
+  item: GeneratedBatchItem;
+  pngRes: number;
+  eager: boolean;
+  onCopy: (payload: string) => void;
+  onDownloadPngError: () => void;
+}> = ({ item, pngRes, eager, onCopy, onDownloadPngError }) => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [isVisible, setIsVisible] = useState(eager);
+
+  useEffect(() => {
+    if (isVisible) return;
+    const el = cardRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isVisible]);
+
+  return (
+    <div ref={cardRef} className="brutal-card p-4 flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono-tabular text-xs font-bold truncate" title={item.label}>
+          {item.label}
+        </span>
+        <button
+          type="button"
+          onClick={() => onCopy(item.payload)}
+          title="Copiar payload"
+          aria-label={`Copiar payload de ${item.label}`}
+          className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] flex items-center justify-center shrink-0"
+        >
+          <Copy className="w-4 h-4" />
+        </button>
+      </div>
+
+      {isVisible ? (
+        <div
+          className="p-3 bg-white border border-[#0C0C0C] flex items-center justify-center min-h-[170px] [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-w-[170px]"
+          dangerouslySetInnerHTML={{ __html: item.svgData }}
+        />
+      ) : (
+        <div className="p-3 bg-[var(--surface-2)] border border-[#0C0C0C] flex items-center justify-center min-h-[170px] font-mono-tabular text-xs text-[var(--fg-muted)]">
+          Carregando vetor...
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-2 mt-auto">
+        <button
+          type="button"
+          onClick={() => {
+            const blob = new Blob([item.svgData], {
+              type: 'image/svg+xml;charset=utf-8',
+            });
+            triggerDownload(URL.createObjectURL(blob), `${item.name}.svg`);
+          }}
+          aria-label={`Baixar SVG de ${item.label}`}
+          className="brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase bg-[var(--surface)]"
+        >
+          .SVG
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              const blob = await svgToPngBlob(item.svgData, {
+                width: pngRes,
+                backgroundColor: item.bgColor,
+                transparentBg: item.transparentBg,
+              });
+              triggerDownload(URL.createObjectURL(blob), `${item.name}.png`);
+            } catch {
+              onDownloadPngError();
+            }
+          }}
+          aria-label={`Baixar PNG de ${item.label}`}
+          className="brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase bg-[var(--accent)] text-[#0C0C0C]"
+        >
+          .PNG
+        </button>
+      </div>
+    </div>
+  );
+};
 
 export default function App() {
   // Tema & Modo Principal
@@ -132,7 +235,7 @@ export default function App() {
   const [workspaceMode, setWorkspaceMode] = useState<AppWorkspaceMode>('generator');
   const [currentType, setCurrentType] = useState<QRProtocolType>('whatsapp');
 
-  // Campos de todos os 11 protocolos (com dados iniciais de demonstração prontos para uso imediato)
+  // Campos de todos os 11 protocolos
   const [fields, setFields] = useState<Record<string, string>>({
     wa_numbers: '5511999998888',
     wa_message: 'Olá! Vi seu QR Code e gostaria de conversar.',
@@ -163,7 +266,7 @@ export default function App() {
     ev_start: '2026-11-10T14:00',
     ev_end: '2026-11-10T16:00',
     ev_loc: 'Av. Paulista, 1000 - São Paulo',
-    ev_desc: 'Apresentação oficial e networking.',
+    ev_desc: '',
     ev_allday: 'false',
     email_list: 'contato@qrpro.studio',
     email_subject: 'Orçamento de Projeto',
@@ -192,9 +295,12 @@ export default function App() {
   const [pngRes, setPngRes] = useState<number>(1200);
   const [incognito, setIncognito] = useState(false);
 
-  // Viewport Preview Mode (2D Vetor vs Mockup Acrílico de Balcão)
-  const [previewTab, setPreviewTab] = useState<'2d' | 'acrylic'>('2d');
-  const [showWifiPassword, setShowWifiPassword] = useState(false);
+  // Contato transferido do vCard para o Estúdio de Cartões
+  const [prefilledCardContact, setPrefilledCardContact] = useState<BusinessCardContact | null>(
+    null
+  );
+
+  // Modais e Assistente IA
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showAiKeyModal, setShowAiKeyModal] = useState(false);
   const [aiKeyInput, setAiKeyInput] = useState(() => getGeminiApiKey());
@@ -208,27 +314,41 @@ export default function App() {
   const [isGeneratingBatch, setIsGeneratingBatch] = useState(false);
   const [batchProgress, setBatchProgress] = useState(0);
   const [batchTargetType, setBatchTargetType] = useState<QRProtocolType>('whatsapp');
-  const [historyItems, setHistoryItems] = useState<HistoryRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [historyItems, setHistoryItems] = useState<HistoryRecord[]>(() => loadHistoryRecords());
 
-  // Toast Notification
-  const [toasts, setToasts] = useState<{ id: number; msg: string; type: string }[]>([]);
-  const logoInputRef = useRef<HTMLInputElement | null>(null);
-  const batchFileInputRef = useRef<HTMLInputElement | null>(null);
+  // Toast Notification com limpeza segura de timers
+  const [toasts, setToasts] = useState<{ id: number; msg: string; type: ToastType }[]>([]);
+  const toastTimersRef = useRef<Map<number, number>>(new Map());
 
-  const showToast = (msg: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
+  const showToast = useCallback((msg: string, type: ToastType = 'info') => {
     const id = Date.now() + Math.random();
     setToasts((prev) => [...prev, { id, msg, type }]);
-    setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
-  };
+    toastTimersRef.current.set(id, timerId);
+  }, []);
+
+  useEffect(() => {
+    const timersMap = toastTimersRef.current;
+    return () => {
+      timersMap.forEach((timerId) => window.clearTimeout(timerId));
+      timersMap.clear();
+    };
+  }, []);
+
+  // Atalho Global F1 para Ajuda
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'F1') {
+        e.preventDefault();
+        setShowHelpModal((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -246,15 +366,93 @@ export default function App() {
     }
   }, [currentType]);
 
+  // Ao ativar o modo incógnito, remove senha Wi-Fi salva no sessionStorage
+  useEffect(() => {
+    if (incognito) {
+      try {
+        sessionStorage.removeItem('qrpro-wifi_pw');
+      } catch {
+        // ignore
+      }
+    }
+  }, [incognito]);
+
   const setField = (key: string, value: string) => {
     if (key === 'wifi_pw') {
       try {
-        sessionStorage.setItem('qrpro-wifi_pw', value);
+        if (!incognito) {
+          sessionStorage.setItem('qrpro-wifi_pw', value);
+        } else {
+          sessionStorage.removeItem('qrpro-wifi_pw');
+        }
       } catch {
         // ignore
       }
     }
     setFields((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleUploadLogoFile = (file: File) => {
+    if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showToast('O logotipo excede o limite máximo de 2 MB.', 'error');
+      return;
+    }
+
+    const allowedMimes = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/svg+xml'];
+    const isSvg =
+      file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
+
+    if (!allowedMimes.includes(file.type) && !isSvg) {
+      showToast('Formato de logotipo não suportado. Use PNG, JPG, WEBP ou SVG.', 'error');
+      return;
+    }
+
+    if (isSvg) {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const rawSvgText = String(ev.target?.result || '');
+          const cleanSvg = sanitizeSvg(rawSvgText);
+          if (!cleanSvg || !cleanSvg.includes('<svg')) {
+            showToast('Arquivo SVG inválido ou bloqueado pela verificação de segurança.', 'error');
+            return;
+          }
+          const utf8Bytes = new TextEncoder().encode(cleanSvg);
+          let binary = '';
+          for (let i = 0; i < utf8Bytes.length; i++) {
+            binary += String.fromCharCode(utf8Bytes[i]);
+          }
+          const b64 = window.btoa(binary);
+          setLogoDataUrl(`data:image/svg+xml;base64,${b64}`);
+          setLogoFileName(file.name);
+          showToast('Logotipo SVG sanitizado e aplicado (ECC H ativado)!', 'success');
+        } catch {
+          showToast('Erro ao processar e sanitizar logotipo SVG.', 'error');
+        }
+      };
+      reader.onerror = () => {
+        showToast('Erro ao ler o arquivo de logotipo.', 'error');
+      };
+      reader.readAsText(file);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const result = String(ev.target?.result || '');
+      if (!/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(result)) {
+        showToast('Imagem de logotipo inválida.', 'error');
+        return;
+      }
+      setLogoDataUrl(result);
+      setLogoFileName(file.name);
+      showToast('Logotipo central aplicado (ECC H ativado)!', 'success');
+    };
+    reader.onerror = () => {
+      showToast('Erro ao ler o arquivo de logotipo.', 'error');
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleSuggestWhatsappWithAi = async () => {
@@ -281,7 +479,11 @@ export default function App() {
   const addHistoryRecord = (record: Omit<HistoryRecord, 'id' | 'timestamp'>) => {
     if (incognito || !record.payload.trim()) return;
     setHistoryItems((prev) => {
-      if (prev.length > 0 && prev[0].payload === record.payload && prev[0].source === record.source) {
+      if (
+        prev.length > 0 &&
+        prev[0].payload === record.payload &&
+        prev[0].source === record.source
+      ) {
         return prev;
       }
       const next: HistoryRecord[] = [
@@ -343,7 +545,7 @@ export default function App() {
           return null;
         }
         return buildVCard({
-          firstName: fields.vc_firstName,
+          firstName: fields.vc_firstName || '',
           lastName: fields.vc_lastName,
           phone: fields.vc_phone,
           email: fields.vc_email,
@@ -353,7 +555,7 @@ export default function App() {
         });
       }
       case 'event': {
-        if (!fields.ev_title.trim()) return null;
+        if (!(fields.ev_title || '').trim()) return null;
         return buildICalendar({
           title: fields.ev_title,
           start: fields.ev_start,
@@ -376,12 +578,12 @@ export default function App() {
       case 'tel': {
         const first = (fields.tel_numbers || '').split('\n')[0]?.trim().replace(/\D/g, '') || '';
         if (!first) return null;
-        return `tel:+${first}`;
+        return normalizeTelPayload(first);
       }
       case 'geo': {
-        const lat = (fields.geo_lat || '').trim();
-        const lng = (fields.geo_lng || '').trim();
-        if (!lat || !lng || isNaN(parseFloat(lat)) || isNaN(parseFloat(lng))) return null;
+        const lat = parseStrictGeoCoordinate(fields.geo_lat, -90, 90);
+        const lng = parseStrictGeoCoordinate(fields.geo_lng, -180, 180);
+        if (lat === null || lng === null) return null;
         return `geo:${lat},${lng}`;
       }
       case 'text': {
@@ -393,13 +595,13 @@ export default function App() {
     }
   }, [currentType, fields]);
 
-  // SVG da Prévia Principal
-  const previewSvg = useMemo(() => {
-    if (!previewPayload) return null;
+  // SVG da Prévia Principal (margin: 3 conforme GEMINI.md §3.3.3, sem silenciar erro de capacidade)
+  const previewResult = useMemo((): { svg: string | null; error: string | null } => {
+    if (!previewPayload) return { svg: null, error: null };
     try {
       const rawSvg = generateQrSvgString(previewPayload, {
         width: 240,
-        margin: 2,
+        margin: 3,
         color: fgColor,
         background: bgColor,
         transparentBg,
@@ -410,9 +612,15 @@ export default function App() {
         frameText,
         ecl: logoDataUrl ? 'H' : ecl,
       });
-      return sanitizeSvg(rawSvg);
-    } catch {
-      return null;
+      return { svg: sanitizeSvg(rawSvg), error: null };
+    } catch (err) {
+      return {
+        svg: null,
+        error:
+          err instanceof Error
+            ? `O conteúdo informado excede a capacidade máxima da Versão 20 do QR Code (${err.message}). Reduza o texto ou o nível de correção de erro.`
+            : 'O conteúdo excede a capacidade máxima do QR Code. Reduza os campos.',
+      };
     }
   }, [
     previewPayload,
@@ -427,6 +635,9 @@ export default function App() {
     ecl,
   ]);
 
+  const previewSvg = previewResult.svg;
+  const previewError = previewResult.error;
+
   const contrastRatio = useMemo(
     () => calculateContrastRatio(fgColor, bgColor, transparentBg),
     [fgColor, bgColor, transparentBg]
@@ -434,7 +645,6 @@ export default function App() {
 
   const isInvertedLightOnDark = useMemo(() => {
     if (transparentBg) return false;
-    // Detecta se os módulos são mais claros que o fundo (QR invertido que falha em leitores antigos)
     const hexToLum = (h: string) => {
       const c = h.replace('#', '');
       if (c.length !== 6) return 0;
@@ -447,13 +657,22 @@ export default function App() {
     return hexToLum(fgColor) > hexToLum(bgColor);
   }, [fgColor, bgColor, transparentBg]);
 
-  // Coleta todos os itens para geração individual ou em lote
+  // Coleta todos os itens para geração individual ou em lote (limite de 5.000 itens deduplicados)
   const collectBatchItems = (): {
     items: { payload: string; label: string; filename: string }[];
     errors: { label: string; msg: string }[];
   } => {
     const items: { payload: string; label: string; filename: string }[] = [];
     const errors: { label: string; msg: string }[] = [];
+    const usedFilenames = new Map<string, number>();
+
+    const makeUniqueFilename = (base: string): string => {
+      const clean =
+        base.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'qrcode';
+      const count = usedFilenames.get(clean) || 0;
+      usedFilenames.set(clean, count + 1);
+      return count === 0 ? clean : `${clean}_${count + 1}`;
+    };
 
     if (currentType === 'whatsapp') {
       const raw = (fields.wa_numbers || '').trim();
@@ -461,22 +680,26 @@ export default function App() {
         errors.push({ label: 'WhatsApp', msg: 'Informe ao menos um número com DDD.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .replace(/[,;]/g, '\n')
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((line) => {
           const digits = line.replace(/\D/g, '');
           if (digits.length < 8) {
             errors.push({ label: line, msg: 'Número incompleto (mínimo 8 dígitos).' });
             return;
           }
+          if (seen.has(digits)) return;
+          seen.add(digits);
           const payload = buildWhatsappUrl(digits, fields.wa_message);
           items.push({
             payload,
             label: formatPhone(digits),
-            filename: `whatsapp_qr_${digits}`,
+            filename: makeUniqueFilename(`whatsapp_qr_${digits}`),
           });
         });
       return { items, errors };
@@ -488,20 +711,24 @@ export default function App() {
         errors.push({ label: 'URL', msg: 'Insira ao menos um link válido.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((u) => {
           if (!isSafeUrlScheme(u) || (!u.includes('.') && !u.includes(':'))) {
             errors.push({ label: u, msg: 'Endereço inválido ou protocolo bloqueado.' });
             return;
           }
           const payload = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(u) ? u : `https://${u}`;
+          if (seen.has(payload)) return;
+          seen.add(payload);
           items.push({
             payload,
             label: u,
-            filename: `url_qr_${u.replace(/\W+/g, '_').slice(0, 28)}`,
+            filename: makeUniqueFilename(`url_qr_${u.replace(/\W+/g, '_').slice(0, 28)}`),
           });
         });
       return { items, errors };
@@ -513,19 +740,24 @@ export default function App() {
         errors.push({ label: 'E-mail', msg: 'Insira ao menos um e-mail.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((em) => {
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
             errors.push({ label: em, msg: 'Formato de e-mail inválido.' });
             return;
           }
+          const lower = em.toLowerCase();
+          if (seen.has(lower)) return;
+          seen.add(lower);
           items.push({
             payload: buildMailto(em, fields.email_subject, fields.email_body),
             label: em,
-            filename: `email_qr_${em.replace(/\W+/g, '_')}`,
+            filename: makeUniqueFilename(`email_qr_${em.replace(/\W+/g, '_')}`),
           });
         });
       return { items, errors };
@@ -537,21 +769,25 @@ export default function App() {
         errors.push({ label: 'SMS', msg: 'Insira ao menos um telefone.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .replace(/[,;]/g, '\n')
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((n) => {
           const c = n.replace(/\D/g, '');
           if (c.length < 8) {
             errors.push({ label: n, msg: 'Telefone incompleto.' });
             return;
           }
+          if (seen.has(c)) return;
+          seen.add(c);
           items.push({
             payload: buildSms(c, fields.sms_msg),
             label: formatPhone(c),
-            filename: `sms_qr_${c}`,
+            filename: makeUniqueFilename(`sms_qr_${c}`),
           });
         });
       return { items, errors };
@@ -563,21 +799,25 @@ export default function App() {
         errors.push({ label: 'Telefone', msg: 'Insira ao menos um telefone.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .replace(/[,;]/g, '\n')
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((n) => {
           const c = n.replace(/\D/g, '');
           if (c.length < 8) {
             errors.push({ label: n, msg: 'Telefone incompleto.' });
             return;
           }
+          if (seen.has(c)) return;
+          seen.add(c);
           items.push({
-            payload: `tel:+${c}`,
+            payload: normalizeTelPayload(c),
             label: formatPhone(c),
-            filename: `tel_qr_${c}`,
+            filename: makeUniqueFilename(`tel_qr_${c}`),
           });
         });
       return { items, errors };
@@ -589,15 +829,21 @@ export default function App() {
         errors.push({ label: 'Texto', msg: 'Digite ao menos uma linha de texto.' });
         return { items, errors };
       }
+      const seen = new Set<string>();
       raw
         .split('\n')
         .map((x) => x.trim())
         .filter(Boolean)
+        .slice(0, MAX_BATCH_ITEMS)
         .forEach((line, i) => {
+          if (seen.has(line)) return;
+          seen.add(line);
           items.push({
             payload: line,
             label: line.slice(0, 42),
-            filename: `texto_qr_${line.replace(/\W+/g, '_').slice(0, 24) || i + 1}`,
+            filename: makeUniqueFilename(
+              `texto_qr_${line.replace(/\W+/g, '_').slice(0, 24) || i + 1}`
+            ),
           });
         });
       return { items, errors };
@@ -607,7 +853,10 @@ export default function App() {
     if (!previewPayload) {
       errors.push({
         label: currentType.toUpperCase(),
-        msg: 'Preencha todos os campos obrigatórios para gerar o QR Code.',
+        msg:
+          currentType === 'geo'
+            ? 'Informe coordenadas válidas: Latitude entre -90 e 90, Longitude entre -180 e 180.'
+            : 'Preencha todos os campos obrigatórios para gerar o QR Code.',
       });
       return { items, errors };
     }
@@ -623,7 +872,7 @@ export default function App() {
     items.push({
       payload: previewPayload,
       label: labelMap[currentType] || currentType.toUpperCase(),
-      filename: `${currentType}_qr_${Date.now()}`,
+      filename: makeUniqueFilename(`${currentType}_qr_${Date.now()}`),
     });
     return { items, errors };
   };
@@ -641,6 +890,17 @@ export default function App() {
     setIsGeneratingBatch(true);
     setBatchProgress(0);
 
+    // Congela opções visuais no momento da geração do lote
+    const frozenFg = fgColor;
+    const frozenBg = bgColor;
+    const frozenTransparent = transparentBg;
+    const frozenModule = moduleStyle;
+    const frozenEye = eyeStyle;
+    const frozenLogo = logoDataUrl;
+    const frozenFrame = frameStyle;
+    const frozenFrameText = frameText;
+    const frozenEcl = logoDataUrl ? 'H' : ecl;
+
     const results: GeneratedBatchItem[] = [];
     const total = items.length;
 
@@ -648,24 +908,27 @@ export default function App() {
       for (let i = 0; i < total; i++) {
         const item = items[i];
         try {
-          const svgData = generateQrSvgString(item.payload, {
+          const rawSvg = generateQrSvgString(item.payload, {
             width: 800,
             margin: 2,
-            color: fgColor,
-            background: bgColor,
-            transparentBg,
-            moduleStyle,
-            eyeStyle,
-            logoDataUrl,
-            frameStyle,
-            frameText,
-            ecl: logoDataUrl ? 'H' : ecl,
+            color: frozenFg,
+            background: frozenBg,
+            transparentBg: frozenTransparent,
+            moduleStyle: frozenModule,
+            eyeStyle: frozenEye,
+            logoDataUrl: frozenLogo,
+            frameStyle: frozenFrame,
+            frameText: frozenFrameText,
+            ecl: frozenEcl,
           });
+          const svgData = sanitizeSvg(rawSvg);
           results.push({
             name: item.filename,
             label: item.label,
             payload: item.payload,
             svgData,
+            bgColor: frozenBg,
+            transparentBg: frozenTransparent,
           });
         } catch (err) {
           errors.push({
@@ -693,71 +956,20 @@ export default function App() {
         });
       });
 
-      showToast(`${results.length} QR Code(s) gerado(s) com sucesso!`, 'success');
+      if (results.length > 0) {
+        showToast(`${results.length} QR Code(s) gerado(s) com sucesso!`, 'success');
+      } else if (errors.length > 0) {
+        showToast(errors[0].msg, 'error');
+      }
     } finally {
       setIsGeneratingBatch(false);
       setBatchProgress(0);
     }
   };
 
-  const svgToPngBlob = (svgString: string, size = 1200): Promise<Blob> => {
-    return new Promise((resolve, reject) => {
-      let targetW = size;
-      let targetH = size;
-      const vbMatch = svgString.match(
-        /viewBox="[^"]*?\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)"/
-      );
-      if (vbMatch) {
-        const vbW = parseFloat(vbMatch[3]);
-        const vbH = parseFloat(vbMatch[4]);
-        if (vbW > 0 && vbH > 0) {
-          targetH = Math.round(targetW * (vbH / vbW));
-        }
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return reject(new Error('Canvas indisponível'));
-
-      if (!transparentBg) {
-        ctx.fillStyle = bgColor;
-        ctx.fillRect(0, 0, targetW, targetH);
-      }
-      const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const img = new Image();
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, targetW, targetH);
-        URL.revokeObjectURL(url);
-        canvas.toBlob((b) => {
-          if (b) resolve(b);
-          else reject(new Error('Falha ao criar PNG'));
-        }, 'image/png');
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(url);
-        reject(new Error('Erro ao desenhar SVG'));
-      };
-      img.src = url;
-    });
-  };
-
-  const triggerDownload = (href: string, filename: string) => {
-    const a = document.createElement('a');
-    a.href = href;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    if (href.startsWith('blob:')) {
-      setTimeout(() => URL.revokeObjectURL(href), 1500);
-    }
-  };
-
   const handleCopyPreviewImage = async () => {
-    if (!previewPayload) {
-      showToast('Preencha os dados para copiar a imagem do QR Code.', 'warning');
+    if (!previewPayload || previewError) {
+      showToast('Preencha dados válidos para copiar a imagem do QR Code.', 'warning');
       return;
     }
     try {
@@ -774,7 +986,11 @@ export default function App() {
         frameText,
         ecl: logoDataUrl ? 'H' : ecl,
       });
-      const blob = await svgToPngBlob(hiSvg, pngRes);
+      const blob = await svgToPngBlob(hiSvg, {
+        width: pngRes,
+        backgroundColor: bgColor,
+        transparentBg,
+      });
       if (navigator.clipboard && window.ClipboardItem) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         addHistoryRecord({
@@ -794,24 +1010,26 @@ export default function App() {
   };
 
   const handleDownloadPreview = async (fmt: 'svg' | 'png') => {
-    if (!previewPayload) {
-      showToast('Preencha os dados primeiro.', 'warning');
+    if (!previewPayload || previewError) {
+      showToast('Preencha os dados corretamente primeiro.', 'warning');
       return;
     }
     try {
-      const hiSvg = generateQrSvgString(previewPayload, {
-        width: pngRes,
-        margin: 2,
-        color: fgColor,
-        background: bgColor,
-        transparentBg,
-        moduleStyle,
-        eyeStyle,
-        logoDataUrl,
-        frameStyle,
-        frameText,
-        ecl: logoDataUrl ? 'H' : ecl,
-      });
+      const hiSvg = sanitizeSvg(
+        generateQrSvgString(previewPayload, {
+          width: pngRes,
+          margin: 2,
+          color: fgColor,
+          background: bgColor,
+          transparentBg,
+          moduleStyle,
+          eyeStyle,
+          logoDataUrl,
+          frameStyle,
+          frameText,
+          ecl: logoDataUrl ? 'H' : ecl,
+        })
+      );
       addHistoryRecord({
         type: currentType,
         source: 'gen',
@@ -823,7 +1041,11 @@ export default function App() {
         triggerDownload(URL.createObjectURL(blob), `qrcode-${currentType}-${Date.now()}.svg`);
         showToast('Vetor SVG baixado com sucesso!', 'success');
       } else {
-        const blob = await svgToPngBlob(hiSvg, pngRes);
+        const blob = await svgToPngBlob(hiSvg, {
+          width: pngRes,
+          backgroundColor: bgColor,
+          transparentBg,
+        });
         triggerDownload(
           URL.createObjectURL(blob),
           `qrcode-${currentType}-${pngRes}px-${Date.now()}.png`
@@ -840,12 +1062,24 @@ export default function App() {
     setIsExportingZip(true);
     try {
       const zip = new JSZip();
+      const usedZipNames = new Map<string, number>();
+
       for (const item of generatedBatch) {
+        const baseName =
+          item.name.replace(/[^a-zA-Z0-9_-]+/g, '_').replace(/^_+|_+$/g, '') || 'qrcode';
+        const count = usedZipNames.get(baseName) || 0;
+        usedZipNames.set(baseName, count + 1);
+        const uniqueName = count === 0 ? baseName : `${baseName}_${count + 1}`;
+
         if (exportFormat === 'svg') {
-          zip.file(`${item.name}.svg`, item.svgData);
+          zip.file(`${uniqueName}.svg`, item.svgData);
         } else {
-          const blob = await svgToPngBlob(item.svgData, pngRes);
-          zip.file(`${item.name}.png`, blob);
+          const blob = await svgToPngBlob(item.svgData, {
+            width: pngRes,
+            backgroundColor: item.bgColor,
+            transparentBg: item.transparentBg,
+          });
+          zip.file(`${uniqueName}.png`, blob);
         }
       }
       const zipBlob = await zip.generateAsync({ type: 'blob' });
@@ -864,35 +1098,57 @@ export default function App() {
     }
   };
 
+  const applyBatchTextToGenerator = (rawText: string, targetProtocol: QRProtocolType) => {
+    const parsed = parseBatchItemsFromText(rawText, targetProtocol).slice(0, MAX_BATCH_ITEMS);
+    if (parsed.length === 0) {
+      showToast(
+        `Nenhum item compatível com ${targetProtocol.toUpperCase()} encontrado.`,
+        'warning'
+      );
+      return;
+    }
+    const fieldKeyMap: Partial<Record<QRProtocolType, string>> = {
+      whatsapp: 'wa_numbers',
+      url: 'url_list',
+      email: 'email_list',
+      sms: 'sms_numbers',
+      tel: 'tel_numbers',
+      text: 'text_content',
+    };
+    const fk = fieldKeyMap[targetProtocol] || 'text_content';
+    setField(fk, parsed.join('\n'));
+    setCurrentType(targetProtocol);
+    setWorkspaceMode('generator');
+    showToast(
+      `${parsed.length} registro(s) importado(s) para ${targetProtocol.toUpperCase()}!`,
+      'success'
+    );
+  };
+
   const handleImportCsvFile = (file: File, targetProtocol: QRProtocolType) => {
     if (!file) return;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showToast('O arquivo excede o limite de segurança de 2 MB.', 'error');
+      return;
+    }
+    const lowerName = file.name.toLowerCase();
+    const validType =
+      file.type === 'text/csv' ||
+      file.type === 'text/plain' ||
+      file.type === 'application/vnd.ms-excel' ||
+      lowerName.endsWith('.csv') ||
+      lowerName.endsWith('.txt');
+    if (!validType) {
+      showToast('Formato inválido. Envie um arquivo .CSV ou .TXT.', 'error');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (ev) => {
       const rawText = String(ev.target?.result || '');
-      const parsed = parseBatchItemsFromText(rawText, targetProtocol);
-      if (parsed.length === 0) {
-        showToast(
-          `Nenhum item compatível com ${targetProtocol.toUpperCase()} encontrado no arquivo.`,
-          'warning'
-        );
-        return;
-      }
-      const fieldKeyMap: Partial<Record<QRProtocolType, string>> = {
-        whatsapp: 'wa_numbers',
-        url: 'url_list',
-        email: 'email_list',
-        sms: 'sms_numbers',
-        tel: 'tel_numbers',
-        text: 'text_content',
-      };
-      const fk = fieldKeyMap[targetProtocol] || 'text_content';
-      setField(fk, parsed.join('\n'));
-      setCurrentType(targetProtocol);
-      setWorkspaceMode('generator');
-      showToast(
-        `${parsed.length} registro(s) importado(s) para ${targetProtocol.toUpperCase()}!`,
-        'success'
-      );
+      applyBatchTextToGenerator(rawText, targetProtocol);
+    };
+    reader.onerror = () => {
+      showToast('Erro ao ler o arquivo de lote.', 'error');
     };
     reader.readAsText(file);
   };
@@ -900,9 +1156,40 @@ export default function App() {
   const handleReopenPayload = (payload: string) => {
     const parsed = parseScannedPayloadToFields(payload);
     setCurrentType(parsed.type);
-    setFields((prev) => ({ ...prev, ...parsed.fields }));
+    setFields((prev) => {
+      const next = { ...prev, ...parsed.fields };
+      if (parsed.type === 'geo' && !parsed.fields.geo_label) {
+        next.geo_label = '';
+      }
+      return next;
+    });
+    if (parsed.fields.wifi_pw !== undefined) {
+      try {
+        if (!incognito) {
+          sessionStorage.setItem('qrpro-wifi_pw', parsed.fields.wifi_pw);
+        }
+      } catch {
+        // ignore
+      }
+    }
     setWorkspaceMode('generator');
     showToast(`Dados carregados no formulário de ${parsed.type.toUpperCase()}!`, 'info');
+  };
+
+  const handlePrefillCardFromVCard = () => {
+    const fullName = `${fields.vc_firstName || ''} ${fields.vc_lastName || ''}`.trim();
+    setPrefilledCardContact({
+      fullName: fullName || 'Contato vCard',
+      jobTitle: fields.vc_title || '',
+      company: fields.vc_org || '',
+      phone: fields.vc_phone || '',
+      email: fields.vc_email || '',
+      website: fields.vc_url || '',
+      cardTheme: 'brutalist-light',
+      qrTarget: 'vcard',
+    });
+    setWorkspaceMode('cards');
+    showToast('Contato transferido para o Estúdio de Cartões 90×50mm!', 'success');
   };
 
   const pixValidation = useMemo(() => detectPixKey(fields.pix_key), [fields.pix_key]);
@@ -912,8 +1199,8 @@ export default function App() {
       {/* TOP BAR CONTRACT (3 Zonas em Desktop; Barra Responsiva em Mobile) */}
       <header className="sticky top-0 z-40 bg-[var(--surface)] border-b-2 border-[var(--border-col)] px-4 sm:px-6 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
         <div className="flex items-center gap-2.5 shrink-0">
-          <div className="w-8 h-8 sm:w-9 sm:h-9 bg-[var(--accent)] border-2 border-[var(--border-col)] flex items-center justify-center text-[#0C0C0C]">
-            <QrCode className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+          <div className="w-9 h-9 bg-[var(--accent)] border-2 border-[var(--border-col)] flex items-center justify-center text-[#0C0C0C]">
+            <QrCode className="w-5 h-5 stroke-[2.5]" />
           </div>
           <span className="font-display text-base sm:text-lg tracking-tight uppercase whitespace-nowrap">
             QR PRO Studio
@@ -929,16 +1216,16 @@ export default function App() {
             }}
             title="Configurar Assistente Gemini IA"
             aria-label="Configurar chave da API Gemini"
-            className="brutal-btn p-2 bg-[var(--surface)] text-[var(--fg)]"
+            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             <Sparkles className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={() => setShowHelpModal(true)}
-            title="Guia Rápido e Atalhos"
-            aria-label="Abrir ajuda"
-            className="brutal-btn p-2 bg-[var(--surface)] text-[var(--fg)]"
+            title="Guia Rápido e Atalhos (F1)"
+            aria-label="Abrir ajuda e atalhos (F1)"
+            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -947,7 +1234,7 @@ export default function App() {
             onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
             title="Alternar Tema Claro/Escuro"
             aria-label="Alternar tema claro ou escuro"
-            className="brutal-btn p-2 bg-[var(--surface)] text-[var(--fg)]"
+            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
           </button>
@@ -976,8 +1263,9 @@ export default function App() {
                 key={tab.id}
                 type="button"
                 aria-label={tab.label}
+                aria-current={active ? 'page' : undefined}
                 onClick={() => setWorkspaceMode(tab.id as AppWorkspaceMode)}
-                className={`brutal-btn px-1 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`brutal-btn min-h-[44px] px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[#FACC15] text-[#0C0C0C]'
                     : 'bg-[var(--surface)] text-[var(--fg)]'
@@ -999,6 +1287,9 @@ export default function App() {
             moduleStyle={moduleStyle}
             eyeStyle={eyeStyle}
             logoDataUrl={logoDataUrl}
+            incognito={incognito}
+            initialContact={prefilledCardContact}
+            onInitialContactConsumed={() => setPrefilledCardContact(null)}
             showToast={showToast}
           />
         )}
@@ -1048,10 +1339,13 @@ export default function App() {
               showToast('Histórico limpo com sucesso!', 'success');
             }}
             onExportJson={() => {
-              const dataStr =
-                'data:text/json;charset=utf-8,' +
-                encodeURIComponent(JSON.stringify(historyItems, null, 2));
-              triggerDownload(dataStr, `qrpro_historico_${Date.now()}.json`);
+              const blob = new Blob([JSON.stringify(historyItems, null, 2)], {
+                type: 'application/json;charset=utf-8',
+              });
+              triggerDownload(
+                URL.createObjectURL(blob),
+                `qrpro_historico_${Date.now()}.json`
+              );
               showToast('Arquivo JSON exportado!', 'success');
             }}
             onExportCsv={() => {
@@ -1065,72 +1359,12 @@ export default function App() {
         )}
 
         {workspaceMode === 'batch' && (
-          <div className="max-w-3xl mx-auto space-y-6">
-            <div className="border-b-2 border-[var(--border-col)] pb-4">
-              <h1 className="font-display text-2xl sm:text-3xl uppercase tracking-tight">
-                Importação de Planilhas em Lote (CSV / TXT)
-              </h1>
-              <p className="text-sm text-[var(--fg-muted)] mt-1">
-                Carregue centenas de números de WhatsApp, URLs, e-mails ou textos de uma só vez e
-                exporte o pacote ZIP completo.
-              </p>
-            </div>
-
-            <div className="brutal-card p-6 space-y-4">
-              <label className="block font-mono-tabular text-xs font-bold uppercase">
-                01. Escolha o Protocolo de Destino do Lote
-              </label>
-              <div className="flex flex-wrap gap-2">
-                {PROTOCOL_TABS.filter((t) => t.batch).map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setBatchTargetType(t.id)}
-                    className={`brutal-btn px-4 py-2 text-xs font-bold uppercase ${
-                      batchTargetType === t.id
-                        ? 'bg-[#FACC15] text-[#0C0C0C]'
-                        : 'bg-[var(--surface)]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div
-              onClick={() => batchFileInputRef.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                const f = e.dataTransfer.files?.[0];
-                if (f) handleImportCsvFile(f, batchTargetType);
-              }}
-              role="button"
-              tabIndex={0}
-              className="brutal-card p-10 text-center cursor-pointer hover:bg-[var(--surface-2)] transition-colors border-dashed space-y-3"
-            >
-              <Upload className="w-10 h-10 mx-auto" />
-              <div className="font-display text-lg uppercase">
-                Selecione ou arraste seu arquivo .CSV ou .TXT
-              </div>
-              <p className="text-xs text-[var(--fg-muted)] max-w-md mx-auto">
-                Um item por linha ou separado por ponto-e-vírgula. Duplicados são filtrados
-                automaticamente.
-              </p>
-              <input
-                ref={batchFileInputRef}
-                type="file"
-                accept=".csv,.txt"
-                className="hidden"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleImportCsvFile(f, batchTargetType);
-                  e.target.value = '';
-                }}
-              />
-            </div>
-          </div>
+          <BatchView
+            batchTargetType={batchTargetType}
+            setBatchTargetType={setBatchTargetType}
+            onImportCsvFile={handleImportCsvFile}
+            onImportRawText={applyBatchTextToGenerator}
+          />
         )}
 
         {workspaceMode === 'generator' && (
@@ -1152,7 +1386,7 @@ export default function App() {
                     aria-selected={active}
                     onClick={() => setCurrentType(t.id)}
                     style={active ? { backgroundColor: t.accent, color: '#0C0C0C' } : undefined}
-                    className={`brutal-btn py-2.5 px-2 flex flex-col items-center justify-center gap-1.5 text-[11px] font-mono-tabular font-bold uppercase ${
+                    className={`brutal-btn min-h-[44px] py-2.5 px-2 flex flex-col items-center justify-center gap-1.5 text-[11px] font-mono-tabular font-bold uppercase ${
                       active ? '' : 'bg-[var(--surface)] text-[var(--fg)]'
                     }`}
                   >
@@ -1167,1081 +1401,88 @@ export default function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* COLUNA ESQUERDA (7 COLUNAS): DADOS + PERSONALIZAÇÃO */}
               <div className="lg:col-span-7 space-y-6">
-                {/* BLOCO 01: DADOS DO PROTOCOLO */}
-                <section className="brutal-card p-5 sm:p-6 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b-2 border-[var(--border-col)] pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="px-2 py-0.5 bg-[var(--accent)] text-[#0C0C0C] font-mono-tabular text-xs font-extrabold border border-[var(--border-col)]">
-                        01
-                      </span>
-                      <h2 className="font-display text-base uppercase">
-                        Configuração · {PROTOCOL_TABS.find((x) => x.id === currentType)?.label}
-                      </h2>
-                    </div>
-                    {PROTOCOL_TABS.find((x) => x.id === currentType)?.batch && (
-                      <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-                        Suporta Múltiplos Itens (1 por linha)
-                      </span>
-                    )}
-                  </div>
+                <ProtocolForm
+                  currentType={currentType}
+                  fields={fields}
+                  setField={setField}
+                  pixValidation={pixValidation}
+                  whatsappSuggestions={whatsappSuggestions}
+                  isSuggestingAi={isSuggestingAi}
+                  onSuggestWhatsappWithAi={handleSuggestWhatsappWithAi}
+                  onPrefillCardFromVCard={handlePrefillCardFromVCard}
+                />
 
-                  {/* Formulário Dinâmico por Tipo */}
-                  {currentType === 'whatsapp' && (
-                    <div className="space-y-4">
-                      <div>
-                        <label
-                          htmlFor="wa_numbers"
-                          className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                        >
-                          Número(s) de WhatsApp (DDD + Número)
-                        </label>
-                        <textarea
-                          id="wa_numbers"
-                          rows={3}
-                          value={fields.wa_numbers}
-                          onChange={(e) => setField('wa_numbers', e.target.value)}
-                          placeholder="11999998888&#10;5521988887777"
-                          className="brutal-input w-full p-3 text-sm font-mono-tabular"
-                        />
-                        <p className="text-xs text-[var(--fg-muted)] mt-1">
-                          Dica: números brasileiros de 10 ou 11 dígitos recebem o prefixo +55
-                          automaticamente.
-                        </p>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label
-                            htmlFor="wa_message"
-                            className="block font-mono-tabular text-xs font-bold uppercase"
-                          >
-                            Mensagem Pronta (Opcional)
-                          </label>
-                          <button
-                            type="button"
-                            onClick={handleSuggestWhatsappWithAi}
-                            disabled={isSuggestingAi}
-                            className="brutal-btn px-2.5 py-1 bg-[var(--surface)] text-[11px] font-bold uppercase flex items-center gap-1"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            {isSuggestingAi ? 'Gerando...' : 'Sugerir com IA'}
-                          </button>
-                        </div>
-                        <input
-                          id="wa_message"
-                          type="text"
-                          value={fields.wa_message}
-                          onChange={(e) => setField('wa_message', e.target.value)}
-                          placeholder="Olá! Vi seu QR Code e gostaria de atendimento."
-                          className="brutal-input w-full px-3 py-2 text-sm"
-                        />
-                        <div className="flex flex-wrap gap-1.5 mt-2">
-                          {whatsappSuggestions.map((sug, i) => (
-                            <button
-                              key={i}
-                              type="button"
-                              onClick={() => setField('wa_message', sug)}
-                              className="px-2.5 py-1 text-[11px] bg-[var(--surface-2)] border border-[var(--border-col)] hover:bg-[var(--accent)] hover:text-[#0C0C0C] transition-colors font-medium text-left"
-                            >
-                              + &ldquo;{sug.slice(0, 38)}...&rdquo;
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'url' && (
-                    <div className="space-y-3">
-                      <label
-                        htmlFor="url_list"
-                        className="block font-mono-tabular text-xs font-bold uppercase"
-                      >
-                        Endereço(s) Web (Um por linha para lote)
-                      </label>
-                      <textarea
-                        id="url_list"
-                        rows={4}
-                        value={fields.url_list}
-                        onChange={(e) => setField('url_list', e.target.value)}
-                        placeholder="https://seusite.com.br&#10;https://instagram.com/suaempresa"
-                        className="brutal-input w-full p-3 text-sm font-mono-tabular"
-                      />
-                    </div>
-                  )}
-
-                  {currentType === 'pix' && (
-                    <div className="space-y-4">
-                      <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label
-                            htmlFor="pix_key"
-                            className="font-mono-tabular text-xs font-bold uppercase"
-                          >
-                            Chave PIX (CPF, CNPJ, Celular, E-mail ou Aleatória)
-                          </label>
-                          {fields.pix_key.trim() && (
-                            <span
-                              className={`font-mono-tabular text-xs font-bold px-2 py-0.5 border border-[var(--border-col)] ${
-                                pixValidation.valid
-                                  ? 'bg-emerald-500 text-[#0C0C0C]'
-                                  : 'bg-amber-400 text-[#0C0C0C]'
-                              }`}
-                            >
-                              {pixValidation.type} {pixValidation.valid ? '✓' : 'Verificar'}
-                            </span>
-                          )}
-                        </div>
-                        <input
-                          id="pix_key"
-                          type="text"
-                          value={fields.pix_key}
-                          onChange={(e) => setField('pix_key', e.target.value)}
-                          placeholder="CPF, CNPJ, e-mail, telefone ou EVP"
-                          className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="pix_name"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Nome do Beneficiário (Máx 25)
-                          </label>
-                          <input
-                            id="pix_name"
-                            type="text"
-                            maxLength={25}
-                            value={fields.pix_name}
-                            onChange={(e) => setField('pix_name', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="pix_city"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Cidade (Sem acentos, Máx 15)
-                          </label>
-                          <input
-                            id="pix_city"
-                            type="text"
-                            maxLength={15}
-                            value={fields.pix_city}
-                            onChange={(e) => setField('pix_city', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="pix_amount"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Valor R$ (Opcional)
-                          </label>
-                          <input
-                            id="pix_amount"
-                            type="text"
-                            value={fields.pix_amount}
-                            onChange={(e) => setField('pix_amount', e.target.value)}
-                            placeholder="0,00"
-                            className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                          />
-                        </div>
-                        <div>
-                          <label
-                            htmlFor="pix_txid"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Identificador TXID (Opcional)
-                          </label>
-                          <input
-                            id="pix_txid"
-                            type="text"
-                            maxLength={25}
-                            value={fields.pix_txid}
-                            onChange={(e) => setField('pix_txid', e.target.value)}
-                            placeholder="***"
-                            className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'wifi' && (
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label
-                            htmlFor="wifi_ssid"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Nome da Rede (SSID)
-                          </label>
-                          <input
-                            id="wifi_ssid"
-                            type="text"
-                            value={fields.wifi_ssid}
-                            onChange={(e) => setField('wifi_ssid', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Criptografia
-                          </label>
-                          <div className="grid grid-cols-3 gap-1.5">
-                            {(['WPA', 'WEP', 'nopass'] as const).map((enc) => (
-                              <button
-                                key={enc}
-                                type="button"
-                                onClick={() => setField('wifi_enc', enc)}
-                                className={`brutal-btn py-2 text-xs font-bold uppercase ${
-                                  fields.wifi_enc === enc
-                                    ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                                    : 'bg-[var(--surface)]'
-                                }`}
-                              >
-                                {enc === 'nopass' ? 'Aberta' : enc}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      </div>
-
-                      {fields.wifi_enc !== 'nopass' && (
-                        <div>
-                          <label
-                            htmlFor="wifi_pw"
-                            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-                          >
-                            Senha do Wi-Fi
-                          </label>
-                          <div className="relative">
-                            <input
-                              id="wifi_pw"
-                              type={showWifiPassword ? 'text' : 'password'}
-                              value={fields.wifi_pw}
-                              onChange={(e) => setField('wifi_pw', e.target.value)}
-                              placeholder="Senha da rede"
-                              className="brutal-input w-full pl-3 pr-10 py-2 text-sm font-mono-tabular"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowWifiPassword((v) => !v)}
-                              aria-label="Mostrar ou ocultar senha"
-                              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--fg-muted)]"
-                            >
-                              {showWifiPassword ? (
-                                <EyeOff className="w-4 h-4" />
-                              ) : (
-                                <Eye className="w-4 h-4" />
-                              )}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {currentType === 'vcard' && (
-                    <div className="space-y-3">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Nome
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_firstName}
-                            onChange={(e) => setField('vc_firstName', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Sobrenome
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_lastName}
-                            onChange={(e) => setField('vc_lastName', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Celular / WhatsApp
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_phone}
-                            onChange={(e) => setField('vc_phone', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            E-mail
-                          </label>
-                          <input
-                            type="email"
-                            value={fields.vc_email}
-                            onChange={(e) => setField('vc_email', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Empresa
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_org}
-                            onChange={(e) => setField('vc_org', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Cargo
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_title}
-                            onChange={(e) => setField('vc_title', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Site
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.vc_url}
-                            onChange={(e) => setField('vc_url', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                      <div className="pt-2">
-                        <button
-                          type="button"
-                          onClick={() => setWorkspaceMode('cards')}
-                          className="brutal-btn w-full py-2 px-3 bg-[#FACC15] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
-                        >
-                          <CreditCard className="w-4 h-4" />
-                          Montar Cartão de Visita 90×50mm com este Contato
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'event' && (
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Título do Evento
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.ev_title}
-                          onChange={(e) => setField('ev_title', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm"
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Início
-                          </label>
-                          <input
-                            type="datetime-local"
-                            value={fields.ev_start}
-                            onChange={(e) => setField('ev_start', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Término
-                          </label>
-                          <input
-                            type="datetime-local"
-                            value={fields.ev_end}
-                            onChange={(e) => setField('ev_end', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Localização ou Link
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.ev_loc}
-                          onChange={(e) => setField('ev_loc', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'email' && (
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Destinatário(s) (Um por linha)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={fields.email_list}
-                          onChange={(e) => setField('email_list', e.target.value)}
-                          className="brutal-input w-full p-2.5 text-sm font-mono-tabular"
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Assunto
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.email_subject}
-                            onChange={(e) => setField('email_subject', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                            Mensagem
-                          </label>
-                          <input
-                            type="text"
-                            value={fields.email_body}
-                            onChange={(e) => setField('email_body', e.target.value)}
-                            className="brutal-input w-full px-3 py-2 text-sm"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'sms' && (
-                    <div className="space-y-3">
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Números para SMS (Um por linha)
-                        </label>
-                        <textarea
-                          rows={2}
-                          value={fields.sms_numbers}
-                          onChange={(e) => setField('sms_numbers', e.target.value)}
-                          className="brutal-input w-full p-2.5 text-sm font-mono-tabular"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Texto da Mensagem
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.sms_msg}
-                          onChange={(e) => setField('sms_msg', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'tel' && (
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                        Número(s) de Telefone para Discagem Direta
-                      </label>
-                      <textarea
-                        rows={3}
-                        value={fields.tel_numbers}
-                        onChange={(e) => setField('tel_numbers', e.target.value)}
-                        className="brutal-input w-full p-3 text-sm font-mono-tabular"
-                      />
-                    </div>
-                  )}
-
-                  {currentType === 'geo' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Latitude
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.geo_lat}
-                          onChange={(e) => setField('geo_lat', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Longitude
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.geo_lng}
-                          onChange={(e) => setField('geo_lng', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm font-mono-tabular"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                          Rótulo do Local
-                        </label>
-                        <input
-                          type="text"
-                          value={fields.geo_label}
-                          onChange={(e) => setField('geo_label', e.target.value)}
-                          className="brutal-input w-full px-3 py-2 text-sm"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {currentType === 'text' && (
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                        Texto Livre ou Códigos de Série (Um por linha para lote)
-                      </label>
-                      <textarea
-                        rows={4}
-                        value={fields.text_content}
-                        onChange={(e) => setField('text_content', e.target.value)}
-                        className="brutal-input w-full p-3 text-sm font-mono-tabular"
-                      />
-                    </div>
-                  )}
-                </section>
-
-                {/* BLOCO 02: PERSONALIZAÇÃO GRÁFICA & MOLDURAS */}
-                <section className="brutal-card p-5 sm:p-6 space-y-5">
-                  <div className="flex items-center justify-between border-b-2 border-[var(--border-col)] pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <span className="px-2 py-0.5 bg-[var(--accent)] text-[#0C0C0C] font-mono-tabular text-xs font-extrabold border border-[var(--border-col)]">
-                        02
-                      </span>
-                      <h2 className="font-display text-base uppercase">
-                        Estilo Visual, Cores & Moldura CTA
-                      </h2>
-                    </div>
-                  </div>
-
-                  {/* Presets Rápidos */}
-                  <div>
-                    <label className="block font-mono-tabular text-xs font-bold uppercase mb-2">
-                      Presets de Estilo (1 Clique)
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
-                      {STYLE_PRESETS.map((p) => (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => {
-                            setFgColor(p.fg);
-                            setBgColor(p.bg);
-                            setModuleStyle(p.moduleStyle);
-                            setEyeStyle(p.eyeStyle);
-                            setTransparentBg(false);
-                          }}
-                          className="brutal-btn px-2.5 py-2 bg-[var(--surface)] text-xs font-bold flex items-center gap-2"
-                        >
-                          <span
-                            className="w-3.5 h-3.5 border border-[#0C0C0C] shrink-0"
-                            style={{ backgroundColor: p.fg }}
-                          />
-                          <span className="truncate">{p.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Módulos e Olhos */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-                        Geometria dos Módulos
-                      </label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(
-                          [
-                            { id: 'square', label: 'Quadrado' },
-                            { id: 'rounded', label: 'Suave' },
-                            { id: 'dots', label: 'Pontos' },
-                          ] as const
-                        ).map((m) => (
-                          <button
-                            key={m.id}
-                            type="button"
-                            onClick={() => setModuleStyle(m.id)}
-                            className={`brutal-btn py-2 text-xs font-bold uppercase ${
-                              moduleStyle === m.id
-                                ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                                : 'bg-[var(--surface)]'
-                            }`}
-                          >
-                            {m.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-                        Marcadores de Canto (Olhos)
-                      </label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {(
-                          [
-                            { id: 'square', label: 'Quadrado' },
-                            { id: 'rounded', label: 'Curvo' },
-                            { id: 'circle', label: 'Circular' },
-                          ] as const
-                        ).map((e) => (
-                          <button
-                            key={e.id}
-                            type="button"
-                            onClick={() => setEyeStyle(e.id)}
-                            className={`brutal-btn py-2 text-xs font-bold uppercase ${
-                              eyeStyle === e.id
-                                ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                                : 'bg-[var(--surface)]'
-                            }`}
-                          >
-                            {e.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cores + Verificador WCAG & Alerta de Polaridade Invertida */}
-                  <div className="space-y-2.5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="brutal-input p-2.5 flex items-center gap-3">
-                        <input
-                          type="color"
-                          value={fgColor}
-                          onChange={(e) => setFgColor(e.target.value)}
-                          aria-label="Cor dos módulos"
-                          className="w-8 h-8 border border-[var(--border-col)] cursor-pointer bg-transparent"
-                        />
-                        <div className="text-xs font-mono-tabular">
-                          <div className="font-bold uppercase">{fgColor.toUpperCase()}</div>
-                          <div className="text-[var(--fg-muted)]">Cor dos Módulos</div>
-                        </div>
-                      </div>
-
-                      <div
-                        className={`brutal-input p-2.5 flex items-center gap-3 ${
-                          transparentBg ? 'opacity-40 pointer-events-none' : ''
-                        }`}
-                      >
-                        <input
-                          type="color"
-                          value={bgColor}
-                          onChange={(e) => setBgColor(e.target.value)}
-                          aria-label="Cor de fundo"
-                          className="w-8 h-8 border border-[var(--border-col)] cursor-pointer bg-transparent"
-                        />
-                        <div className="text-xs font-mono-tabular">
-                          <div className="font-bold uppercase">{bgColor.toUpperCase()}</div>
-                          <div className="text-[var(--fg-muted)]">Cor de Fundo</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <label className="flex items-center gap-2 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={transparentBg}
-                          onChange={(e) => setTransparentBg(e.target.checked)}
-                          className="w-4 h-4 accent-[#25D366]"
-                        />
-                        <span className="font-mono-tabular text-xs font-bold uppercase">
-                          Fundo Transparente
-                        </span>
-                      </label>
-
-                      <div className="flex items-center gap-2 font-mono-tabular text-xs">
-                        <span>Contraste: {contrastRatio.toFixed(1)}:1</span>
-                        <span aria-hidden="true">·</span>
-                        <span
-                          className={`font-bold ${
-                            contrastRatio >= 4.5
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : contrastRatio >= 3
-                              ? 'text-amber-600'
-                              : 'text-rose-600'
-                          }`}
-                        >
-                          {contrastRatio >= 4.5
-                            ? 'Leitura Ideal'
-                            : contrastRatio >= 3
-                            ? 'Aceitável'
-                            : 'Baixo Contraste'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {isInvertedLightOnDark && (
-                      <div className="p-2.5 bg-amber-100 dark:bg-amber-950/60 border border-[var(--border-col)] text-xs font-mono-tabular">
-                        Atenção: módulos claros sobre fundo escuro (QR invertido) podem não ser lidos
-                        por alguns leitores bancários. Prefira módulos escuros sobre fundo claro.
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Moldura & CTA */}
-                  <div className="space-y-3 pt-2 border-t border-[var(--border-col)]/20">
-                    <label className="block font-mono-tabular text-xs font-bold uppercase">
-                      Moldura com Chamada (CTA)
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                      {(
-                        [
-                          { id: 'none', label: 'Sem Moldura' },
-                          { id: 'badge-bottom', label: 'Faixa Base' },
-                          { id: 'badge-top', label: 'Faixa Topo' },
-                          { id: 'brutalist-card', label: 'Card Brutal' },
-                          { id: 'minimal-card', label: 'Card Minimal' },
-                        ] as const
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setFrameStyle(f.id)}
-                          className={`brutal-btn py-2 px-2 text-xs font-bold uppercase ${
-                            frameStyle === f.id
-                              ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                              : 'bg-[var(--surface)]'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {frameStyle !== 'none' && (
-                      <div className="space-y-2">
-                        <input
-                          type="text"
-                          maxLength={32}
-                          value={frameText}
-                          onChange={(e) => setFrameText(e.target.value)}
-                          placeholder="ESCANEIE AQUI"
-                          className="brutal-input w-full px-3 py-2 text-xs font-mono-tabular uppercase"
-                        />
-                        <div className="flex flex-wrap gap-1.5">
-                          {[
-                            'ESCANEIE AQUI',
-                            'PAGUE COM PIX',
-                            'CHAME NO WHATSAPP',
-                            'CONECTE AO WI-FI',
-                            'SALVE MEU CONTATO',
-                          ].map((cta) => (
-                            <button
-                              key={cta}
-                              type="button"
-                              onClick={() => setFrameText(cta)}
-                              className="px-2.5 py-1 text-[11px] font-mono-tabular font-bold bg-[var(--surface-2)] border border-[var(--border-col)] hover:bg-[var(--accent)] hover:text-[#0C0C0C]"
-                            >
-                              {cta}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Logo Central + Redundância ECC + Resolução */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border-col)]/20">
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-                        Logotipo Central (Força ECC H 30%)
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => logoInputRef.current?.click()}
-                          className="brutal-btn px-3 py-2 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          Carregar Logo
-                        </button>
-                        {logoDataUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setLogoDataUrl(null);
-                              setLogoFileName('');
-                            }}
-                            className="brutal-btn p-2 bg-[var(--surface)] text-rose-600"
-                            title="Remover logo"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                        <span className="text-xs font-mono-tabular text-[var(--fg-muted)] truncate">
-                          {logoFileName || 'Sem logo'}
-                        </span>
-                      </div>
-                      <input
-                        ref={logoInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          const reader = new FileReader();
-                          reader.onload = (ev) => {
-                            setLogoDataUrl(String(ev.target?.result || ''));
-                            setLogoFileName(file.name);
-                          };
-                          reader.readAsDataURL(file);
-                          e.target.value = '';
-                        }}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-                        Correção de Erro (ISO 18004) & Resolução PNG
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        {(['L', 'M', 'Q', 'H'] as const).map((level) => (
-                          <button
-                            key={level}
-                            type="button"
-                            onClick={() => setEcl(level)}
-                            className={`brutal-btn px-2.5 py-1.5 text-xs font-mono-tabular font-bold ${
-                              (logoDataUrl ? 'H' : ecl) === level
-                                ? 'bg-[#FACC15] text-[#0C0C0C]'
-                                : 'bg-[var(--surface)]'
-                            }`}
-                          >
-                            {level}
-                          </button>
-                        ))}
-                        <select
-                          value={pngRes}
-                          onChange={(e) => setPngRes(Number(e.target.value))}
-                          aria-label="Resolução PNG"
-                          className="brutal-input px-2 py-1.5 text-xs font-mono-tabular font-bold ml-auto"
-                        >
-                          <option value={800}>800 px</option>
-                          <option value={1200}>1200 px (300 DPI)</option>
-                          <option value={2400}>2400 px (Alta)</option>
-                          <option value={3600}>3600 px (Gráfica)</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </section>
+                <StyleCustomizer
+                  fgColor={fgColor}
+                  setFgColor={setFgColor}
+                  bgColor={bgColor}
+                  setBgColor={setBgColor}
+                  transparentBg={transparentBg}
+                  setTransparentBg={setTransparentBg}
+                  moduleStyle={moduleStyle}
+                  setModuleStyle={setModuleStyle}
+                  eyeStyle={eyeStyle}
+                  setEyeStyle={setEyeStyle}
+                  frameStyle={frameStyle}
+                  setFrameStyle={setFrameStyle}
+                  frameText={frameText}
+                  setFrameText={setFrameText}
+                  ecl={ecl}
+                  setEcl={setEcl}
+                  logoDataUrl={logoDataUrl}
+                  logoFileName={logoFileName}
+                  onUploadLogoFile={handleUploadLogoFile}
+                  onRemoveLogo={() => {
+                    setLogoDataUrl(null);
+                    setLogoFileName('');
+                  }}
+                  pngRes={pngRes}
+                  setPngRes={setPngRes}
+                  contrastRatio={contrastRatio}
+                  isInvertedLightOnDark={isInvertedLightOnDark}
+                />
               </div>
 
               {/* COLUNA DIREITA (5 COLUNAS): VIEWPORT STICKY DE PRÉVIA & EXPORTAÇÃO */}
-              <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-5">
-                <section className="brutal-card overflow-hidden">
-                  <div className="bg-[var(--surface-2)] border-b-2 border-[var(--border-col)] px-4 py-2.5 flex items-center justify-between">
-                    <span className="font-mono-tabular text-xs font-bold uppercase">
-                      Prévia Vetorial Instantânea
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewTab('2d')}
-                        className={`px-2.5 py-1 text-[11px] font-mono-tabular font-bold uppercase border border-[var(--border-col)] ${
-                          previewTab === '2d'
-                            ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                            : 'bg-[var(--surface)]'
-                        }`}
-                      >
-                        Vetor 2D
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewTab('acrylic')}
-                        className={`px-2.5 py-1 text-[11px] font-mono-tabular font-bold uppercase border border-[var(--border-col)] ${
-                          previewTab === 'acrylic'
-                            ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                            : 'bg-[var(--surface)]'
-                        }`}
-                      >
-                        Display Balcão
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Palco do QR Code */}
-                  <div className="p-6 min-h-[310px] flex flex-col items-center justify-center bg-[var(--bg)]">
-                    {!previewSvg ? (
-                      <div className="text-center space-y-2 text-[var(--fg-muted)] p-6">
-                        <QrCode className="w-12 h-12 mx-auto opacity-40" />
-                        <div className="font-display text-sm uppercase">Aguardando Dados</div>
-                        <p className="text-xs">
-                          Preencha os campos ao lado para visualizar o QR Code em tempo real.
-                        </p>
-                      </div>
-                    ) : previewTab === '2d' ? (
-                      <div
-                        className={`p-3 bg-white border-2 border-[#0C0C0C] shadow-[5px_5px_0px_#0C0C0C] max-w-[240px] w-full [&>svg]:w-full [&>svg]:h-auto [&>svg]:block ${
-                          transparentBg ? 'checkerboard-bg' : ''
-                        }`}
-                        dangerouslySetInnerHTML={{ __html: previewSvg }}
-                      />
-                    ) : (
-                      <div className="relative bg-[var(--surface)] border-2 border-[var(--border-col)] shadow-[6px_6px_0px_var(--shadow-col)] p-5 max-w-[260px] w-full flex flex-col items-center space-y-3">
-                        <div className="w-full flex items-center justify-between text-[10px] font-mono-tabular font-bold uppercase border-b border-[var(--border-col)] pb-1.5">
-                          <span>QR PRO DISPLAY</span>
-                          <span>{currentType.toUpperCase()}</span>
-                        </div>
-                        <div
-                          className="p-2 bg-white border border-[#0C0C0C] w-48 [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
-                          dangerouslySetInnerHTML={{ __html: previewSvg }}
-                        />
-                        <div className="w-full py-1.5 px-2 bg-[var(--accent)] text-[#0C0C0C] border border-[#0C0C0C] font-mono-tabular font-extrabold text-xs text-center uppercase">
-                          {frameText || 'ESCANEIE COM A CÂMERA'}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Ações Rápidas Diretas */}
-                  <div className="p-4 bg-[var(--surface)] border-t-2 border-[var(--border-col)] space-y-2.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyPreviewImage}
-                      className="brutal-btn w-full py-2.5 px-4 bg-[var(--accent)] text-[#0C0C0C] text-xs font-extrabold uppercase flex items-center justify-center gap-2"
-                    >
-                      <Copy className="w-4 h-4" />
-                      Copiar Imagem PNG (Ctrl+V)
-                    </button>
-
-                    <div className="grid grid-cols-2 gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadPreview('svg')}
-                        className="brutal-btn py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Baixar SVG Vetor
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadPreview('png')}
-                        className="brutal-btn py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        Baixar PNG ({pngRes}px)
-                      </button>
-                    </div>
-
-                    {currentType === 'pix' && previewPayload && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(previewPayload);
-                          showToast('Código PIX Copia-e-Cola copiado!', 'success');
-                        }}
-                        className="brutal-btn w-full py-2 px-3 bg-[#32BCAD] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        Copiar Chave PIX Copia e Cola
-                      </button>
-                    )}
-                  </div>
-                </section>
-
-                {/* Botão de Geração de Lote + Pacote ZIP */}
-                <div className="brutal-card p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono-tabular text-xs font-bold uppercase">
-                      Processamento em Lote & ZIP
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {(['svg', 'png'] as const).map((fmt) => (
-                        <button
-                          key={fmt}
-                          type="button"
-                          onClick={() => setExportFormat(fmt)}
-                          className={`px-2 py-0.5 text-[11px] font-mono-tabular font-bold uppercase border border-[var(--border-col)] ${
-                            exportFormat === fmt
-                              ? 'bg-[#FACC15] text-[#0C0C0C]'
-                              : 'bg-[var(--surface)]'
-                          }`}
-                        >
-                          ZIP .{fmt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      disabled={isGeneratingBatch}
-                      onClick={handleGenerateBatch}
-                      className="brutal-btn py-2.5 px-4 bg-[#FACC15] text-[#0C0C0C] text-xs font-extrabold uppercase flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Sparkles className={`w-4 h-4 shrink-0 ${isGeneratingBatch ? 'animate-spin' : ''}`} />
-                      {isGeneratingBatch ? `Gerando (${batchProgress}%)...` : 'Gerar Grade em Lote'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={generatedBatch.length === 0 || isExportingZip}
-                      onClick={handleDownloadAllZip}
-                      className="brutal-btn py-2.5 px-4 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Archive className="w-4 h-4 shrink-0" />
-                      Baixar ZIP ({generatedBatch.length})
-                    </button>
-                  </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer pt-1">
-                    <input
-                      type="checkbox"
-                      checked={incognito}
-                      onChange={(e) => setIncognito(e.target.checked)}
-                      className="w-3.5 h-3.5 accent-[#25D366]"
-                    />
-                    <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
-                      Modo Incógnito (Não registrar no histórico local)
-                    </span>
-                  </label>
-                </div>
-              </div>
+              <PreviewStage
+                currentType={currentType}
+                previewPayload={previewPayload}
+                previewSvg={previewSvg}
+                previewError={previewError}
+                transparentBg={transparentBg}
+                frameText={frameText}
+                pngRes={pngRes}
+                exportFormat={exportFormat}
+                setExportFormat={setExportFormat}
+                isGeneratingBatch={isGeneratingBatch}
+                batchProgress={batchProgress}
+                generatedBatchCount={generatedBatch.length}
+                isExportingZip={isExportingZip}
+                incognito={incognito}
+                setIncognito={setIncognito}
+                onCopyPreviewImage={handleCopyPreviewImage}
+                onDownloadPreview={handleDownloadPreview}
+                onCopyPixPayload={async () => {
+                  if (!previewPayload) return;
+                  const ok = await copyTextSafe(previewPayload);
+                  if (ok) {
+                    showToast('Código PIX Copia-e-Cola copiado!', 'success');
+                  } else {
+                    showToast('Falha ao copiar código PIX.', 'warning');
+                  }
+                }}
+                onGenerateBatch={handleGenerateBatch}
+                onDownloadAllZip={handleDownloadAllZip}
+              />
             </div>
 
             {/* ERROS DE VALIDAÇÃO EM LOTE */}
             {batchErrors.length > 0 && (
-              <div className="space-y-2">
+              <div className="space-y-2" role="alert">
                 {batchErrors.map((err, idx) => (
                   <div
                     key={idx}
-                    className="brutal-card p-3 bg-rose-600 text-white text-xs font-mono-tabular flex items-center gap-2"
+                    className="brutal-card p-3 bg-[var(--error)] text-white text-xs font-mono-tabular flex items-center gap-2"
                   >
                     <strong>{err.label}:</strong>
                     <span>{err.msg}</span>
@@ -2261,7 +1502,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setGeneratedBatch([])}
-                    className="brutal-btn px-3 py-1.5 bg-[var(--surface)] text-xs font-bold uppercase"
+                    className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
                   >
                     Limpar Grade
                   </button>
@@ -2269,57 +1510,23 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                   {generatedBatch.map((item, idx) => (
-                    <div key={idx} className="brutal-card p-4 flex flex-col gap-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="font-mono-tabular text-xs font-bold truncate"
-                          title={item.label}
-                        >
-                          {item.label}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(item.payload);
-                            showToast('Conteúdo copiado!', 'success');
-                          }}
-                          title="Copiar payload"
-                          className="brutal-btn p-1.5 bg-[var(--surface)]"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <div
-                        className="p-3 bg-white border border-[#0C0C0C] flex items-center justify-center [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-w-[170px]"
-                        dangerouslySetInnerHTML={{ __html: item.svgData }}
-                      />
-
-                      <div className="grid grid-cols-2 gap-2 mt-auto">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const blob = new Blob([item.svgData], {
-                              type: 'image/svg+xml;charset=utf-8',
-                            });
-                            triggerDownload(URL.createObjectURL(blob), `${item.name}.svg`);
-                          }}
-                          className="brutal-btn py-1.5 text-xs font-bold uppercase bg-[var(--surface)]"
-                        >
-                          .SVG
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const blob = await svgToPngBlob(item.svgData, pngRes);
-                            triggerDownload(URL.createObjectURL(blob), `${item.name}.png`);
-                          }}
-                          className="brutal-btn py-1.5 text-xs font-bold uppercase bg-[var(--accent)] text-[#0C0C0C]"
-                        >
-                          .PNG
-                        </button>
-                      </div>
-                    </div>
+                    <LazyBatchCard
+                      key={`${item.name}_${idx}`}
+                      item={item}
+                      pngRes={pngRes}
+                      eager={generatedBatch.length <= 50 || idx < 16}
+                      onCopy={async (payload) => {
+                        const ok = await copyTextSafe(payload);
+                        if (ok) {
+                          showToast('Conteúdo copiado!', 'success');
+                        } else {
+                          showToast('Não foi possível copiar para a área de transferência.', 'warning');
+                        }
+                      }}
+                      onDownloadPngError={() =>
+                        showToast('Erro ao converter item do lote para PNG.', 'error')
+                      }
+                    />
                   ))}
                 </div>
               </section>
@@ -2329,143 +1536,143 @@ export default function App() {
       </main>
 
       {/* MODAL DE CHAVE GEMINI IA */}
-      {showAiKeyModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="aiKeyModalTitle"
-          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
-        >
-          <div className="brutal-card max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-[var(--border-col)] pb-3">
-              <h2 id="aiKeyModalTitle" className="font-display text-lg uppercase">
-                Assistente IA · Gemini 2.5 Flash
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowAiKeyModal(false)}
-                aria-label="Fechar configuração de IA"
-                className="brutal-btn p-1.5 bg-[var(--surface)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
-              Opcional: informe sua chave da API Google Gemini (salva apenas localmente no seu
-              navegador) para explicar códigos lidos no Scanner e gerar sugestões de mensagens para
-              WhatsApp.
-            </p>
-            <div>
-              <label
-                htmlFor="gemini_api_key_input"
-                className="block font-mono-tabular text-xs font-bold uppercase mb-1"
-              >
-                Chave de API (Google AI Studio)
-              </label>
-              <input
-                id="gemini_api_key_input"
-                type="password"
-                value={aiKeyInput}
-                onChange={(e) => setAiKeyInput(e.target.value)}
-                placeholder="AIzaSy..."
-                className="brutal-input w-full px-3 py-2 text-xs font-mono-tabular"
-              />
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setGeminiApiKey('');
-                  setAiKeyInput('');
-                  setShowAiKeyModal(false);
-                  showToast('Chave Gemini removida deste navegador.', 'info');
-                }}
-                className="brutal-btn px-4 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
-              >
-                Limpar
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setGeminiApiKey(aiKeyInput);
-                  setShowAiKeyModal(false);
-                  showToast('Chave da API Gemini salva localmente!', 'success');
-                }}
-                className="brutal-btn px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
-              >
-                Salvar Chave
-              </button>
-            </div>
-          </div>
+      <ModalDialog
+        isOpen={showAiKeyModal}
+        onClose={() => setShowAiKeyModal(false)}
+        titleId="aiKeyModalTitle"
+        title="Assistente IA · Gemini 2.5 Flash"
+      >
+        <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+          Opcional: informe sua chave da API Google Gemini (salva apenas localmente no seu
+          navegador) para explicar códigos lidos no Scanner e gerar sugestões de mensagens para
+          WhatsApp.
+        </p>
+        <div>
+          <label
+            htmlFor="gemini_api_key_input"
+            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+          >
+            Chave de API (Google AI Studio)
+          </label>
+          <input
+            id="gemini_api_key_input"
+            type="password"
+            value={aiKeyInput}
+            onChange={(e) => setAiKeyInput(e.target.value)}
+            placeholder="AIzaSy..."
+            className="brutal-input w-full min-h-[44px] px-3 py-2 text-xs font-mono-tabular"
+          />
         </div>
-      )}
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              setGeminiApiKey('');
+              setAiKeyInput('');
+              setShowAiKeyModal(false);
+              showToast('Chave Gemini removida deste navegador.', 'info');
+            }}
+            className="brutal-btn min-h-[44px] px-4 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
+          >
+            Limpar
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const trimmed = aiKeyInput.trim();
+              setGeminiApiKey(trimmed);
+              setShowAiKeyModal(false);
+              if (trimmed) {
+                showToast('Chave da API Gemini salva localmente!', 'success');
+              } else {
+                showToast('Chave da API Gemini removida.', 'info');
+              }
+            }}
+            className="brutal-btn min-h-[44px] px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
+          >
+            Salvar Chave
+          </button>
+        </div>
+      </ModalDialog>
 
-      {/* MODAL DE AJUDA */}
-      {showHelpModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="helpModalTitle"
-          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
-        >
-          <div className="brutal-card max-w-lg w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b-2 border-[var(--border-col)] pb-3">
-              <h2 id="helpModalTitle" className="font-display text-lg uppercase">
-                Guia Rápido · QR PRO Studio
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowHelpModal(false)}
-                aria-label="Fechar ajuda"
-                className="brutal-btn p-1.5 bg-[var(--surface)]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs leading-relaxed">
-              <p>
-                <strong>1. Gerador Universal (11 Protocolos):</strong> Crie QR Codes em vetor puro
-                (SVG) ou PNG até 3600px (300 DPI) para WhatsApp, PIX (com cálculo CRC16 oficial do
-                Banco Central), Wi-Fi, vCard 4.0, Eventos e mais.
-              </p>
-              <p>
-                <strong>2. Estúdio de Cartões de Visita (90×50mm):</strong> Monte cartões individuais
-                ou importe uma planilha CSV da sua equipe inteira, com sangria e marcas de corte para
-                gráfica.
-              </p>
-              <p>
-                <strong>3. Privacidade Total:</strong> Todo o processamento gráfico, codificação
-                Reed-Solomon ISO 18004 e leitura óptica ocorrem 100% localmente no seu dispositivo.
-              </p>
-            </div>
-            <div className="flex justify-end pt-2">
-              <button
-                type="button"
-                onClick={() => setShowHelpModal(false)}
-                className="brutal-btn px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
-              >
-                Entendi
-              </button>
-            </div>
-          </div>
+      {/* MODAL DE AJUDA (Tecla F1) */}
+      <ModalDialog
+        isOpen={showHelpModal}
+        onClose={() => setShowHelpModal(false)}
+        titleId="helpModalTitle"
+        title="Guia Rápido & Atalhos · QR PRO Studio"
+        maxWidthClass="max-w-lg"
+      >
+        <div className="space-y-3 text-xs leading-relaxed">
+          <p>
+            <strong>1. Gerador Universal (11 Protocolos):</strong> Crie QR Codes em vetor puro (SVG)
+            ou PNG até 3600px (300 DPI) para WhatsApp, PIX (com cálculo CRC16 oficial do Banco
+            Central), Wi-Fi, vCard 4.0, Eventos iCalendar e mais.
+          </p>
+          <p>
+            <strong>2. Estúdio de Cartões de Visita (90×50mm @ 300 DPI):</strong> Monte cartões
+            individuais ou importe uma planilha CSV da sua equipe inteira, com sangria técnica de
+            3mm e marcas de corte para pré-impressão gráfica.
+          </p>
+          <p>
+            <strong>3. Scanner Óptico & Câmera Nativa (Google Drive / Offline):</strong> Em
+            ambientes restritos sem HTTPS ou dentro do visualizador do Google Drive/Android, utilize
+            o botão de <em>Câmera Nativa do Sistema</em> para leitura instantânea.
+          </p>
+          <p>
+            <strong>4. Atalhos de Teclado:</strong> Pressione <kbd className="px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--border-col)] font-mono-tabular font-bold">F1</kbd> a qualquer
+            momento para abrir ou fechar este guia, e <kbd className="px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--border-col)] font-mono-tabular font-bold">Esc</kbd> para fechar janelas
+            modais.
+          </p>
+          <p>
+            <strong>5. Privacidade Total:</strong> Todo o processamento gráfico, codificação
+            Reed-Solomon ISO 18004 e leitura óptica ocorrem 100% localmente no seu dispositivo.
+          </p>
         </div>
-      )}
+        <div className="flex justify-end pt-2">
+          <button
+            type="button"
+            onClick={() => setShowHelpModal(false)}
+            className="brutal-btn min-h-[44px] px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
+          >
+            Entendi
+          </button>
+        </div>
+      </ModalDialog>
 
       {/* TOASTS */}
       <div
         aria-live="polite"
         className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
       >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            style={{ backgroundColor: '#0C0C0C', color: '#F4F4EF' }}
-            className="pointer-events-auto border-2 border-[#0C0C0C] px-4 py-3 font-mono-tabular text-xs font-bold flex items-center gap-2.5 shadow-[4px_4px_0px_var(--accent)]"
-          >
-            <Check className="w-4 h-4 text-[#25D366] shrink-0" />
-            <span>{t.msg}</span>
-          </div>
-        ))}
+        {toasts.map((t) => {
+          const toastConfig: Record<
+            ToastType,
+            { borderCol: string; iconColor: string; IconComp: React.FC<{ className?: string }> }
+          > = {
+            success: { borderCol: '#25D366', iconColor: '#4ADE80', IconComp: Check },
+            info: { borderCol: '#00CFFF', iconColor: '#00CFFF', IconComp: Info },
+            warning: { borderCol: '#FACC15', iconColor: '#FACC15', IconComp: AlertTriangle },
+            error: { borderCol: '#F87171', iconColor: '#F87171', IconComp: XCircle },
+          };
+          const cfg = toastConfig[t.type] || toastConfig.info;
+          const ToastIcon = cfg.IconComp;
+          return (
+            <div
+              key={t.id}
+              style={{
+                backgroundColor: '#0C0C0C',
+                color: '#F4F4EF',
+                borderColor: cfg.borderCol,
+                boxShadow: `4px 4px 0px ${cfg.borderCol}`,
+              }}
+              className="pointer-events-auto border-2 px-4 py-3 font-mono-tabular text-xs font-bold flex items-center gap-2.5"
+            >
+              <ToastIcon className="w-4 h-4 shrink-0" />
+              <span>{t.msg}</span>
+            </div>
+          );
+        })}
       </div>
 
       {/* RODAPÉ LIMPO */}

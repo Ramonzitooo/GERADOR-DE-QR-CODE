@@ -1,5 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="512" height="512">
-  <rect width="120" height="120" fill="#0C0C0C" />
-  <rect x="6" y="6" width="108" height="108" fill="#25D366" stroke="#0C0C0C" stroke-width="4" />
-  <path fill="#0C0C0C" fill-rule="evenodd" d="M20 20h32v32H20V20zm6 6v20h20V26H26zm6 6h8v8h-8v-8zm36-12h32v32H68V20zm6 6v20h20V26H74zm6 6h8v8h-8v-8zM20 68h32v32H20V68zm6 6v20h20V74H26zm6 6h8v8h-8v-8zm36-6h10v10H68V68zm14 0h18v10H82V68zm-14 14h10v18H68V82zm14 8h18v10H82V90z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+    <rect width="512" height="512" fill="#0C0C0C"/>
+    <rect x="24" y="24" width="464" height="464" fill="#25D366" stroke="#0C0C0C" stroke-width="16"/>
+    <!-- QR Motif inside 80% W3C Maskable Safe Zone (102..410, 308x308 centered at 256,256) -->
+    <g fill="#0C0C0C">
+        <!-- Top-left finder pattern (88x88) -->
+        <rect x="116" y="116" width="88" height="88"/>
+        <rect x="132" y="132" width="56" height="56" fill="#25D366"/>
+        <rect x="148" y="148" width="24" height="24"/>
+        <!-- Top-right finder pattern (88x88) -->
+        <rect x="308" y="116" width="88" height="88"/>
+        <rect x="324" y="132" width="56" height="56" fill="#25D366"/>
+        <rect x="340" y="148" width="24" height="24"/>
+        <!-- Bottom-left finder pattern (88x88) -->
+        <rect x="116" y="308" width="88" height="88"/>
+        <rect x="132" y="324" width="56" height="56" fill="#25D366"/>
+        <rect x="148" y="340" width="24" height="24"/>
+        <!-- Central & bottom-right data modules -->
+        <rect x="236" y="128" width="24" height="24"/>
+        <rect x="236" y="168" width="24" height="24"/>
+        <rect x="236" y="236" width="24" height="24"/>
+        <rect x="276" y="236" width="24" height="24"/>
+        <rect x="316" y="236" width="24" height="24"/>
+        <rect x="356" y="236" width="24" height="24"/>
+        <rect x="236" y="276" width="24" height="24"/>
+        <rect x="276" y="276" width="24" height="24"/>
+        <rect x="316" y="276" width="24" height="24"/>
+        <rect x="356" y="276" width="24" height="24"/>
+        <rect x="236" y="316" width="24" height="24"/>
+        <rect x="276" y="316" width="24" height="24"/>
+        <rect x="308" y="308" width="36" height="36"/>
+        <rect x="356" y="308" width="40" height="36"/>
+        <rect x="308" y="356" width="36" height="40"/>
+        <rect x="356" y="360" width="40" height="36"/>
+    </g>
 </svg>

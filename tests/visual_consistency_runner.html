@@ -198,14 +198,14 @@
                 totalChecksCount++;
                 if (!hasHorizontalOverflow) passedChecksCount++; else failedChecksCount++;
 
-                // 2. Checar Alvos de Toque em Botões (Conformidade WCAG 2.5.8 Target Size)
+                // 2. Checar Alvos de Toque em Botões (Conformidade WCAG 2.5.8 Target Size >= 44x44px)
                 const buttons = doc.querySelectorAll('button:not([style*="display:none"]):not(.sr-only)');
                 let smallButtonsCount = 0;
                 buttons.forEach(btn => {
                     const rect = btn.getBoundingClientRect();
-                    // Para mobile (< 640px), botões interativos devem respeitar área mínima de toque
+                    // Para mobile (< 640px), botões interativos devem respeitar área mínima de toque de 44x44px
                     if (vp.w < 640 && rect.width > 0 && rect.height > 0) {
-                        if (rect.height < 36 || rect.width < 36) {
+                        if (rect.height < 44 || rect.width < 44) {
                             smallButtonsCount++;
                         }
                     }

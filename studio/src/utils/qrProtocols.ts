@@ -65,12 +65,17 @@ export interface BusinessCardContact {
 
 export function isSafeUrlScheme(url: string): boolean {
   if (!url) return false;
-  const trimmed = String(url).trim().toLowerCase();
-  const dangerous = ['javascript:', 'data:', 'vbscript:', 'file:', 'about:'];
-  for (const d of dangerous) {
-    if (trimmed.startsWith(d)) return false;
+  // Normaliza removendo caracteres de controle ASCII e espaços internos antes do esquema
+  const cleaned = String(url).replace(/[\u0000-\u0020\u007F]+/g, '');
+  if (!cleaned) return false;
+  const schemeMatch = cleaned.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  if (!schemeMatch) {
+    // Sem esquema explícito (receberá https:// automaticamente)
+    return true;
   }
-  return true;
+  const scheme = schemeMatch[1].toLowerCase() + ':';
+  const allowed = ['http:', 'https:', 'mailto:', 'tel:', 'sms:', 'smsto:', 'geo:', 'wifi:'];
+  return allowed.includes(scheme);
 }
 
 export function buildMailto(to: string, sub?: string, body?: string): string {
@@ -131,30 +136,39 @@ export function buildVCard({
       .replace(/,/g, '\\,')
       .replace(/\r?\n/g, '\\n');
 
-  const fn = `${firstName || ''} ${lastName || ''}`.trim();
+  const cleanLine = (s: string) => (s || '').replace(/[\r\n]+/g, '').trim();
+  const fn = `${firstName || ''} ${lastName || ''}`.trim() || cleanLine(org) || cleanLine(email) || cleanLine(phone) || 'Contato';
   const l = ['BEGIN:VCARD', `VERSION:${version}`];
 
   l.push(`N:${escV(lastName)};${escV(firstName)};;;`);
-  if (fn) l.push(`FN:${escV(fn)}`);
+  l.push(`FN:${escV(fn)}`);
   if (org) l.push(`ORG:${escV(org)}`);
   if (title) l.push(`TITLE:${escV(title)}`);
 
   if (phone) {
     const cleanP = phone.replace(/[^\d+]/g, '');
-    if (version === '4.0') {
-      l.push(`TEL;TYPE=cell,voice:tel:${cleanP.startsWith('+') ? cleanP : '+' + cleanP}`);
-    } else {
-      l.push(`TEL;TYPE=CELL:${cleanP}`);
+    if (/\d/.test(cleanP)) {
+      if (version === '4.0') {
+        l.push(`TEL;TYPE=cell,voice:tel:${cleanP.startsWith('+') ? cleanP : '+' + cleanP}`);
+      } else {
+        l.push(`TEL;TYPE=CELL:${cleanP}`);
+      }
     }
   }
   if (email) {
-    if (version === '4.0') l.push(`EMAIL;TYPE=work:${email.trim()}`);
-    else l.push(`EMAIL:${email.trim()}`);
+    const cleanE = cleanLine(email);
+    if (cleanE) {
+      if (version === '4.0') l.push(`EMAIL;TYPE=work:${cleanE}`);
+      else l.push(`EMAIL:${cleanE}`);
+    }
   }
-  if (url) l.push(`URL:${url.trim()}`);
+  if (url) {
+    const cleanU = cleanLine(url);
+    if (cleanU) l.push(`URL:${cleanU}`);
+  }
 
   l.push('END:VCARD');
-  return l.join('\n');
+  return l.join('\r\n');
 }
 
 export function buildICalendar({
@@ -172,37 +186,68 @@ export function buildICalendar({
       .replace(/,/g, '\\,')
       .replace(/\r?\n/g, '\\n');
 
-  const fmtDate = (isoStr?: string, isAllDay?: boolean) => {
-    if (!isoStr) return '';
-    const d = new Date(isoStr);
-    if (isNaN(d.getTime())) return '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    if (isAllDay) {
-      return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  const parseInputDate = (isoStr?: string): { y: number; m: number; d: number; date: Date } | null => {
+    if (!isoStr) return null;
+    const raw = String(isoStr).trim();
+    const localMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+    if (localMatch) {
+      const y = parseInt(localMatch[1], 10);
+      const m = parseInt(localMatch[2], 10);
+      const day = parseInt(localMatch[3], 10);
+      const hh = localMatch[4] ? parseInt(localMatch[4], 10) : 0;
+      const mm = localMatch[5] ? parseInt(localMatch[5], 10) : 0;
+      const ss = localMatch[6] ? parseInt(localMatch[6], 10) : 0;
+      const date = new Date(y, m - 1, day, hh, mm, ss);
+      if (isNaN(date.getTime())) return null;
+      return { y, m, d: day, date };
     }
-    return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return null;
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), date: d };
+  };
+
+  const fmtUtc = (d: Date) =>
+    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(
       d.getUTCHours()
     )}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}Z`;
+
+  const fmtLocalDay = (y: number, m: number, d: number, addDays = 0) => {
+    const dt = new Date(Date.UTC(y, m - 1, d + addDays));
+    return `${dt.getUTCFullYear()}${pad(dt.getUTCMonth() + 1)}${pad(dt.getUTCDate())}`;
   };
+
+  const now = new Date();
+  const uidSeed = `${now.getTime()}-${Math.random().toString(36).slice(2, 10)}`;
 
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//QR PRO Studio//Universal Event//PT',
     'BEGIN:VEVENT',
+    `UID:${uidSeed}@qrpro.local`,
+    `DTSTAMP:${fmtUtc(now)}`,
   ];
   lines.push(`SUMMARY:${escCal(title || 'Novo Evento')}`);
 
   if (allDay) {
-    const ds = fmtDate(start, true);
-    if (ds) lines.push(`DTSTART;VALUE=DATE:${ds}`);
-    const de = fmtDate(end || start, true);
-    if (de) lines.push(`DTEND;VALUE=DATE:${de}`);
+    const pStart = parseInputDate(start);
+    if (pStart) {
+      const ds = fmtLocalDay(pStart.y, pStart.m, pStart.d, 0);
+      lines.push(`DTSTART;VALUE=DATE:${ds}`);
+      const pEnd = parseInputDate(end);
+      let de = pEnd ? fmtLocalDay(pEnd.y, pEnd.m, pEnd.d, 0) : '';
+      if (!de || de <= ds) {
+        de = fmtLocalDay(pStart.y, pStart.m, pStart.d, 1);
+      }
+      lines.push(`DTEND;VALUE=DATE:${de}`);
+    }
   } else {
-    const ds = fmtDate(start, false);
-    if (ds) lines.push(`DTSTART:${ds}`);
-    const de = fmtDate(end, false);
-    if (de) lines.push(`DTEND:${de}`);
+    const pStart = parseInputDate(start);
+    if (pStart) lines.push(`DTSTART:${fmtUtc(pStart.date)}`);
+    const pEnd = parseInputDate(end);
+    if (pEnd) lines.push(`DTEND:${fmtUtc(pEnd.date)}`);
   }
 
   if (location) lines.push(`LOCATION:${escCal(location)}`);
@@ -229,9 +274,10 @@ export function buildWifi({ ssid, password = '', encryption = 'WPA', hidden = fa
 }
 
 export function crc16(str: string): string {
+  const bytes = new TextEncoder().encode(str);
   let crc = 0xffff;
-  for (let i = 0; i < str.length; i++) {
-    crc ^= str.charCodeAt(i) << 8;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i] << 8;
     for (let j = 0; j < 8; j++) {
       crc = crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1;
       crc &= 0xffff;
@@ -240,22 +286,45 @@ export function crc16(str: string): string {
   return crc.toString(16).toUpperCase().padStart(4, '0');
 }
 
+function utf8ByteLength(s: string): number {
+  return new TextEncoder().encode(s).length;
+}
+
+function truncateToUtf8Bytes(s: string, maxBytes: number): string {
+  const enc = new TextEncoder();
+  if (enc.encode(s).length <= maxBytes) return s;
+  let out = '';
+  for (const ch of s) {
+    if (enc.encode(out + ch).length > maxBytes) break;
+    out += ch;
+  }
+  return out;
+}
+
 function emv(id: string, v: string): string {
-  return id + v.length.toString().padStart(2, '0') + v;
+  const byteLen = utf8ByteLength(v);
+  return id + byteLen.toString().padStart(2, '0') + v;
 }
 
 export function parsePixAmount(amt?: string): number {
   if (!amt) return 0;
-  let s = String(amt).trim();
-  if (s.includes(',')) {
+  let s = String(amt)
+    .replace(/[^\d.,-]/g, '')
+    .trim();
+  if (!s) return 0;
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma > lastDot) {
     s = s.replace(/\./g, '').replace(',', '.');
+  } else if (lastDot > lastComma && lastComma !== -1) {
+    s = s.replace(/,/g, '');
   }
   const v = parseFloat(s);
   return !isNaN(v) && v > 0 ? v : 0;
 }
 
 export function validateCPF(cpf: string): boolean {
-  const clean = cpf.replace(/\D/g, '');
+  const clean = String(cpf || '').replace(/\D/g, '');
   if (clean.length !== 11 || /^(\d)\1{10}$/.test(clean)) return false;
   let s = 0;
   for (let i = 0; i < 9; i++) s += parseInt(clean[i], 10) * (10 - i);
@@ -270,7 +339,7 @@ export function validateCPF(cpf: string): boolean {
 }
 
 export function validateCNPJ(cnpj: string): boolean {
-  const clean = cnpj.replace(/\D/g, '');
+  const clean = String(cnpj || '').replace(/\D/g, '');
   if (clean.length !== 14 || /^(\d)\1{13}$/.test(clean)) return false;
   const calc = (pos: number) => {
     const w =
@@ -291,25 +360,36 @@ export function detectPixKey(key: string): {
 } {
   if (!key || !key.trim()) return { type: 'Vazia', valid: false };
   const clean = key.trim();
-  const digits = clean.replace(/\D/g, '');
-  if (/^\d{11}$/.test(digits) && !clean.startsWith('+') && clean.length <= 14) {
-    if (validateCPF(digits)) return { type: 'CPF', valid: true };
-    // Se não é CPF válido mas tem 11 dígitos, pode ser celular com DDD (ex: 11988887777)
-    if (/^[1-9]{2}9\d{8}$/.test(digits)) return { type: 'Telefone', valid: true };
-    return { type: 'CPF', valid: false };
-  }
-  if (/^\d{14}$/.test(digits) && clean.length <= 18) {
-    return { type: 'CNPJ', valid: validateCNPJ(digits) };
-  }
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-    return { type: 'E-mail', valid: true };
-  }
-  if (/^\+?\d{10,13}$/.test(digits) && digits.length >= 10) {
-    return { type: 'Telefone', valid: true };
-  }
+
+  // 1. Chave Aleatória (UUIDv4 / EVP) — testar antes de Telefone para evitar falso positivo em UUIDs com 10–13 dígitos
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)) {
     return { type: 'Aleatória', valid: true };
   }
+
+  // 2. E-mail
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) && clean.length <= 77) {
+    return { type: 'E-mail', valid: true };
+  }
+
+  const digits = clean.replace(/\D/g, '');
+  const hasLetters = /[a-zA-Z]/.test(clean);
+
+  // 3. Se não contém letras, avaliar CPF, CNPJ e Telefone
+  if (!hasLetters) {
+    const isPhoneFormatted = /[()]/.test(clean) || clean.startsWith('+');
+    if (/^\d{11}$/.test(digits) && !isPhoneFormatted && clean.length <= 14) {
+      if (validateCPF(digits)) return { type: 'CPF', valid: true };
+      if (/^[1-9]{2}9?\d{8}$/.test(digits)) return { type: 'Telefone', valid: true };
+      return { type: 'CPF', valid: false };
+    }
+    if (/^\d{14}$/.test(digits) && !clean.startsWith('+') && clean.length <= 18) {
+      return { type: 'CNPJ', valid: validateCNPJ(digits) };
+    }
+    if (/^\+?[\d\s().-]+$/.test(clean) && digits.length >= 10 && digits.length <= 13) {
+      return { type: 'Telefone', valid: true };
+    }
+  }
+
   return { type: 'Desconhecida', valid: false };
 }
 
@@ -331,12 +411,15 @@ export function buildPix({ key, name, city, amount, txid }: PixInput): string {
     const digits = cleanKey.replace(/\D/g, '');
     if (digits.length === 10 || digits.length === 11) {
       cleanKey = '+55' + digits;
-    } else if (digits.length >= 12 && !cleanKey.startsWith('+')) {
+    } else if (digits.length >= 12) {
       cleanKey = '+' + digits;
     }
-  } else if (keyDetection.type === 'E-mail') {
+  } else if (keyDetection.type === 'E-mail' || keyDetection.type === 'Aleatória') {
     cleanKey = cleanKey.toLowerCase().trim();
   }
+
+  // Limite Bacen EMVCo para chave PIX: máximo de 77 bytes UTF-8
+  cleanKey = truncateToUtf8Bytes(cleanKey, 77);
 
   const gui = emv('00', 'BR.GOV.BCB.PIX');
   const kf = emv('01', cleanKey);
@@ -363,7 +446,7 @@ export function detectPayloadType(str: string): QRProtocolType {
   if (/^tel:/i.test(s)) return 'tel';
   if (/^sms(to)?:/i.test(s)) return 'sms';
   if (/^geo:/i.test(s)) return 'geo';
-  if (s.includes('wa.me/') || s.startsWith('https://api.whatsapp.com/')) return 'whatsapp';
+  if (/^(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|api\.whatsapp\.com\/)/i.test(s)) return 'whatsapp';
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i.test(s) || /^(https?:\/\/|www\.)/i.test(s)) return 'url';
   return 'text';
 }
@@ -375,15 +458,35 @@ export interface ParsedPayloadFields {
 
 export function parseEmvTlv(str: string): Record<string, string> {
   const result: Record<string, string> = {};
+  if (!str || typeof str !== 'string') return result;
   let i = 0;
   while (i + 4 <= str.length) {
     const id = str.slice(i, i + 2);
-    const len = parseInt(str.slice(i + 2, i + 4), 10);
-    if (isNaN(len) || i + 4 + len > str.length) break;
+    const lenStr = str.slice(i + 2, i + 4);
+    if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) break;
+    const len = parseInt(lenStr, 10);
+    if (isNaN(len) || len < 0 || i + 4 + len > str.length) break;
     result[id] = str.slice(i + 4, i + 4 + len);
     i += 4 + len;
   }
   return result;
+}
+
+function safeDecodeURIComponent(val?: string): string {
+  if (!val) return '';
+  try {
+    return decodeURIComponent(val.replace(/\+/g, '%20'));
+  } catch {
+    return val;
+  }
+}
+
+function unescapeVCardValue(val?: string): string {
+  if (!val) return '';
+  return val
+    .trim()
+    .replace(/\\([,;\\])/g, '$1')
+    .replace(/\\n/gi, '\n');
 }
 
 /**
@@ -392,7 +495,7 @@ export function parseEmvTlv(str: string): Record<string, string> {
  */
 export function parseScannedPayloadToFields(payload: string): ParsedPayloadFields {
   const type = detectPayloadType(payload);
-  const s = payload.trim();
+  const s = (payload || '').trim();
 
   if (type === 'pix') {
     const rootTlv = parseEmvTlv(s);
@@ -421,23 +524,31 @@ export function parseScannedPayloadToFields(payload: string): ParsedPayloadField
   }
 
   if (type === 'event') {
-    const summaryMatch = s.match(/SUMMARY:([^\r\n]+)/i);
-    const descMatch = s.match(/DESCRIPTION:([^\r\n]+)/i);
-    const locMatch = s.match(/LOCATION:([^\r\n]+)/i);
-    const dtStartMatch = s.match(/DTSTART(?:;[^:]+)?:([^\r\n]+)/i);
-    const dtEndMatch = s.match(/DTEND(?:;[^:]+)?:([^\r\n]+)/i);
+    const summaryMatch = s.match(/SUMMARY(?:;[^:]*)?:([^\r\n]+)/i);
+    const descMatch = s.match(/DESCRIPTION(?:;[^:]*)?:([^\r\n]+)/i);
+    const locMatch = s.match(/LOCATION(?:;[^:]*)?:([^\r\n]+)/i);
+    const dtStartMatch = s.match(/DTSTART(?:;[^:]*)?:([^\r\n]+)/i);
+    const dtEndMatch = s.match(/DTEND(?:;[^:]*)?:([^\r\n]+)/i);
 
     const formatIcalDate = (raw?: string) => {
       if (!raw) return '';
-      const clean = raw.trim().replace(/Z$/, '');
-      if (clean.length === 8) {
+      const clean = raw.trim();
+      if (/^\d{8}$/.test(clean)) {
         return `${clean.slice(0, 4)}-${clean.slice(4, 6)}-${clean.slice(6, 8)}T09:00`;
       }
-      if (clean.length >= 15 && clean.includes('T')) {
-        const parts = clean.split('T');
-        const d = parts[0];
-        const t = parts[1];
-        return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}T${t.slice(0, 2)}:${t.slice(2, 4)}`;
+      const m = clean.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})?(Z)?$/i);
+      if (m) {
+        const y = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10);
+        const d = parseInt(m[3], 10);
+        const hh = parseInt(m[4], 10);
+        const mm = parseInt(m[5], 10);
+        const pad = (n: number) => String(n).padStart(2, '0');
+        if (m[7]) {
+          const dt = new Date(Date.UTC(y, mo - 1, d, hh, mm));
+          return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        }
+        return `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}`;
       }
       return raw;
     };
@@ -445,58 +556,65 @@ export function parseScannedPayloadToFields(payload: string): ParsedPayloadField
     return {
       type: 'event',
       fields: {
-        ev_title: summaryMatch ? summaryMatch[1].trim() : '',
-        ev_desc: descMatch ? descMatch[1].trim() : '',
-        ev_loc: locMatch ? locMatch[1].trim() : '',
+        ev_title: unescapeVCardValue(summaryMatch ? summaryMatch[1] : ''),
+        ev_desc: unescapeVCardValue(descMatch ? descMatch[1] : ''),
+        ev_loc: unescapeVCardValue(locMatch ? locMatch[1] : ''),
         ev_start: formatIcalDate(dtStartMatch ? dtStartMatch[1] : ''),
         ev_end: formatIcalDate(dtEndMatch ? dtEndMatch[1] : ''),
-        ev_allday: s.includes('VALUE=DATE:') ? 'true' : 'false',
+        ev_allday: /VALUE=DATE/i.test(s) ? 'true' : 'false',
       },
     };
   }
 
   if (type === 'whatsapp') {
-    const num = s.replace(/^https?:\/\/(wa\.me|api\.whatsapp\.com\/send\?phone=)\/?/i, '').split(/[?&]/)[0].replace(/\D/g, '');
-    const msgMatch = s.match(/[?&]text=([^&]+)/);
+    const phoneParam = s.match(/[?&]phone=([^&]+)/i);
+    const num = phoneParam
+      ? phoneParam[1].replace(/\D/g, '')
+      : s.replace(/^(?:https?:\/\/)?(?:www\.)?(?:wa\.me|api\.whatsapp\.com)\/?/i, '').split(/[?&/]/)[0].replace(/\D/g, '');
+    const msgMatch = s.match(/[?&]text=([^&]+)/i);
     return {
       type: 'whatsapp',
       fields: {
         wa_numbers: num,
-        wa_message: msgMatch ? decodeURIComponent(msgMatch[1]) : '',
+        wa_message: msgMatch ? safeDecodeURIComponent(msgMatch[1]) : '',
       },
     };
   }
 
   if (type === 'wifi') {
-    const ssidMatch = s.match(/S:((?:\\;|[^;])+)/i);
-    const passMatch = s.match(/P:((?:\\;|[^;])+)/i);
-    const encMatch = s.match(/T:([^;]+)/i);
-    const hidMatch = s.match(/H:(true|false)/i);
+    const matchWifiToken = (key: string): string => {
+      const re = new RegExp(`(?:^WIFI:|;)\\s*${key}:((?:\\\\.|[^\\\\;])*)`, 'i');
+      const m = s.match(re);
+      return m ? m[1] : '';
+    };
     const unesc = (v?: string) => (v ? v.replace(/\\([;:,\\"])/g, '$1') : '');
+    const rawEnc = unesc(matchWifiToken('T')).trim();
+    const normEnc = /^nopass$/i.test(rawEnc) ? 'nopass' : /^wep$/i.test(rawEnc) ? 'WEP' : 'WPA';
+    const rawHid = unesc(matchWifiToken('H')).trim();
     return {
       type: 'wifi',
       fields: {
-        wifi_ssid: unesc(ssidMatch?.[1]),
-        wifi_pw: unesc(passMatch?.[1]),
-        wifi_enc: encMatch?.[1] || 'WPA',
-        wifi_hidden: hidMatch?.[1] === 'true' ? 'true' : 'false',
+        wifi_ssid: unesc(matchWifiToken('S')),
+        wifi_pw: unesc(matchWifiToken('P')),
+        wifi_enc: normEnc,
+        wifi_hidden: /^true$/i.test(rawHid) ? 'true' : 'false',
       },
     };
   }
 
   if (type === 'vcard') {
-    const fnMatch = s.match(/FN:(.+)/i);
-    const nMatch = s.match(/\nN:([^;\r\n]*);([^;\r\n]*)/i);
-    const telMatch = s.match(/TEL[^:]*:(?:tel:)?([^\r\n]+)/i);
-    const emailMatch = s.match(/EMAIL[^:]*:([^\r\n]+)/i);
-    const orgMatch = s.match(/ORG:([^\r\n]+)/i);
-    const titleMatch = s.match(/TITLE:([^\r\n]+)/i);
-    const urlMatch = s.match(/URL:([^\r\n]+)/i);
+    const fnMatch = s.match(/(?:^|\r?\n)FN(?:;[^:]*)?:([^\r\n]+)/i);
+    const nMatch = s.match(/(?:^|\r?\n)N(?:;[^:]*)?:((?:\\;|[^;\r\n])*);((?:\\;|[^;\r\n])*)/i);
+    const telMatch = s.match(/(?:^|\r?\n)TEL[^:]*:(?:tel:)?([^\r\n]+)/i);
+    const emailMatch = s.match(/(?:^|\r?\n)EMAIL[^:]*:([^\r\n]+)/i);
+    const orgMatch = s.match(/(?:^|\r?\n)ORG(?:;[^:]*)?:([^\r\n]+)/i);
+    const titleMatch = s.match(/(?:^|\r?\n)TITLE(?:;[^:]*)?:([^\r\n]+)/i);
+    const urlMatch = s.match(/(?:^|\r?\n)URL(?:;[^:]*)?:([^\r\n]+)/i);
 
-    let firstName = nMatch?.[2]?.trim() || '';
-    let lastName = nMatch?.[1]?.trim() || '';
+    let firstName = unescapeVCardValue(nMatch?.[2]);
+    let lastName = unescapeVCardValue(nMatch?.[1]);
     if (!firstName && fnMatch?.[1]) {
-      const parts = fnMatch[1].trim().split(' ');
+      const parts = unescapeVCardValue(fnMatch[1]).split(/\s+/);
       firstName = parts[0] || '';
       lastName = parts.slice(1).join(' ');
     }
@@ -508,9 +626,9 @@ export function parseScannedPayloadToFields(payload: string): ParsedPayloadField
         vc_lastName: lastName,
         vc_phone: telMatch?.[1]?.trim() || '',
         vc_email: emailMatch?.[1]?.trim() || '',
-        vc_org: orgMatch?.[1]?.trim() || '',
-        vc_title: titleMatch?.[1]?.trim() || '',
-        vc_url: urlMatch?.[1]?.trim() || '',
+        vc_org: unescapeVCardValue(orgMatch?.[1]),
+        vc_title: unescapeVCardValue(titleMatch?.[1]),
+        vc_url: unescapeVCardValue(urlMatch?.[1]),
       },
     };
   }
@@ -522,21 +640,42 @@ export function parseScannedPayloadToFields(payload: string): ParsedPayloadField
     return {
       type: 'email',
       fields: {
-        email_list: to,
-        email_subject: subMatch ? decodeURIComponent(subMatch[1]) : '',
-        email_body: bodyMatch ? decodeURIComponent(bodyMatch[1]) : '',
+        email_list: safeDecodeURIComponent(to),
+        email_subject: subMatch ? safeDecodeURIComponent(subMatch[1]) : '',
+        email_body: bodyMatch ? safeDecodeURIComponent(bodyMatch[1]) : '',
       },
     };
   }
 
   if (type === 'sms') {
-    const num = s.replace(/^sms(to)?:\+?/i, '').split('?')[0];
+    if (/^smsto:/i.test(s)) {
+      const rest = s.replace(/^smsto:/i, '');
+      const colonIdx = rest.indexOf(':');
+      const rawNum = colonIdx >= 0 ? rest.slice(0, colonIdx) : rest;
+      const rawMsg = colonIdx >= 0 ? rest.slice(colonIdx + 1) : '';
+      return {
+        type: 'sms',
+        fields: {
+          sms_numbers: rawNum.replace(/^\+/, '').trim(),
+          sms_msg: safeDecodeURIComponent(rawMsg),
+        },
+      };
+    }
+    const rest = s.replace(/^sms:\+?/i, '');
+    const [numPart] = rest.split('?');
     const bodyMatch = s.match(/[?&]body=([^&]+)/i);
+    let num = numPart;
+    let msg = bodyMatch ? safeDecodeURIComponent(bodyMatch[1]) : '';
+    if (!bodyMatch && numPart.includes(':')) {
+      const idx = numPart.indexOf(':');
+      num = numPart.slice(0, idx);
+      msg = safeDecodeURIComponent(numPart.slice(idx + 1));
+    }
     return {
       type: 'sms',
       fields: {
-        sms_numbers: num,
-        sms_msg: bodyMatch ? decodeURIComponent(bodyMatch[1]) : '',
+        sms_numbers: num.replace(/^\+/, '').trim(),
+        sms_msg: msg,
       },
     };
   }
@@ -672,7 +811,34 @@ export function renderBusinessCardSvg(
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const safeHex = (col: string | undefined, fallback: string) =>
+    col && /^#[0-9a-f]{3,8}$/i.test(col.trim()) ? col.trim() : fallback;
+
+  const hexLuminance = (hexColor: string): number => {
+    let hex = (hexColor || '#000000').replace('#', '').trim();
+    if (hex.length === 3) {
+      hex = hex
+        .split('')
+        .map((c) => c + c)
+        .join('');
+    }
+    if (hex.length < 6) return 0;
+    const r = parseInt(hex.substring(0, 2), 16) / 255;
+    const g = parseInt(hex.substring(2, 4), 16) / 255;
+    const b = parseInt(hex.substring(4, 6), 16) / 255;
+    const [R, G, B] = [r, g, b].map((v) =>
+      v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    );
+    return R * 0.2126 + G * 0.7152 + B * 0.0722;
+  };
+
+  const truncateText = (str: string, maxChars: number): string => {
+    const s = String(str || '').trim();
+    return s.length > maxChars ? s.slice(0, maxChars - 1).trimEnd() + '…' : s;
+  };
 
   const cardW = 1063;
   const cardH = 591;
@@ -685,7 +851,7 @@ export function renderBusinessCardSvg(
       bg: '#F4F4EF',
       fg: '#0C0C0C',
       muted: '#52524E',
-      accent: contact.accentColor || '#25D366',
+      accent: safeHex(contact.accentColor, '#25D366'),
       qrBoxBg: '#FFFFFF',
       borderCol: '#0C0C0C',
     },
@@ -693,7 +859,7 @@ export function renderBusinessCardSvg(
       bg: '#0E0E11',
       fg: '#F4F4EF',
       muted: '#A1A1AA',
-      accent: contact.accentColor || '#32BCAD',
+      accent: safeHex(contact.accentColor, '#32BCAD'),
       qrBoxBg: '#FFFFFF',
       borderCol: '#27272A',
     },
@@ -719,7 +885,7 @@ export function renderBusinessCardSvg(
 
   // Extrai conteúdo interno e viewBox do SVG do QR Code para aninhamento limpo
   const vbMatch = qrSvgInner.match(/viewBox="([^"]+)"/);
-  const qrViewBox = vbMatch ? vbMatch[1] : '0 0 330 330';
+  const qrViewBox = vbMatch ? escXml(vbMatch[1]) : '0 0 330 330';
   const innerSvgContent = qrSvgInner
     .replace(/^[\s\S]*?<svg[^>]*>/i, '')
     .replace(/<\/svg>\s*$/i, '');
@@ -727,45 +893,52 @@ export function renderBusinessCardSvg(
   const qrSize = 370;
   const qrX = bleed + cardW - qrSize - 64;
   const qrY = bleed + Math.round((cardH - qrSize) / 2) - 14;
+  const leftX = bleed + 68;
+  const maxTextW = qrX - leftX - 28; // ~533px de área útil segura antes do QR Code
 
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`
   );
   parts.push(`<title>Cartão de Visita - ${escXml(contact.fullName)}</title>`);
+  parts.push(
+    `<defs><clipPath id="card-left-clip"><rect x="${leftX}" y="${bleed + 40}" width="${maxTextW}" height="${cardH - 60}"/></clipPath></defs>`
+  );
 
-  if (includeCropMarks) {
-    parts.push(`<rect width="${totalW}" height="${totalH}" fill="#E4E4E7"/>`);
-  }
-
-  // Fundo do Cartão
+  // Fundo do Cartão (estendido até a sangria total de 3mm quando includeCropMarks=true)
+  parts.push(`<rect x="0" y="0" width="${totalW}" height="${totalH}" fill="${t.bg}"/>`);
   parts.push(
     `<rect x="${bleed}" y="${bleed}" width="${cardW}" height="${cardH}" fill="${t.bg}" stroke="${t.borderCol}" stroke-width="4"/>`
   );
 
-  // Barra superior de destaque Neo-Brutalista
-  parts.push(`<rect x="${bleed}" y="${bleed}" width="${cardW}" height="18" fill="${t.accent}"/>`);
+  // Barra superior de destaque Neo-Brutalista (estendida na sangria horizontal quando includeCropMarks=true)
+  parts.push(`<rect x="0" y="${bleed}" width="${totalW}" height="18" fill="${t.accent}"/>`);
 
-  // Coluna Esquerda: Identidade & Contato
-  const leftX = bleed + 68;
+  // Coluna Esquerda: Identidade & Contato (protegida por clipPath + truncamento adaptativo)
+  parts.push(`<g clip-path="url(#card-left-clip)">`);
   if (contact.company) {
+    const compStr = truncateText(contact.company.toUpperCase(), 34);
     parts.push(
       `<text x="${leftX}" y="${bleed + 92}" fill="${t.accent === '#0C0C0C' ? t.fg : t.accent}" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="22" letter-spacing="2px">${escXml(
-        contact.company.toUpperCase()
+        compStr
       )}</text>`
     );
   }
 
+  const rawName = (contact.fullName || 'SEU NOME').trim();
+  const nameStr = truncateText(rawName, 28);
+  const nameFontSize = nameStr.length > 22 ? 34 : nameStr.length > 17 ? 40 : 46;
   parts.push(
-    `<text x="${leftX}" y="${bleed + 185}" fill="${t.fg}" font-family="'Archivo Black', 'Plus Jakarta Sans', sans-serif" font-weight="900" font-size="46" letter-spacing="-0.5px">${escXml(
-      contact.fullName || 'SEU NOME'
+    `<text x="${leftX}" y="${bleed + 185}" fill="${t.fg}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="${nameFontSize}" letter-spacing="-0.5px">${escXml(
+      nameStr
     )}</text>`
   );
 
   if (contact.jobTitle) {
+    const roleStr = truncateText(contact.jobTitle, 38);
     parts.push(
-      `<text x="${leftX}" y="${bleed + 232}" fill="${t.muted}" font-family="'Plus Jakarta Sans', sans-serif" font-weight="700" font-size="25">${escXml(
-        contact.jobTitle
+      `<text x="${leftX}" y="${bleed + 232}" fill="${t.muted}" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="25">${escXml(
+        roleStr
       )}</text>`
     );
   }
@@ -778,28 +951,32 @@ export function renderBusinessCardSvg(
   // Dados de Contato Alinhados
   let infoY = bleed + 335;
   if (contact.phone) {
+    const phoneStr = truncateText(formatPhone(contact.phone), 28);
     parts.push(
       `<text x="${leftX}" y="${infoY}" fill="${t.fg}" font-family="'JetBrains Mono', monospace" font-weight="700" font-size="23">TEL · ${escXml(
-        formatPhone(contact.phone)
+        phoneStr
       )}</text>`
     );
     infoY += 50;
   }
   if (contact.email) {
+    const emailStr = truncateText(contact.email, 38);
     parts.push(
       `<text x="${leftX}" y="${infoY}" fill="${t.fg}" font-family="'JetBrains Mono', monospace" font-weight="600" font-size="21">${escXml(
-        contact.email
+        emailStr
       )}</text>`
     );
     infoY += 48;
   }
   if (contact.website) {
+    const webStr = truncateText(contact.website.replace(/^https?:\/\//i, ''), 40);
     parts.push(
       `<text x="${leftX}" y="${infoY}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-weight="600" font-size="20">${escXml(
-        contact.website.replace(/^https?:\/\//i, '')
+        webStr
       )}</text>`
     );
   }
+  parts.push(`</g>`);
 
   // Moldura do QR Code à Direita com sombra dura Neo-Brutalista
   parts.push(
@@ -815,20 +992,20 @@ export function renderBusinessCardSvg(
   parts.push(innerSvgContent);
   parts.push(`</svg>`);
 
-  // Legenda abaixo do QR Code
+  // Legenda abaixo do QR Code com contraste WCAG >= 4.5:1 garantido
   const ctaLabel =
     contact.qrTarget === 'whatsapp' ? 'CHAME NO WHATSAPP' : 'SALVAR CONTATO NA AGENDA';
+  const ctaTextCol = hexLuminance(t.accent) > 0.179 ? '#0C0C0C' : '#F4F4EF';
   parts.push(
     `<rect x="${qrX}" y="${qrY + qrSize + 18}" width="${qrSize}" height="42" fill="${t.accent}" stroke="#0C0C0C" stroke-width="3"/>`
   );
   parts.push(
-    `<text x="${qrX + qrSize / 2}" y="${qrY + qrSize + 46}" fill="#0C0C0C" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="18" text-anchor="middle" letter-spacing="1px">${ctaLabel}</text>`
+    `<text x="${qrX + qrSize / 2}" y="${qrY + qrSize + 46}" fill="${ctaTextCol}" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="18" text-anchor="middle" letter-spacing="1px">${ctaLabel}</text>`
   );
 
   // Marcas de Corte Profissionais (Crop Marks 90x50mm)
   if (includeCropMarks) {
-    const mLen = 22;
-    const cCol = '#0C0C0C';
+    const cCol = hexLuminance(t.bg) > 0.25 ? '#0C0C0C' : '#F4F4EF';
     // Canto Superior Esquerdo
     parts.push(`<line x1="0" y1="${bleed}" x2="${bleed - 6}" y2="${bleed}" stroke="${cCol}" stroke-width="2"/>`);
     parts.push(`<line x1="${bleed}" y1="0" x2="${bleed}" y2="${bleed - 6}" stroke="${cCol}" stroke-width="2"/>`);
@@ -855,9 +1032,8 @@ export function renderBusinessCardSvg(
     );
     // Indicação técnica de formato
     parts.push(
-      `<text x="${bleed}" y="${bleed - 10}" fill="#52525B" font-family="monospace" font-size="13">FORMATO FINAL: 90x50mm · 300 DPI · SANGRIA + MARCAS DE CORTE</text>`
+      `<text x="${bleed}" y="${bleed - 10}" fill="${cCol}" opacity="0.75" font-family="monospace" font-size="13">FORMATO FINAL: 90x50mm · 300 DPI · SANGRIA + MARCAS DE CORTE</text>`
     );
-    void mLen;
   }
 
   parts.push('</svg>');
@@ -866,12 +1042,12 @@ export function renderBusinessCardSvg(
 
 /**
  * Sanitiza uma célula CSV contra OWASP Formula Injection (CWE-1236)
- * prefixando caracteres de fórmula (=, +, -, @, \t, \r) com apóstrofo (')
- * e aplicando escape RFC 4180 de aspas duplas.
+ * prefixando caracteres de fórmula (=, +, -, @, \t, \r, \n) mesmo após espaços/quebras iniciais
+ * com apóstrofo (') e aplicando escape RFC 4180 de aspas duplas.
  */
 export function sanitizeCsvCell(val: string | number | null | undefined): string {
   const str = String(val ?? '');
-  const safeFormula = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  const safeFormula = /^[\s\r\n]*[=+\-@]|^[\t\r\n]/.test(str) ? `'${str}` : str;
   const escaped = safeFormula.replace(/"/g, '""');
   return `"${escaped}"`;
 }
@@ -893,7 +1069,8 @@ export function formatHistoryCsv(items: CsvHistoryItem[]): string {
     .map(sanitizeCsvCell)
     .join(';');
   const rows = items.map((item) => {
-    const isoDate = new Date(item.timestamp).toISOString();
+    const dt = new Date(Number(item.timestamp));
+    const isoDate = !isNaN(dt.getTime()) ? dt.toISOString() : '';
     return [item.id, isoDate, item.source, item.type, item.label, item.payload]
       .map(sanitizeCsvCell)
       .join(';');

@@ -1,11 +1,11 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
-import {defineConfig, Plugin} from 'vite';
+import { defineConfig, Plugin } from 'vite';
 
 /**
  * Zero-dependency Vite plugin that inlines emitted JS and CSS assets directly into index.html
- * when `SINGLE_FILE=true`, producing a 100% standalone single-file HTML bundle.
+ * when `--mode singlefile` (or `SINGLE_FILE=true`), producing a 100% standalone single-file HTML bundle.
  */
 function inlineSingleFilePlugin(enabled: boolean): Plugin {
   return {
@@ -28,9 +28,10 @@ function inlineSingleFilePlugin(enabled: boolean): Plugin {
             'i'
           );
           if (scriptRegex.test(html)) {
+            const safeJs = item.code.replace(/<\/script/gi, '<\\/script');
             html = html.replace(
               scriptRegex,
-              () => `<script type="module">\n${item.code}\n</script>`
+              () => `<script type="module">\n${safeJs}\n</script>`
             );
             delete bundle[fileName];
           }
@@ -41,28 +42,38 @@ function inlineSingleFilePlugin(enabled: boolean): Plugin {
             'i'
           );
           if (cssRegex.test(html)) {
+            const safeCss = String(item.source).replace(/<\/style/gi, '<\\/style');
             html = html.replace(
               cssRegex,
-              () => `<style>\n${String(item.source)}\n</style>`
+              () => `<style>\n${safeCss}\n</style>`
             );
             delete bundle[fileName];
           }
         }
       }
 
+      // Remove modulepreload links left over after inlining chunks
+      html = html.replace(/<link[^>]*rel=["']modulepreload["'][^>]*>/gi, '');
+
       htmlAsset.source = html;
     },
   };
 }
 
-export default defineConfig(() => {
-  const isSingleFile = process.env.SINGLE_FILE === 'true';
+export default defineConfig(({ mode }) => {
+  const isSingleFile = mode === 'singlefile' || process.env.SINGLE_FILE === 'true';
   return {
+    base: './',
     plugins: [react(), tailwindcss(), inlineSingleFilePlugin(isSingleFile)],
     build: isSingleFile
       ? {
           cssCodeSplit: false,
           assetsInlineLimit: 100000000,
+          rollupOptions: {
+            output: {
+              inlineDynamicImports: true,
+            },
+          },
         }
       : undefined,
     resolve: {

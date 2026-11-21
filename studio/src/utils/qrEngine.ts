@@ -341,15 +341,26 @@ export function utf8Encode(text: string): number[] {
       bytes.push(code);
     } else if (code < 0x800) {
       bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
-      const next = text.charCodeAt(++i);
-      const full = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
-      bytes.push(
-        0xf0 | (full >> 18),
-        0x80 | ((full >> 12) & 0x3f),
-        0x80 | ((full >> 6) & 0x3f),
-        0x80 | (full & 0x3f)
-      );
+    } else if (code >= 0xd800 && code <= 0xdbff) {
+      if (i + 1 < text.length) {
+        const next = text.charCodeAt(i + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          i++;
+          const full = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+          bytes.push(
+            0xf0 | (full >> 18),
+            0x80 | ((full >> 12) & 0x3f),
+            0x80 | ((full >> 6) & 0x3f),
+            0x80 | (full & 0x3f)
+          );
+          continue;
+        }
+      }
+      // Surrogate alto desemparelhado -> U+FFFD (EF BF BD)
+      bytes.push(0xef, 0xbf, 0xbd);
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      // Surrogate baixo desemparelhado -> U+FFFD (EF BF BD)
+      bytes.push(0xef, 0xbf, 0xbd);
     } else {
       bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
     }
@@ -656,26 +667,77 @@ export function validateQrMatrixIntegrity(qrData: QRMatrix | null | undefined): 
   };
 }
 
+export function escapeXml(s: string): string {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function isValidHexColor(col: string | undefined | null): boolean {
+  return typeof col === 'string' && /^#[0-9a-f]{3,8}$/i.test(col.trim());
+}
+
+function safeHexColor(col: string | undefined | null, fallback: string): string {
+  return isValidHexColor(col) ? col!.trim() : fallback;
+}
+
+const SAFE_LOGO_DATA_URL_RE = /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
+
+export function isValidLogoDataUrl(url: string | undefined | null): boolean {
+  return typeof url === 'string' && SAFE_LOGO_DATA_URL_RE.test(url.trim());
+}
+
 export function sanitizeSvg(svg: string): string {
   if (!svg) return '';
   let cleaned = String(svg)
-    .replace(/<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<(script|foreignObject|iframe|object|embed|audio|video)\b[^>]*\/?>/gi, '')
-    .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/\s+xlink:href\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/javascript\s*:/gi, '');
+    .replace(
+      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      ''
+    )
+    .replace(
+      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*\/?>/gi,
+      ''
+    )
+    .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(
+      /\s+(?:xlink:)?href\s*=\s*(?:"(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^"]*"|'(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^']*'|(?!(?:#|data:image\/))[^\s>]+)/gi,
+      ''
+    )
+    .replace(/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/gi, '');
 
   if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
     try {
       const parser = new DOMParser();
       const doc = parser.parseFromString(cleaned, 'image/svg+xml');
       if (doc.querySelector('parsererror')) return '';
-      const forbidden = doc.querySelectorAll('script, foreignObject, iframe, object, embed, audio, video');
+      const forbidden = doc.querySelectorAll(
+        'script, foreignObject, iframe, object, embed, audio, video, animate, animateMotion, animateTransform, set, style, a'
+      );
       forbidden.forEach((el) => el.remove());
       doc.querySelectorAll('*').forEach((el) => {
+        const tag = el.tagName.toLowerCase();
         Array.from(el.attributes).forEach((attr) => {
-          if (attr.name.toLowerCase().startsWith('on') || attr.value.toLowerCase().includes('javascript:')) {
+          const name = attr.name.toLowerCase();
+          const val = attr.value.trim();
+          const valNorm = val.replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
+          if (
+            name.startsWith('on') ||
+            valNorm.includes('javascript:') ||
+            valNorm.includes('vbscript:') ||
+            valNorm.includes('data:text/html')
+          ) {
             el.removeAttribute(attr.name);
+            return;
+          }
+          if (name === 'href' || name === 'xlink:href') {
+            if (tag === 'use') {
+              if (!val.startsWith('#')) el.removeAttribute(attr.name);
+            } else if (!val.startsWith('#') && !SAFE_LOGO_DATA_URL_RE.test(val)) {
+              el.removeAttribute(attr.name);
+            }
           }
         });
       });
@@ -700,7 +762,7 @@ export function getRelativeLuminance(hexColor: string): number {
   const g = parseInt(hex.substring(2, 4), 16) / 255;
   const b = parseInt(hex.substring(4, 6), 16) / 255;
   const [R, G, B] = [r, g, b].map((v) =>
-    v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
   );
   return R * 0.2126 + G * 0.7152 + B * 0.0722;
 }
@@ -711,17 +773,45 @@ export function calculateContrastRatio(fgHex: string, bgHex: string, transparent
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
+function isProtectedFunctionModule(r: number, c: number, size: number, version: number): boolean {
+  // Finder Patterns + Separators (8x8 corners) + Format Info strips (row 8 / col 8)
+  if (r <= 8 && c <= 8) return true;
+  if (r <= 8 && c >= size - 8) return true;
+  if (r >= size - 8 && c <= 8) return true;
+  // Timing Patterns (row 6 / col 6)
+  if (r === 6 || c === 6) return true;
+  // Version Info blocks (V7+)
+  if (version >= 7) {
+    if (r < 6 && c >= size - 11 && c < size - 8) return true;
+    if (c < 6 && r >= size - 11 && r < size - 8) return true;
+  }
+  // Alignment Patterns (5x5 around centers)
+  const alignPos = PATTERN_POSITION_TABLE[version - 1] || [];
+  for (let ai = 0; ai < alignPos.length; ai++) {
+    for (let aj = 0; aj < alignPos.length; aj++) {
+      const ar = alignPos[ai];
+      const ac = alignPos[aj];
+      if ((ar < 8 && ac < 8) || (ar < 8 && ac >= size - 8) || (ar >= size - 8 && ac < 8)) {
+        continue;
+      }
+      if (Math.abs(r - ar) <= 2 && Math.abs(c - ac) <= 2) return true;
+    }
+  }
+  return false;
+}
+
 export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {}): string {
   const { modules, size } = qrData;
+  const version = qrData.version || Math.max(1, Math.round((size - 17) / 4));
   const margin = options.margin !== undefined ? options.margin : 2;
   const mod = 10;
   const qrUnits = (size + margin * 2) * mod;
-  const color = options.color || '#000000';
-  const background = options.background || '#FFFFFF';
+  const color = safeHexColor(options.color, '#000000');
+  const background = safeHexColor(options.background, '#FFFFFF');
   const transparentBg = !!options.transparentBg;
   const moduleStyle = options.moduleStyle || 'square';
   const eyeStyle = options.eyeStyle || 'square';
-  const isSafeLogo = options.logoDataUrl && /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(options.logoDataUrl.trim());
+  const isSafeLogo = isValidLogoDataUrl(options.logoDataUrl);
   const logoDataUrl = isSafeLogo ? options.logoDataUrl!.trim() : null;
   const frameStyle = options.frameStyle || 'none';
   const frameText = (options.frameText || '').trim();
@@ -765,13 +855,7 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
   const height =
     options.height || (options.width ? Math.round(options.width * (totalHeight / totalWidth)) : totalHeight);
 
-  const safeText = String(frameText)
-    .slice(0, 32)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+  const safeText = escapeXml(String(frameText).slice(0, 32));
 
   const bannerBg = color;
   const bannerTextCol = getRelativeLuminance(bannerBg) > 0.4 ? '#0C0C0C' : '#FFFFFF';
@@ -806,12 +890,12 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
     if (frameStyle === 'badge-top') {
       parts.push(`<rect x="0" y="0" width="${totalWidth}" height="${bannerH}" fill="${bannerBg}"/>`);
       parts.push(
-        `<text x="${totalWidth / 2}" y="${bannerH * 0.65}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Plus Jakarta Sans', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
+        `<text x="${totalWidth / 2}" y="${bannerH * 0.65}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
       );
     } else if (frameStyle === 'badge-bottom') {
       parts.push(`<rect x="0" y="${qrUnits}" width="${totalWidth}" height="${bannerH}" fill="${bannerBg}"/>`);
       parts.push(
-        `<text x="${totalWidth / 2}" y="${qrUnits + bannerH * 0.65}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Plus Jakarta Sans', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
+        `<text x="${totalWidth / 2}" y="${qrUnits + bannerH * 0.65}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
       );
     } else if (frameStyle === 'brutalist-card') {
       const bannerY = qrOffsetY + qrUnits + 6;
@@ -820,7 +904,7 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
         `<rect x="${cardPad}" y="${bannerY}" width="${bannerW}" height="${bannerH - 12}" fill="${bannerBg}" stroke="#0C0C0C" stroke-width="3"/>`
       );
       parts.push(
-        `<text x="${cardPad + bannerW / 2}" y="${bannerY + (bannerH - 12) * 0.66}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Plus Jakarta Sans', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
+        `<text x="${cardPad + bannerW / 2}" y="${bannerY + (bannerH - 12) * 0.66}" fill="${bannerTextCol}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="${fontSize}" text-anchor="middle" letter-spacing="1px">${safeText}</text>`
       );
     } else if (frameStyle === 'minimal-card') {
       const bannerY = qrOffsetY + qrUnits + 4;
@@ -829,7 +913,7 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
         `<rect x="${cardPad}" y="${bannerY}" width="${bannerW}" height="${bannerH - 8}" rx="8" ry="8" fill="${bannerBg}"/>`
       );
       parts.push(
-        `<text x="${cardPad + bannerW / 2}" y="${bannerY + (bannerH - 8) * 0.64}" fill="${bannerTextCol}" font-family="'Plus Jakarta Sans', sans-serif" font-weight="700" font-size="${fontSize}" text-anchor="middle" letter-spacing="0.5px">${safeText}</text>`
+        `<text x="${cardPad + bannerW / 2}" y="${bannerY + (bannerH - 8) * 0.64}" fill="${bannerTextCol}" font-family="'Space Grotesk', sans-serif" font-weight="700" font-size="${fontSize}" text-anchor="middle" letter-spacing="0.5px">${safeText}</text>`
       );
     }
   }
@@ -863,9 +947,13 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
     }
   });
 
+  // Dimensiona o logo/badge a partir da área real de dados (size * mod, sem inflar pela quiet zone)
+  // e limita o raio seguro para não ultrapassar a capacidade de correção de V1-H nem invadir finders
   const centerU = qrUnits / 2;
-  const logoDim = qrUnits * 0.18;
-  const badgeDim = logoDim * 1.18;
+  const dataUnits = size * mod;
+  const maxSafeBadgeUnits = Math.max(30, Math.min(dataUnits * 0.2124, (size - 16) * mod));
+  const badgeDim = maxSafeBadgeUnits;
+  const logoDim = badgeDim / 1.18;
   const badgeHalf = badgeDim / 2;
 
   let pathD = '';
@@ -877,7 +965,7 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
       const mx = qrOffsetX + (c + margin) * mod;
       const my = qrOffsetY + (r + margin) * mod;
 
-      if (logoDataUrl) {
+      if (logoDataUrl && !isProtectedFunctionModule(r, c, size, version)) {
         const cx = (c + margin) * mod + mod / 2;
         const cy = (r + margin) * mod + mod / 2;
         if (Math.abs(cx - centerU) <= badgeHalf && Math.abs(cy - centerU) <= badgeHalf) {
@@ -930,7 +1018,8 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
 }
 
 export function generateQrSvgString(payload: string, options: QRRenderOptions = {}): string {
-  const ecl: ErrorCorrectionLevel = options.logoDataUrl ? 'H' : options.ecl || 'M';
+  const hasValidLogo = isValidLogoDataUrl(options.logoDataUrl);
+  const ecl: ErrorCorrectionLevel = hasValidLogo ? 'H' : options.ecl || 'M';
   const qrData = makeQR(payload, ecl);
   return renderCustomSvg(qrData, options);
 }

@@ -1,9 +1,10 @@
 /* ==========================================================
    QR PRO — SERVICE WORKER OFFLINE (PWA)
-   Estratégia: Cache First para assets, Network First com Fallback Offline
+   Estratégia: Cache First / Stale-While-Revalidate para assets,
+   Fallback de Navegação Offline e Runtime Cache seguro (HTTP/HTTPS)
 ========================================================== */
 
-const CACHE_NAME = 'qr-pro-pwa-v3.8';
+const CACHE_NAME = 'qr-pro-pwa-v3.9';
 
 const LOCAL_ASSETS = [
   './',
@@ -22,6 +23,27 @@ const EXTERNAL_ASSETS = [
   'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200'
 ];
 
+const ALLOWED_CDN_HOSTS = new Set([
+  'cdnjs.cloudflare.com',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com'
+]);
+
+function isAllowedCdn(urlObj) {
+  return ALLOWED_CDN_HOSTS.has(urlObj.hostname);
+}
+
+function isCacheableResponse(response, urlObj) {
+  if (!response) return false;
+  if (response.ok && response.status === 200 && (response.type === 'basic' || response.type === 'cors')) {
+    return true;
+  }
+  if (response.type === 'opaque' && isAllowedCdn(urlObj)) {
+    return true;
+  }
+  return false;
+}
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async cache => {
@@ -31,15 +53,17 @@ self.addEventListener('install', event => {
       });
       // 2. Pre-cache external assets with Promise.allSettled so a network error doesn't abort install
       await Promise.allSettled(
-        EXTERNAL_ASSETS.map(url =>
-          fetch(url, { mode: 'cors' })
-            .then(res => {
-              if (res && (res.status === 200 || res.type === 'opaque')) {
-                return cache.put(url, res);
-              }
-            })
-            .catch(() => {})
-        )
+        EXTERNAL_ASSETS.map(async url => {
+          try {
+            const urlObj = new URL(url);
+            const res = await fetch(url, { mode: 'cors' });
+            if (isCacheableResponse(res, urlObj)) {
+              await cache.put(url, res);
+            }
+          } catch {
+            // Ignora falha individual de CDN durante install offline
+          }
+        })
       );
     }).then(() => self.skipWaiting())
   );
@@ -47,47 +71,83 @@ self.addEventListener('install', event => {
 
 self.addEventListener('activate', event => {
   event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
+    caches.keys().then(keys =>
+      Promise.all(
         keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
-      );
-    }).then(() => self.clients.claim())
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener('fetch', event => {
-  // Ignora requisições não-GET
-  if (event.request.method !== 'GET') return;
+  const { request } = event;
 
-  event.respondWith(
-    caches.match(event.request).then(cachedResponse => {
-      if (cachedResponse) {
-        // Stale-While-Revalidate em background
-        fetch(event.request).then(networkResponse => {
-          if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'cors')) {
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, networkResponse.clone()));
-          }
-        }).catch(() => {});
-        return cachedResponse;
+  // Ignora requisições não-GET
+  if (request.method !== 'GET') return;
+
+  let urlObj;
+  try {
+    urlObj = new URL(request.url);
+  } catch {
+    return;
+  }
+
+  // Ignora esquemas não http(s) (ex.: chrome-extension:, data:, blob:)
+  if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') return;
+
+  // Nunca intercepta nem armazena chamadas à API de IA (Google Gemini)
+  if (urlObj.hostname === 'generativelanguage.googleapis.com') return;
+
+  const isSameOrigin = urlObj.origin === self.location.origin;
+  const isCdn = isAllowedCdn(urlObj);
+
+  // Não intercepta origens de terceiros fora das CDNs permitidas
+  if (!isSameOrigin && !isCdn) return;
+
+  event.respondWith((async () => {
+    const cachedResponse = await caches.match(request);
+
+    if (cachedResponse) {
+      // Stale-While-Revalidate em background protegido por event.waitUntil
+      event.waitUntil(
+        fetch(request)
+          .then(async networkResponse => {
+            if (isCacheableResponse(networkResponse, urlObj)) {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(request, networkResponse.clone());
+            }
+          })
+          .catch(() => {})
+      );
+      return cachedResponse;
+    }
+
+    try {
+      const networkResponse = await fetch(request);
+      if (isCacheableResponse(networkResponse, urlObj)) {
+        const responseToCache = networkResponse.clone();
+        event.waitUntil(
+          caches.open(CACHE_NAME)
+            .then(cache => cache.put(request, responseToCache))
+            .catch(() => {})
+        );
+      }
+      return networkResponse;
+    } catch {
+      // Fallback de navegação offline somente para mode === 'navigate'
+      if (request.mode === 'navigate') {
+        const fallback =
+          (await caches.match('./src/qr-pro.html')) ??
+          (await caches.match('./index.html')) ??
+          (await caches.match('./'));
+        if (fallback) return fallback;
       }
 
-      // Se não está em cache, busca na rede e armazena
-      return fetch(event.request).then(networkResponse => {
-        const isCacheable = networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque' || networkResponse.type === 'cors');
-        if (!isCacheable) {
-          return networkResponse;
-        }
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then(cache => {
-          cache.put(event.request, responseToCache);
-        });
-        return networkResponse;
-      }).catch(() => {
-        // Se a navegação falhar e estiver offline, retorna o app principal
-        if (event.request.mode === 'navigate') {
-          return caches.match('./src/qr-pro.html') || caches.match('./index.html') || caches.match('./');
-        }
+      return new Response('Offline — Recurso indisponível no cache local.', {
+        status: 503,
+        statusText: 'Service Unavailable',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' }
       });
-    })
-  );
+    }
+  })());
 });

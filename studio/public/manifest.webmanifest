@@ -1,19 +1,28 @@
 {
-  "id": "/",
+  "id": "./",
   "name": "QR PRO Studio — Gerador & Cartões de Visita",
   "short_name": "QR PRO",
   "description": "Gerador universal de QR Codes em vetor (SVG) e alta resolução (PNG), com modo de Cartões de Visita Prontos para Impressão, Lote e Scanner.",
-  "start_url": "/",
-  "scope": "/",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#F4F4EF",
   "theme_color": "#0C0C0C",
+  "orientation": "any",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "192x192 512x512",
+      "src": "./icon.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ]
 }

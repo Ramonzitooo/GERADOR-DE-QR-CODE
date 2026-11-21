@@ -1,34 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-    <rect width="512" height="512" fill="#25D366"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+    <rect width="512" height="512" fill="#0C0C0C"/>
+    <rect x="24" y="24" width="464" height="464" fill="#25D366" stroke="#0C0C0C" stroke-width="16"/>
+    <!-- QR Motif inside 80% W3C Maskable Safe Zone (102..410, 308x308 centered at 256,256) -->
     <g fill="#0C0C0C">
-        <!-- Top-left finder pattern -->
-        <rect x="80" y="80"  width="120" height="120"/>
-        <rect x="100" y="100" width="80"  height="80" fill="#25D366"/>
-        <rect x="120" y="120" width="40"  height="40"/>
-        <!-- Top-right finder pattern -->
-        <rect x="312" y="80"  width="120" height="120"/>
-        <rect x="332" y="100" width="80"  height="80" fill="#25D366"/>
-        <rect x="352" y="120" width="40"  height="40"/>
-        <!-- Bottom-left finder pattern -->
-        <rect x="80" y="312" width="120" height="120"/>
-        <rect x="100" y="332" width="80"  height="80" fill="#25D366"/>
-        <rect x="120" y="352" width="40"  height="40"/>
-        <!-- Modules (decorative) -->
-        <rect x="232" y="100" width="32" height="32"/>
-        <rect x="232" y="148" width="32" height="32"/>
-        <rect x="232" y="232" width="32" height="32"/>
-        <rect x="280" y="232" width="32" height="32"/>
-        <rect x="232" y="280" width="32" height="32"/>
-        <rect x="280" y="280" width="32" height="32"/>
-        <rect x="328" y="280" width="32" height="32"/>
-        <rect x="376" y="280" width="32" height="32"/>
-        <rect x="232" y="328" width="32" height="32"/>
-        <rect x="280" y="328" width="32" height="32"/>
-        <rect x="232" y="376" width="32" height="32"/>
-        <rect x="328" y="376" width="32" height="32"/>
-        <rect x="376" y="376" width="32" height="32"/>
-        <rect x="280" y="424" width="32" height="32"/>
-        <rect x="376" y="232" width="32" height="32"/>
-        <rect x="328" y="232" width="32" height="32"/>
+        <!-- Top-left finder pattern (88x88) -->
+        <rect x="116" y="116" width="88" height="88"/>
+        <rect x="132" y="132" width="56" height="56" fill="#25D366"/>
+        <rect x="148" y="148" width="24" height="24"/>
+        <!-- Top-right finder pattern (88x88) -->
+        <rect x="308" y="116" width="88" height="88"/>
+        <rect x="324" y="132" width="56" height="56" fill="#25D366"/>
+        <rect x="340" y="148" width="24" height="24"/>
+        <!-- Bottom-left finder pattern (88x88) -->
+        <rect x="116" y="308" width="88" height="88"/>
+        <rect x="132" y="324" width="56" height="56" fill="#25D366"/>
+        <rect x="148" y="340" width="24" height="24"/>
+        <!-- Central & bottom-right data modules -->
+        <rect x="236" y="128" width="24" height="24"/>
+        <rect x="236" y="168" width="24" height="24"/>
+        <rect x="236" y="236" width="24" height="24"/>
+        <rect x="276" y="236" width="24" height="24"/>
+        <rect x="316" y="236" width="24" height="24"/>
+        <rect x="356" y="236" width="24" height="24"/>
+        <rect x="236" y="276" width="24" height="24"/>
+        <rect x="276" y="276" width="24" height="24"/>
+        <rect x="316" y="276" width="24" height="24"/>
+        <rect x="356" y="276" width="24" height="24"/>
+        <rect x="236" y="316" width="24" height="24"/>
+        <rect x="276" y="316" width="24" height="24"/>
+        <rect x="308" y="308" width="36" height="36"/>
+        <rect x="356" y="308" width="40" height="36"/>
+        <rect x="308" y="356" width="36" height="40"/>
+        <rect x="356" y="360" width="40" height="36"/>
     </g>
 </svg>
