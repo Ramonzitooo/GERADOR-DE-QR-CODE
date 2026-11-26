@@ -170,7 +170,7 @@ QR CODE/
    Acesse **[https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/](https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/)** ou baixe o arquivo standalone na aba [Releases](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest).
 
 2. **Uso Direto Local (Vanilla PWA)**:
-   Abra `src/qr-pro.html` diretamente em qualquer navegador moderno (zero instalação, 100% offline).
+   Abra `src/qr-pro.html` diretamente em qualquer navegador moderno (zero instalação, 100% offline) ou execute `npm run dev` para iniciar o servidor local em `http://localhost:7100/`. O comando aceita `-- --port <porta> --host <endereço>` quando necessário.
 
 3. **Como PWA (Recomendado para Celular/Tablet)**:
    Sirva a pasta do projeto via qualquer servidor estático HTTP local ou HTTPS:

@@ -2,11 +2,12 @@
 <html lang="pt-BR" data-theme="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none';">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Permissions-Policy" content="camera=(self), microphone=(), geolocation=(), payment=(), usb=()">
     <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icon.svg" type="image/svg+xml">
     <meta name="theme-color" content="#0C0C0C">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -2291,6 +2292,64 @@
             }
         }
 
+        /* ======================================================
+           REFINAMENTO DE LEGIBILIDADE & NAVEGAÇÃO — v4.0.1
+           Mantém os tokens visuais e aumenta apenas a clareza operacional.
+        ====================================================== */
+        .brand-tag,
+        .block-badge,
+        .tagline,
+        .form-label,
+        .form-hint,
+        .type-tab,
+        .mini-tab,
+        .style-tab,
+        .format-tab,
+        .res-tab,
+        .privacy-notice,
+        .preview-label,
+        .density-info,
+        .color-role,
+        .contrast-badge,
+        .history-pill,
+        .footer {
+            font-size: 0.75rem;
+        }
+        .form-hint { line-height: 1.55; }
+        .type-tab { min-height: 60px; }
+
+        @media (min-width: 992px) {
+            .type-tabs { grid-template-columns: repeat(11, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 640px) {
+            .app { padding-bottom: max(4rem, calc(4rem + env(safe-area-inset-bottom))); }
+            .toast-container { bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+            .hardware-switch-label,
+            .hardware-status-badge,
+            .hardware-btn,
+            .mode-tab,
+            .mode-tab-title,
+            .mode-tab .tab-idx,
+            .mode-tab .nav-badge,
+            .type-tab,
+            .preview-placeholder,
+            .viewport-header,
+            .viewport-tab-btn {
+                font-size: 0.75rem;
+            }
+            .type-tab { min-width: 82px; min-height: 58px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .view-section.active,
+            .qr-card,
+            .toast,
+            .toast.out,
+            .design-card-body { animation: none !important; }
+        }
+
         .sr-only {
             position: absolute;
             width: 1px;
@@ -2688,14 +2747,14 @@
                     <div id="previewPlaceholder" class="preview-placeholder">
                         <span class="material-symbols-outlined" style="font-size:3rem; color:var(--fg-muted);">qr_code_2</span>
                         <strong style="display:block; margin-top:0.5rem; font-size:0.95rem; font-family:var(--font-mono); text-transform:uppercase;">Pronto para Gerar seu QR Code</strong>
-                        <span style="display:block; font-size:0.78rem; margin-top:0.25rem; color:var(--fg-muted); max-width:280px; text-transform:none; font-family:var(--font-body);">Preencha os dados ao lado para visualizar o código na hora, 100% offline.</span>
+                        <span style="display:block; font-size:0.78rem; margin-top:0.25rem; color:var(--fg-muted); max-width:280px; text-transform:none; font-family:var(--font-body);">Preencha os dados do formulário para visualizar o código na hora, 100% offline.</span>
                         <button type="button" id="loadSamplePayloadBtn" class="btn btn-secondary btn-sm" style="margin-top:0.85rem;">
                             <span class="material-symbols-outlined">science</span> Testar com Exemplo Pronto
                         </button>
                     </div>
 
                     <!-- Container 2D e Mockup quando ativo -->
-                    <div id="previewQr" style="display:none; width:100%; display:flex; flex-direction:column; align-items:center;">
+                    <div id="previewQr" style="width:100%; display:none; flex-direction:column; align-items:center;">
                         
                         <!-- MODO 1: VETOR LIMPO 2D -->
                         <div id="view2dContainer" style="width:100%; display:flex; flex-direction:column; align-items:center;">
@@ -2825,7 +2884,7 @@
                             <button type="button" class="btn btn-ghost btn-sm" id="cardImportCsvBtn" title="Importar lista de colaboradores via arquivo CSV ou TXT">
                                 <span class="material-symbols-outlined" style="font-size:16px;">upload_file</span> Importar CSV
                             </button>
-                            <input type="file" id="cardCsvFileInput" class="hidden-input" accept=".csv,.txt">
+                            <input type="file" id="cardCsvFileInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
                         </div>
                     </div>
                     <!-- Chips de Seleção de Contatos -->
@@ -3111,7 +3170,7 @@
                     <span class="material-symbols-outlined">document_scanner</span>
                     <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Toque para escolher uma imagem ou arraste aqui</div>
                     <p class="form-hint" style="margin:0;">Aceita capturas de tela (prints), fotos da galeria e arquivos PNG, JPG, WEBP ou SVG (até 2 MB)</p>
-                    <input type="file" id="scannerFileInput" class="hidden-input" accept="image/*">
+                    <input type="file" id="scannerFileInput" class="hidden-input" accept="image/*" aria-label="Selecionar imagem contendo QR Code">
                 </div>
             </div>
 
@@ -3328,7 +3387,7 @@
                     <span class="material-symbols-outlined" style="font-size:38px;">upload_file</span>
                     <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Arraste sua planilha CSV/TXT ou clique para escolher</div>
                     <p class="form-hint" style="margin:0;">O conteúdo importado aparecerá na caixa acima para você conferir antes de gerar (máx. 2 MB)</p>
-                    <input type="file" id="batchFileInput" class="hidden-input" accept=".csv,.txt">
+                    <input type="file" id="batchFileInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
                 </div>
                 <div id="batchFeedback" style="display:none; margin-top:0.75rem; padding:0.75rem 1rem; background:var(--surface); border:var(--border-sm) solid var(--border-col); font-family:var(--font-mono); font-size:0.82rem; font-weight:700;"></div>
             </div>
@@ -5251,7 +5310,7 @@ const Types = {
                     <button type="button" id="f_importCsv" class="btn btn-secondary"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_clear"     class="btn btn-ghost"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>
             <div class="form-group">
                 <div class="btn-row" style="margin-top:0;">
@@ -5308,7 +5367,7 @@ const Types = {
                     <button type="button" id="f_url_importCsv" class="btn btn-secondary"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_url_clear"     class="btn btn-ghost"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_url_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_url_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>`,
         initForm(state) {
             if (state.url_list) $('f_urls').value = state.url_list;
@@ -5611,7 +5670,7 @@ const Types = {
                     <button type="button" id="f_email_importCsv" class="btn btn-secondary btn-sm"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_email_clear"     class="btn btn-ghost btn-sm"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_email_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_email_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>
             <div class="form-group"><label class="form-label" for="f_subject">Assunto (opcional)</label><input type="text" id="f_subject" class="form-input"></div>
             <div class="form-group"><label class="form-label" for="f_body">Corpo (opcional)</label><textarea id="f_body" class="form-textarea" rows="3"></textarea></div>`,
@@ -5654,7 +5713,7 @@ const Types = {
                     <button type="button" id="f_sms_importCsv" class="btn btn-secondary btn-sm"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_sms_clear"     class="btn btn-ghost btn-sm"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_sms_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_sms_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>
             <div class="form-group"><label class="form-label" for="f_sms_msg">Mensagem (opcional)</label><textarea id="f_sms_msg" class="form-textarea" rows="2"></textarea></div>`,
         initForm(state) {
@@ -5694,7 +5753,7 @@ const Types = {
                     <button type="button" id="f_tel_importCsv" class="btn btn-secondary btn-sm"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_tel_clear"     class="btn btn-ghost btn-sm"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_tel_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_tel_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>`,
         initForm(state) {
             if (state.tel_numbers) $('f_tel_numbers').value = state.tel_numbers;
@@ -5761,7 +5820,7 @@ const Types = {
                     <button type="button" id="f_text_importCsv" class="btn btn-secondary"><span class="material-symbols-outlined">upload_file</span> Importar CSV / TXT</button>
                     <button type="button" id="f_text_clear"     class="btn btn-ghost"><span class="material-symbols-outlined">backspace</span> Limpar Lista</button>
                 </div>
-                <input type="file" id="f_text_csvInput" class="hidden-input" accept=".csv,.txt">
+                <input type="file" id="f_text_csvInput" class="hidden-input" accept=".csv,.txt" aria-label="Importar arquivo CSV ou TXT">
             </div>`,
         initForm(state) {
             if (state.text_content) $('f_text').value = state.text_content;
@@ -5834,7 +5893,8 @@ function switchType(typeKey) {
         b.setAttribute('aria-selected', act ? 'true' : 'false');
         b.style.setProperty('--tab-accent', act ? type.accent : 'transparent');
         if (act && typeof b.scrollIntoView === 'function') {
-            try { b.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' }); } catch(e){}
+            const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+            try { b.scrollIntoView({ behavior, block: 'nearest', inline: 'center' }); } catch(e){}
         }
     });
 
