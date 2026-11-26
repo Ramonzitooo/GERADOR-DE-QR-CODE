@@ -1077,3 +1077,505 @@ export function formatHistoryCsv(items: CsvHistoryItem[]): string {
   });
   return '\uFEFF' + [header, ...rows].join('\r\n');
 }
+
+export interface PixInspectionSummary {
+  gui: string;
+  key: string;
+  merchantName: string;
+  merchantCity: string;
+  amount: string;
+  txid: string;
+  crcProvided: string;
+  crcExpected: string;
+  crcValid: boolean;
+  isDynamic: boolean;
+}
+
+export interface PayloadSecuritySignal {
+  level: 'info' | 'warning' | 'danger';
+  code: string;
+  title: string;
+  detail: string;
+}
+
+export interface PayloadSecurityReport {
+  riskLevel: 'safe' | 'caution' | 'danger';
+  summary: string;
+  signals: PayloadSecuritySignal[];
+  pixInspection?: PixInspectionSummary;
+  hostname?: string;
+}
+
+const DANGEROUS_URI_SCHEMES = new Set([
+  'javascript:',
+  'data:',
+  'vbscript:',
+  'file:',
+  'intent:',
+  'about:',
+  'blob:',
+  'filesystem:',
+  'jar:',
+  'ms-msdt:',
+  'search-ms:',
+]);
+
+const KNOWN_URL_SHORTENERS = new Set([
+  'bit.ly',
+  'bitly.com',
+  'tinyurl.com',
+  't.co',
+  'cutt.ly',
+  'is.gd',
+  'v.gd',
+  'rebrand.ly',
+  'shorturl.at',
+  'encurtador.com.br',
+  'rb.gy',
+  'ow.ly',
+  'tiny.cc',
+  'buff.ly',
+]);
+
+const DANGEROUS_DOWNLOAD_EXT_RE = /\.(apk|exe|msi|bat|scr|ps1|cmd|vbs|hta|com\.exe)$/i;
+
+function inspectPixPayload(raw: string): PixInspectionSummary {
+  let i = 0;
+  let tlvClean = true;
+  let tag63Start = -1;
+  const rootTlv: Record<string, string> = {};
+
+  while (i < raw.length) {
+    if (i + 4 > raw.length) {
+      tlvClean = false;
+      break;
+    }
+    const id = raw.slice(i, i + 2);
+    const lenStr = raw.slice(i + 2, i + 4);
+    if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) {
+      tlvClean = false;
+      break;
+    }
+    const len = parseInt(lenStr, 10);
+    if (isNaN(len) || len < 0 || i + 4 + len > raw.length) {
+      tlvClean = false;
+      break;
+    }
+    const val = raw.slice(i + 4, i + 4 + len);
+    rootTlv[id] = val;
+    if (id === '63') {
+      tag63Start = i;
+      if (len !== 4 || i + 8 !== raw.length) {
+        tlvClean = false;
+      }
+      i += 4 + len;
+      break;
+    }
+    i += 4 + len;
+  }
+
+  if (i !== raw.length || tag63Start === -1) {
+    tlvClean = false;
+  }
+
+  let maiRaw = rootTlv['26'] || '';
+  if (!maiRaw) {
+    for (let tagNum = 27; tagNum <= 51; tagNum++) {
+      const candidate = rootTlv[String(tagNum)];
+      if (candidate && candidate.toLowerCase().includes('br.gov.bcb.pix')) {
+        maiRaw = candidate;
+        break;
+      }
+    }
+  }
+
+  const tag26 = maiRaw ? parseEmvTlv(maiRaw) : {};
+  const gui = (tag26['00'] || '').trim();
+  const staticKey = (tag26['01'] || '').trim();
+  const dynamicUrl = (tag26['25'] || '').trim();
+  const isDynamic = Boolean(dynamicUrl);
+  const key = staticKey || dynamicUrl || '';
+
+  const tag62 = rootTlv['62'] ? parseEmvTlv(rootTlv['62']) : {};
+  const txid = (tag62['05'] || '').trim();
+
+  let crcProvided = '';
+  let crcExpected = '';
+
+  if (tag63Start >= 0 && tag63Start + 8 <= raw.length) {
+    const payloadUpTo6304 = raw.slice(0, tag63Start + 4);
+    crcProvided = raw.slice(tag63Start + 4, tag63Start + 8).toUpperCase();
+    crcExpected = crc16(payloadUpTo6304);
+  } else {
+    const tailMatch = raw.match(/6304([0-9A-Za-z]{4})$/);
+    if (tailMatch) {
+      crcProvided = tailMatch[1].toUpperCase();
+      crcExpected = crc16(raw.slice(0, -4));
+    } else {
+      crcProvided = (rootTlv['63'] || '').toUpperCase();
+      crcExpected = crc16(raw + '6304');
+    }
+  }
+
+  const crcValid =
+    tlvClean &&
+    /^[0-9A-F]{4}$/.test(crcProvided) &&
+    crcProvided.length === 4 &&
+    crcProvided === crcExpected;
+
+  return {
+    gui,
+    key,
+    merchantName: (rootTlv['59'] || '').trim(),
+    merchantCity: (rootTlv['60'] || '').trim(),
+    amount: (rootTlv['54'] || '').trim(),
+    txid,
+    crcProvided,
+    crcExpected,
+    crcValid,
+    isDynamic,
+  };
+}
+
+function isLiteralIpHostname(hostname: string): boolean {
+  if (!hostname) return false;
+  if (hostname.startsWith('[') && hostname.endsWith(']')) return true;
+  if (hostname.includes(':')) return true;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname)) return true;
+  if (/^(?:0x[0-9a-f]+|\d{8,10})$/i.test(hostname)) return true;
+  return false;
+}
+
+/**
+ * Analisa localmente qualquer payload de QR Code contra phishing, esquemas perigosos,
+ * adulteração de PIX (CRC16-CCITT e GUI Bacen), URLs homógrafas (punycode xn--),
+ * downloads executáveis e redes Wi-Fi inseguras.
+ */
+export function analyzePayloadSecurity(payload: string): PayloadSecurityReport {
+  const raw = String(payload ?? '').trim();
+  const signals: PayloadSecuritySignal[] = [];
+
+  if (!raw) {
+    return {
+      riskLevel: 'safe',
+      summary: 'Nenhum conteúdo informado para verificação de segurança.',
+      signals,
+    };
+  }
+
+  const cleanedForScheme = raw.replace(/[\u0000-\u0020\u007F]+/g, '');
+  const schemeMatch = cleanedForScheme.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+  const explicitScheme = schemeMatch ? schemeMatch[1].toLowerCase() + ':' : '';
+
+  if (explicitScheme && DANGEROUS_URI_SCHEMES.has(explicitScheme)) {
+    signals.push({
+      level: 'danger',
+      code: 'DANGEROUS_SCHEME',
+      title: `Protocolo bloqueado por segurança (${explicitScheme})`,
+      detail:
+        'Este código tenta acionar comandos internos ou abrir arquivos locais no aparelho. Não execute nem copie este endereço no navegador.',
+    });
+    return {
+      riskLevel: 'danger',
+      summary:
+        'Alerta de segurança: este código usa um protocolo potencialmente malicioso e foi bloqueado.',
+      signals,
+    };
+  }
+
+  const isHttpLike = /^(?:https?:\/\/|www\.)/i.test(cleanedForScheme);
+  const type = detectPayloadType(raw);
+
+  // 1. Inspeção de PIX (BR Code / EMVCo Banco Central)
+  if (type === 'pix' && !isHttpLike) {
+    const pixInspection = inspectPixPayload(raw);
+    const guiValid = pixInspection.gui.toLowerCase() === 'br.gov.bcb.pix';
+
+    if (!pixInspection.crcValid) {
+      signals.push({
+        level: 'danger',
+        code: 'PIX_CRC_INVALID',
+        title: 'Código PIX adulterado ou corrompido — checksum CRC16 inválido',
+        detail: `O dígito verificador CRC16 do código (${pixInspection.crcProvided || 'ausente'}) diverge do cálculo oficial (${pixInspection.crcExpected || 'N/A'}). Não realize o pagamento.`,
+      });
+    }
+
+    if (!guiValid) {
+      signals.push({
+        level: 'danger',
+        code: 'PIX_GUI_INVALID',
+        title: 'Código PIX adulterado ou corrompido — checksum CRC16 inválido',
+        detail:
+          'O identificador oficial do arranjo PIX do Banco Central (BR.GOV.BCB.PIX) está ausente ou foi modificado. Não realize o pagamento.',
+      });
+    }
+
+    if (pixInspection.isDynamic && pixInspection.key) {
+      const dynCandidate = /^https?:\/\//i.test(pixInspection.key)
+        ? pixInspection.key
+        : `https://${pixInspection.key}`;
+      try {
+        const dynUrl = new URL(dynCandidate);
+        const dynHost = dynUrl.hostname.toLowerCase().replace(/\.$/, '');
+        if (/(?:^|\.)xn--/i.test(dynHost) || dynUrl.username || dynUrl.password) {
+          signals.push({
+            level: 'danger',
+            code: 'PIX_DYNAMIC_URL_SUSPICIOUS',
+            title: 'URL de cobrança dinâmica PIX suspeita',
+            detail: `O servidor de cobrança dinâmica ("${dynHost}") contém caracteres disfarçados ou credenciais embutidas.`,
+          });
+        }
+      } catch {
+        signals.push({
+          level: 'warning',
+          code: 'PIX_DYNAMIC_URL_MALFORMED',
+          title: 'Endereço do PIX dinâmico fora do padrão',
+          detail: 'Confirme os dados do beneficiário diretamente no aplicativo do seu banco.',
+        });
+      }
+    }
+
+    if (pixInspection.crcValid && guiValid) {
+      signals.push({
+        level: 'info',
+        code: 'PIX_CRC_VALID',
+        title: 'Integridade matemática CRC16-CCITT confirmada',
+        detail: pixInspection.isDynamic
+          ? 'PIX Dinâmico íntegro. Confira o nome do beneficiário, CNPJ/CPF e valor final na tela do seu banco antes de confirmar.'
+          : 'Estrutura EMVCo do Banco Central íntegra. Confira sempre o nome do recebedor e o valor no seu banco antes de pagar.',
+      });
+    }
+
+    const hasDanger = signals.some((s) => s.level === 'danger');
+    const hasWarning = signals.some((s) => s.level === 'warning');
+    const riskLevel = hasDanger ? 'danger' : hasWarning ? 'caution' : 'safe';
+    const summary = hasDanger
+      ? 'Atenção máxima: este código PIX apresenta falha de integridade ou adulteração — não faça o pagamento.'
+      : hasWarning
+        ? 'Atenção recomendada: verifique com cuidado os dados do recebedor no aplicativo do seu banco.'
+        : 'Código PIX com estrutura e checksum CRC16 íntegros — confira o recebedor e o valor antes de pagar.';
+
+    return {
+      riskLevel,
+      summary,
+      signals,
+      pixInspection,
+    };
+  }
+
+  // 2. Inspeção de URLs, Deep Links e Links de WhatsApp
+  if (type === 'url' || type === 'whatsapp' || isHttpLike) {
+    if (
+      explicitScheme &&
+      explicitScheme !== 'http:' &&
+      explicitScheme !== 'https:' &&
+      /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(cleanedForScheme)
+    ) {
+      signals.push({
+        level: 'warning',
+        code: 'CUSTOM_APP_SCHEME',
+        title: `Link abre aplicativo específico (${explicitScheme})`,
+        detail:
+          'Este código aciona um aplicativo externo fora do navegador. Só continue se reconhecer o serviço.',
+      });
+    }
+
+    const normalizedForParse = /^www\./i.test(raw) ? `https://${raw}` : raw;
+    let hostname: string | undefined;
+
+    try {
+      const urlObj = new URL(normalizedForParse);
+      hostname = urlObj.hostname.toLowerCase().replace(/\.$/, '') || undefined;
+
+      const authorityMatch = normalizedForParse.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]+)/);
+      const hasAtInAuthority = Boolean(
+        urlObj.username || urlObj.password || (authorityMatch && authorityMatch[1].includes('@'))
+      );
+
+      if (hasAtInAuthority) {
+        signals.push({
+          level: 'danger',
+          code: 'URL_CREDENTIAL_SPOOFING',
+          title: 'Endereço disfarçado com "@" na URL',
+          detail: `O link tenta parecer outro site antes do "@", mas leva na verdade para "${hostname || 'destino oculto'}". Técnica clássica de phishing.`,
+        });
+      }
+
+      if (hostname && /(?:^|\.)xn--/i.test(hostname)) {
+        signals.push({
+          level: 'danger',
+          code: 'IDN_PUNYCODE_HOMOGRAPH',
+          title: 'Domínio internacionalizado suspeito (Punycode xn--)',
+          detail: `O domínio real "${hostname}" usa codificação especial que pode imitar letras de bancos ou marcas conhecidas. Não informe senhas.`,
+        });
+      }
+
+      const isIp = hostname ? isLiteralIpHostname(hostname) : false;
+      if (hostname && isIp) {
+        signals.push({
+          level: 'warning',
+          code: 'URL_IP_LITERAL',
+          title: 'Endereço numérico de IP em vez de domínio oficial',
+          detail: `O link conecta diretamente ao servidor "${hostname}" sem um domínio registrado. Evite preencher logins ou dados pessoais.`,
+        });
+      }
+
+      if (urlObj.protocol === 'http:') {
+        signals.push({
+          level: 'warning',
+          code: 'INSECURE_HTTP',
+          title: 'Conexão HTTP sem criptografia (sem cadeado HTTPS)',
+          detail:
+            'As informações enviadas neste site trafegam abertas na rede. Nunca digite senhas, CPF ou dados de cartão.',
+        });
+      }
+
+      if (hostname) {
+        const bareHost = hostname.replace(/^www\./, '');
+        if (KNOWN_URL_SHORTENERS.has(bareHost)) {
+          signals.push({
+            level: 'warning',
+            code: 'URL_SHORTENER',
+            title: 'Link encurtado — o site de destino final está oculto',
+            detail: `Este QR Code usa o encurtador "${bareHost}". Ao abrir, confira para qual endereço completo o navegador foi redirecionado.`,
+          });
+        }
+
+        const hostLabels = hostname.split('.').filter(Boolean);
+        if (!isIp && hostLabels.length >= 5) {
+          signals.push({
+            level: 'warning',
+            code: 'EXCESSIVE_SUBDOMAINS',
+            title: 'Quantidade incomum de subdomínios no endereço',
+            detail: `O endereço "${hostname}" possui ${hostLabels.length} níveis, recurso usado com frequência para esconder o domínio real no final.`,
+          });
+        }
+      }
+
+      const decodedPath = safeDecodeURIComponent(urlObj.pathname);
+      const execMatch = decodedPath.match(DANGEROUS_DOWNLOAD_EXT_RE);
+      if (execMatch) {
+        signals.push({
+          level: 'danger',
+          code: 'EXECUTABLE_DOWNLOAD',
+          title: `Download direto de aplicativo ou script (.${execMatch[1].toLowerCase()})`,
+          detail:
+            'Instalar aplicativos (.apk, .exe) fora das lojas oficiais via QR Code oferece alto risco de golpe e controle remoto do aparelho.',
+        });
+      }
+
+      if (signals.length === 0 && hostname) {
+        signals.push({
+          level: 'info',
+          code: 'HTTPS_DOMAIN_STANDARD',
+          title:
+            type === 'whatsapp'
+              ? 'Link oficial de conversa no WhatsApp'
+              : 'Conexão criptografada (HTTPS) com formato padrão',
+          detail: `Destino identificado: "${hostname}". Ainda assim, confira sempre se o nome do site está escrito corretamente.`,
+        });
+      }
+    } catch {
+      signals.push({
+        level: 'warning',
+        code: 'MALFORMED_URL',
+        title: 'Endereço web com formato incompleto ou inválido',
+        detail: 'Não foi possível validar o domínio deste link com segurança. Tenha cautela ao abrir.',
+      });
+    }
+
+    const hasDanger = signals.some((s) => s.level === 'danger');
+    const hasWarning = signals.some((s) => s.level === 'warning');
+    const riskLevel = hasDanger ? 'danger' : hasWarning ? 'caution' : 'safe';
+    const summary = hasDanger
+      ? 'Alerta de risco elevado: este link apresenta sinais típicos de golpe ou arquivo perigoso — evite abrir.'
+      : hasWarning
+        ? 'Atenção recomendada: confira os avisos sobre este link antes de acessar no navegador.'
+        : `Nenhum truque visual detectado para "${hostname || 'este link'}" — mantenha atenção ao domínio no navegador.`;
+
+    return {
+      riskLevel,
+      summary,
+      signals,
+      ...(hostname ? { hostname } : {}),
+    };
+  }
+
+  // 3. Inspeção de Rede Wi-Fi
+  if (type === 'wifi') {
+    const rawEncMatch = raw.match(/(?:^WIFI:|;)\s*T:((?:\\.|[^\\;])*)/i);
+    const rawPassMatch = raw.match(/(?:^WIFI:|;)\s*P:((?:\\.|[^\\;])*)/i);
+    const encRaw = (rawEncMatch ? rawEncMatch[1] : '').replace(/\\([;:,\\"])/g, '$1').trim();
+    const passRaw = (rawPassMatch ? rawPassMatch[1] : '').replace(/\\([;:,\\"])/g, '$1').trim();
+
+    if (/^nopass$/i.test(encRaw) || (!encRaw && !passRaw)) {
+      signals.push({
+        level: 'warning',
+        code: 'WIFI_OPEN_NETWORK',
+        title: 'Rede Wi-Fi aberta (sem senha e sem proteção)',
+        detail:
+          'Redes abertas permitem que terceiros na mesma área interceptem conexões não seguras. Evite acessar bancos nela.',
+      });
+    } else if (/^wep$/i.test(encRaw)) {
+      signals.push({
+        level: 'warning',
+        code: 'WIFI_WEAK_WEP',
+        title: 'Padrão Wi-Fi WEP antigo e vulnerável',
+        detail:
+          'A criptografia WEP é obsoleta e não oferece proteção adequada. Prefira redes com segurança WPA2 ou WPA3.',
+      });
+    } else {
+      signals.push({
+        level: 'info',
+        code: 'WIFI_WPA_PROTECTED',
+        title: 'Configuração de Wi-Fi com criptografia WPA',
+        detail: 'Conecte-se apenas se você reconhecer o nome da rede (SSID) do local onde está.',
+      });
+    }
+
+    const hasWarning = signals.some((s) => s.level === 'warning');
+    return {
+      riskLevel: hasWarning ? 'caution' : 'safe',
+      summary: hasWarning
+        ? 'Atenção recomendada: esta rede Wi-Fi possui nível de proteção reduzido ou aberto.'
+        : 'Configuração de rede Wi-Fi protegida por senha — confirme apenas se confiar no local.',
+      signals,
+    };
+  }
+
+  // 4. Outros protocolos estruturados (vCard, Evento, E-mail, SMS, Telefone, Geo, Texto)
+  if (type === 'vcard') {
+    const parsedVc = parseScannedPayloadToFields(raw);
+    if (parsedVc.fields.vc_url && !isSafeUrlScheme(parsedVc.fields.vc_url)) {
+      signals.push({
+        level: 'danger',
+        code: 'VCARD_UNSAFE_URL',
+        title: 'Site inseguro embutido no cartão de contato',
+        detail: 'O campo de site deste contato contém um protocolo bloqueado por segurança.',
+      });
+    }
+  }
+
+  if (signals.length === 0) {
+    signals.push({
+      level: 'info',
+      code: 'STRUCTURED_CONTENT_SAFE',
+      title: 'Conteúdo estático verificado localmente',
+      detail: 'Nenhum script, executável ou redirecionamento oculto foi detectado neste código.',
+    });
+  }
+
+  const hasDanger = signals.some((s) => s.level === 'danger');
+  const hasWarning = signals.some((s) => s.level === 'warning');
+  const riskLevel = hasDanger ? 'danger' : hasWarning ? 'caution' : 'safe';
+
+  return {
+    riskLevel,
+    summary: hasDanger
+      ? 'Alerta de segurança: este código contém dados bloqueados por risco ao dispositivo.'
+      : hasWarning
+        ? 'Atenção recomendada: revise os dados abaixo antes de utilizar este código.'
+        : 'Verificação local concluída sem sinais suspeitos detectados neste código.',
+    signals,
+  };
+}

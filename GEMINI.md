@@ -1,23 +1,23 @@
 # QR PRO — Especificação Técnica, Regras de Negócio e Design System (GEMINI.md)
 
-> **Documento Oficial de Engenharia, Regras de Negócio, Telas e Design System do QR PRO (v3.8+)**  
-> *Versão do Documento: 2.0 | Data: Novembro de 2026 | Arquitetura: 100% Client-Side / Dual Runtime (`src/` Vanilla PWA + `studio/` React 19) / Neo-Brutalist*
+> **Documento Oficial de Engenharia, Regras de Negócio, Telas e Design System do QR PRO (v4.0+)**  
+> *Versão do Documento: 3.0 | Data: Novembro de 2026 | Arquitetura: 100% Client-Side / Dual Runtime (`src/` Vanilla PWA + `studio/` React 19) / Neo-Brutalist*
 
 ---
 
 ## 1. Visão Geral do Projeto
 
-O **QR PRO** é uma aplicação web progressiva (PWA) para **geração, customização gráfica, criação de cartões de visita a 300 DPI e decodificação óptica de códigos QR**.
+O **QR PRO** é uma aplicação web progressiva (PWA) para **geração, customização gráfica, criação de cartões de visita a 300 DPI, impressão de placas de balcão e decodificação óptica com Escudo Anti-Phishing e Conferência PIX Transparente**.
 
 O repositório mantém duas apresentações client-side sincronizadas sobre o mesmo motor matemático ISO/IEC 18004 (Reed-Solomon em corpo finito GF(256)) e as mesmas regras de negócio:
 1. **Vanilla PWA ([`./src`](./src/README.md))**: Aplicação single-file sem etapa de build ([`src/qr-pro.html`](./src/qr-pro.html)) com Web Worker inline (`#qr-engine-core`) e módulo opcional de assistência via IA ([`src/ai-helper.js`](./src/ai-helper.js)).
 2. **React 19 Studio ([`./studio`](./studio/README.md))**: Aplicação modular em React 19, TypeScript, Vite e Tailwind CSS v4 ([`studio/src/App.tsx`](./studio/src/App.tsx)), com motor puro isolado em [`studio/src/utils/`](./studio/src/utils/README.md) e suíte de testes unitários via CLI.
 
 ### 1.1 Pilares Fundamentais
-- **Armazenamento Local (Sem Telemetria)**: Dados gerados, escaneados e importados permanecem na memória do navegador, `localStorage` (`qrpro_history_v1`, `qrpro-*`) e `sessionStorage` (`qrpro-wifi_pw`), sem transmissão a servidores externos — exceto quando o usuário aciona manualmente o assistente opcional da API Google Gemini (`src/ai-helper.js`).
-- **Operação Offline-First**: Através dos Service Workers [`sw.js`](./sw.js) (`qr-pro-pwa-v3.8`) e [`studio/public/sw.js`](./studio/public/sw.js) (`qrpro-studio-v4.1`), o aplicativo pre-cacheia os arquivos locais essenciais e trata dependências de CDN via `Promise.allSettled` e guards defensivos.
+- **Armazenamento Local (Sem Telemetria)**: Dados gerados, escaneados e importados permanecem na memória do navegador, `localStorage` (`qrpro_history_v1`, `qrpro-*`) e `sessionStorage` (`qrpro-wifi_pw`, `qrpro-gemini-key` por padrão), sem transmissão a servidores externos — exceto quando o usuário aciona manualmente o assistente opcional da API Google Gemini (`src/ai-helper.js` / `studio/src/utils/aiHelper.ts`) com mascaramento prévio de credenciais.
+- **Operação Offline-First Resiliente**: Através dos Service Workers [`sw.js`](./sw.js) (`qr-pro-pwa-v4.0`) e [`studio/public/sw.js`](./studio/public/sw.js) (`qrpro-studio-v4.3`), o aplicativo pré-cacheia os arquivos locais essenciais, valida origens externas contra *Cache Poisoning* e trata dependências de CDN via `Promise.allSettled` e guards defensivos.
 - **Tratamento de Contextos Restritos**: Verifica `window.isSecureContext` e protocolos restritos (`content://` e `file:///` no Android/Google Drive), disponibilizando captura direta pelo aplicativo de câmera do sistema (`<input capture="environment">`).
-- **Conformidade WCAG 2.2 Nível AA**: Textos com relação de contraste superior a 4.5:1 (`--fg-muted`: `#545450` no modo claro e `#9E9E96` no modo escuro), alvos de toque mínimos de 44×44px, navegação por teclado e trap de foco em modais.
+- **Conformidade WCAG 2.2 Nível AA**: Textos com relação de contraste superior a 4.5:1 (`--fg-muted`: `#545450` no modo claro e `#9E9E96` no modo escuro), alvos de toque mínimos de 44×44px em todas as resoluções, navegação simétrica em telas pequenas, navegação por teclado e trap de foco em modais.
 - **Design Neo-Brutalista Funcional**: Geometria de cantos vivos (`border-radius: 0px`), sombras sólidas sem difusão (`box-shadow` sem blur), bordas espessas contrastantes e tokens centralizados em [`tokens/`](./tokens/).
 
 ---
@@ -47,38 +47,43 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
   - `industrial-yellow`: Fundo amarelo industrial (`#FACC15`) com texto, bordas e acentos em preto (`#0C0C0C`).
   - `emerald-studio`: Fundo esmeralda (`#064E3B`), texto claro (`#ECFDF5`) e acento `#34D399`.
 - **Seletor de Alvo do QR Code (`qrTarget`)**: Alterna entre vCard 4.0 completo e link direto de WhatsApp.
-- **Gestão de Equipes Multi-Contatos**: Suporte a múltiplos contatos em memória, alternância por chips na interface e importação em massa via CSV/TXT (`Nome; Cargo; Empresa; Telefone; Email; Website`).
-- **Exportação Multiformato**:
+- **Gestão de Equipes Multi-Contatos**: Suporte a múltiplos contatos em memória, alternância por chips na interface, **Duplicar Contato** em 1 clique, download de **Modelo `.CSV`** e importação em massa via CSV/TXT (`Nome; Cargo; Empresa; Telefone; Email; Website`).
+- **Exportação Multiformato & Impressão A4**:
   - Vetorial (`.svg`) e rasterizada a 300 DPI (`.png` via `renderCardPngBlob`).
+  - **Folha A4 para Corte (10 cartões 90×50mm)**: Grade 2×5 em escala real 100% pronta para impressão local (10 cópias do cartão ativo ou distribuição da equipe).
   - Download assíncrono em lote de toda a equipe em arquivo compactado ZIP (`cartoes_equipe_300dpi.zip` via `JSZip`).
-- **Atalho do Formulário vCard**: Botão *"Montar Cartão de Visita 90×50mm com este Contato"* (`prefillCardFromContact`) no formulário vCard.
+- **Atalho do Formulário vCard**: Botão *"Montar Cartão de Visita 90×50mm com este Contato"* (`prefillCardFromContact`) e download direto **`.VCF`** no formulário vCard (e **`.ICS`** no formulário Evento).
 
-### 2.3 Scanner e Decodificador Óptico (Modo `[03] SCANNER`)
-- **Leitura via Câmera Contínua (Live Video)**: Utiliza `navigator.mediaDevices.getUserMedia` com mira animada; no Vanilla PWA (`src/qr-pro.html`), processa quadros via `BarcodeDetector` nativo com fallback para `Html5Qrcode`, enquanto no React Studio (`studio/src/components/ScannerView.tsx`) utiliza `jsQR`.
+### 2.3 Scanner, Escudo Anti-Phishing e Inspetor PIX (Modo `[03] SCANNER`)
+- **Leitura via Câmera Contínua (Live Video)**: Utiliza `navigator.mediaDevices.getUserMedia` com mira animada; no Vanilla PWA (`src/qr-pro.html`), processa quadros via `BarcodeDetector` nativo com fallback para `Html5Qrcode`, enquanto no React Studio (`studio/src/components/ScannerView.tsx`) combina `BarcodeDetector` nativo com `jsQR`, lanterna (`torch`) e colagem da área de transferência (`Ctrl+V`).
+- **Escudo Anti-Phishing Local (`analyzePayloadSecurity`)**: Avalia 100% offline qualquer código escaneado antes de abrir links externos, detectando domínios homógrafos Punycode (`xn--`), spoofing de credenciais na URL (`@`), IPs numéricos diretos, conexões HTTP sem TLS, encurtadores de link, extensões executáveis (`.apk`, `.exe`, `.msi`, `.scr`, `.bat`) e redes Wi-Fi abertas (`nopass`) ou WEP.
+- **Inspetor PIX Transparente com CRC16-CCITT (`inspectPixPayload`)**: Decompõe payloads EMVCo do PIX exibindo Recebedor, Cidade, Valor em R$ (ou valor livre), Chave PIX ou URL dinâmica, `TxID` e selo de integridade **`CRC16 Válido ✓`** vs **`CRC16 Adulterado ✗`** recalculado localmente.
+- **Ações Inteligentes de 1 Clique Pós-Scan**: Botões contextuais para **Salvar Contato (`.VCF`)**, **Salvar Evento (`.ICS`)**, **Copiar Senha Wi-Fi**, **Copiar PIX Copia e Cola** (com trava de aviso se o CRC16 estiver adulterado), **Compartilhar (`navigator.share`)** e **Explicar com IA**.
 - **Filtro de Alto Contraste (200%)**: Controle `#scannerHighContrastBtn` que aplica `contrast(200%) grayscale(100%)` em canvas dedicado (`willReadFrequently: true`) para leitura de códigos desbotados ou sob baixa iluminação.
-- **Decodificador Reverso Multi-Protocolo (`parseEmvTlv` & `parseScannedPayloadToFields`)**: Decodifica automaticamente payloads lidos ou reabertos do histórico (incluindo tags TLV EMVCo de PIX, vCard, Wi-Fi, WhatsApp, Evento iCal, E-mail, SMS, Telefone, Geo e URL), preenchendo os campos do formulário correspondente (`fillPayloadIntoForm`).
+- **Decodificador Reverso Multi-Protocolo (`parseEmvTlv` & `parseScannedPayloadToFields`)**: Decodifica automaticamente payloads lidos ou reabertos do histórico, preenchendo os campos do formulário correspondente (`fillPayloadIntoForm`).
 - **Modo Câmera Nativa do Sistema (Fallback Offline & Google Drive)**: Botão `#scannerSnapPhotoBtn` com atributo `capture="environment"` que aciona a câmera nativa do sistema operacional e decodifica a foto capturada sem depender de `getUserMedia` ou HTTPS.
 - **Upload e Arraste de Arquivos (Drag & Drop)**: Decodifica arquivos de imagem locais (PNG, JPG, WEBP, SVG).
 
 ### 2.4 Histórico Local e Offline (Modo `[04] HISTÓRICO`)
-- Registro automático em `localStorage` (`qrpro_history_v1`, limite máximo de 100 itens em `HISTORY_MAX_ITEMS`) de códigos gerados (`source: 'gen'`) e escaneados (`source: 'scan'`), desativado automaticamente quando o modo incógnito (`isIncognito()` / `#privacyToggle`) está ativo.
-- Filtros rápidos por origem (*Todos*, *Gerados*, *Escaneados*) e por categoria (*WhatsApp*, *PIX*, *Wi-Fi*, *URL*, *vCard*), além de busca textual em tempo real.
-- Ações por item: Cópia de payload, reabertura com autopreenchimento no Gerador e exclusão individual.
-- Limpeza total com confirmação modal e exportação estruturada em `.json` (`exportHistoryJson`).
+- Registro automático em `localStorage` (`qrpro_history_v1`, limite máximo de 100 itens em `HISTORY_MAX_ITEMS`) de códigos gerados (`source: 'gen'`) e escaneados (`source: 'scan'`), desativado automaticamente com banner visível quando o modo incógnito (`isIncognito()` / `#privacyToggle`) está ativo.
+- **Favoritos Fixados (`pinned`)**: Fixa códigos importantes no topo da lista e os protege contra descarte automático ao atingir 100 itens (com opção de preservá-los ao limpar o histórico).
+- Filtros completos por origem e protocolo (*Todos*, *Fixados*, *Gerados*, *Lidos*, *WhatsApp*, *PIX*, *Contato*, *Wi-Fi*, *Evento*, *Links*), além de busca textual em tempo real.
+- Ações por item: Fixar/desafixar, cópia de conteúdo, download rápido de PNG (1200px), reabertura com autopreenchimento no Gerador e exclusão individual.
+- Exportação estruturada em **`.CSV`** (protegida contra CSV Formula Injection via `sanitizeCsvCell` / `formatHistoryCsv`) e **`.JSON`** (`exportHistoryJson`).
 
 ### 2.5 Geração em Lote (Modo `[05] LOTE`)
-- Geração de múltiplos códigos a partir de listas de texto ou importação de arquivos `.csv` e `.txt` (limite de segurança de 2 MB por arquivo e teto de 5.000 linhas deduplicadas via `Set` em `parseBatchItemsFromText`).
+- **Entrada Rápida & Planilhas**: Caixa de texto direta com contador ao vivo de itens válidos, botão de preenchimento de exemplo, download de **Modelo `.CSV`** por protocolo e importação de arquivos `.csv`/`.txt` (limite de segurança de 2 MB por arquivo e teto de 5.000 linhas deduplicadas via `Set` em `parseBatchItemsFromText`).
 - Processamento fora da thread principal via **Web Worker dedicado** (`#qr-engine-core` em `src/qr-pro.html` com fallback chunked após timeout dinâmico) ou fatiamento assíncrono em chunks (`studio/src/App.tsx`).
 - Renderização preguiçosa da grade via `IntersectionObserver` quando o lote excede 50 itens (`renderBatchGrid`).
 - Download individual ou empacotamento em arquivo `.zip` (`handleDownloadAll`).
 
-### 2.6 Motor Gráfico e Exportação em Alta Resolução
-- **Exportação Vetorial (SVG)**: Geração direta da árvore SVG (`renderCustomSvg` / `generateQrSvgString`).
-- **Exportação Raster (PNG)**: Rasterização em `<canvas>` 2D (`svgToPngBlob`) com resoluções de 400px até 3600px.
-- **Cópia para a Área de Transferência**: Cópia da imagem PNG via `navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])`.
+### 2.6 Motor Gráfico, Compartilhamento e Placa de Balcão
+- **Exportação Vetorial (SVG) & Raster (PNG)**: Geração direta da árvore SVG (`renderCustomSvg` / `generateQrSvgString`) e rasterização em `<canvas>` 2D (`svgToPngBlob`) de 400px até 3600px.
+- **Compartilhamento Nativo & Área de Transferência**: Compartilhamento direto via `navigator.share` (com arquivo PNG quando suportado) e cópia via `ClipboardItem`.
+- **Impressão de Placa de Balcão (A4 / A5)**: Monta placas limpas prontas para impressão de PIX (com Recebedor e Valor), Wi-Fi (com SSID e opção de exibir/ocultar senha escrita) ou Cardápio/Atendimento.
 
 ### 2.7 Personalização Visual e de Marca
-- **Presets de 1 Clique (`StylePresets`)**: 6 paletas predefinidas (Clássico, Minimal, Cyber, Industrial, PIX e WhatsApp).
+- **Presets de 1 Clique (`StylePresets`)**: 6 paletas predefinidas (Clássico, Minimal, Cyber, Industrial, PIX e WhatsApp), além de botões rápidos para **Inverter Cores** e **Restaurar Estilo Padrão**.
 - **Formatos de Módulos (`moduleStyle`)**: Quadrados (`square`), arredondados (`rounded`) e círculos (`dots`).
 - **Marcadores de Canto (`eyeStyle`)**: Quadrado (`square`), canto arredondado (`rounded`) e círculo (`circle`).
 - **Logotipo Central (`logoDataUrl`)**: Upload de imagem (PNG, JPG, WEBP ou SVG sanitizado, até 2 MB) dimensionada a 18% da área do QR Code (`logoDim = qrUnits * 0.18`, `badgeDim = logoDim * 1.18`), limpando os módulos subjacentes e forçando nível de correção de erro `H`.
@@ -86,15 +91,15 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
 
 ### 2.8 Suporte PWA (Progressive Web App)
 - [`manifest.webmanifest`](./manifest.webmanifest) e [`studio/public/manifest.webmanifest`](./studio/public/manifest.webmanifest) configurados com `display: standalone` e ícones vetoriais.
-- Service Workers [`sw.js`](./sw.js) (`qr-pro-pwa-v3.8`) e [`studio/public/sw.js`](./studio/public/sw.js) (`qrpro-studio-v4.1`).
+- Service Workers [`sw.js`](./sw.js) (`qr-pro-pwa-v4.0`) e [`studio/public/sw.js`](./studio/public/sw.js) (`qrpro-studio-v4.3`).
 
-### 2.9 Assistente Contextual Opcional (Google Gemini 2.5 Flash API)
-- Módulo isolado em [`src/ai-helper.js`](./src/ai-helper.js) (`window.QR_AI`) integrando o modelo **`gemini-2.5-flash`** (`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`).
-- O aplicativo mantém todas as funcionalidades principais ativas sem chave de API.
-- Quando configurada pelo usuário, a chave é armazenada em `localStorage` (`qrpro-gemini-key`) e enviada via cabeçalho `x-goog-api-key`.
+### 2.9 Assistente Contextual Opcional & Privado (Google Gemini 2.5 Flash API)
+- Módulos isolados em [`src/ai-helper.js`](./src/ai-helper.js) (`window.QR_AI`) e [`studio/src/utils/aiHelper.ts`](./studio/src/utils/aiHelper.ts) integrando o modelo **`gemini-2.5-flash`** (`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`).
+- O aplicativo mantém 100% das funcionalidades principais ativas sem chave de API.
+- **Isolamento de Chave & Mascaramento de Segredos**: Por padrão, a chave informada pelo usuário é salva apenas em **`sessionStorage`** ("Apenas nesta sessão", apagando ao fechar a aba), com opção explícita de `localStorage`. Antes de qualquer chamada à API, `redactSensitivePayload(payload)` mascara automaticamente senhas de redes Wi-Fi (`P:...`) e parâmetros/tokens sensíveis em URLs. Respeita o Modo Privacidade bloqueando envios externos enquanto ativo.
 - **Funções expostas**:
-  - `QR_AI.explainPayload(payload)`: Resume em até 3 frases a finalidade e aparentes riscos de um payload lido.
-  - `QR_AI.suggestWhatsappMessages(contexto)`: Retorna um array JSON com 4 sugestões de mensagens para WhatsApp.
+  - `explainPayload(payload)`: Resume em até 3 frases a finalidade e aparentes riscos de um payload lido (já higienizado por `redactSensitivePayload`).
+  - `suggestWhatsappMessages(contexto)`: Retorna um array JSON com 4 sugestões curtas de mensagens para WhatsApp.
 
 ---
 
@@ -119,15 +124,19 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
    - URLs válidas sem protocolo recebem automaticamente o prefixo `https://`.
 
 ### 3.2 Segurança Defensiva, Sanitização e Privacidade (OWASP)
-1. **Sanitização de HTML, SVG e Data URIs**:
+1. **Sanitização de HTML, SVG, CSS Inline, CSV e Data URIs**:
    - Todo texto dinâmico inserido em templates HTML/SVG DEVE passar por escape de entidades (`esc()` / `escapeXml()`).
-   - SVGs customizados e de cartões de visita DEVEM ser sanitizados com `DOMPurify.sanitize()` ou com o parser de fallback `sanitizeSvg()` (que remove `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>` e atributos `on*`/`xlink:`).
+   - Cabeçalho `<meta http-equiv="Content-Security-Policy">` endurecido com `form-action 'none'`, `object-src 'none'` e `base-uri 'self'`.
+   - SVGs customizados e de cartões de visita DEVEM ser sanitizados com `DOMPurify.sanitize()` e/ou `sanitizeSvg()` (que remove `<script>`, `<foreignObject>`, `<iframe>`, `<object>`, `<embed>`, atributos `on*`/`xlink:`/`formaction` e estilos inline contendo `url(...)`, `@import` ou `expression(...)`).
+   - Células exportadas em `.CSV` DEVEM passar por `sanitizeCsvCell()` prefixando `'` quando iniciadas por `=`, `+`, `-`, `@`, `\t` ou `\r` (prevenção de OWASP CSV Formula Injection).
    - O atributo `logoDataUrl` DEVE ser validado pela expressão regular `/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i` antes de ser embutido em `<image href="...">`.
-2. **Isolamento de Credenciais e Limites de Entrada**:
-   - A função `saveState` NUNCA persiste a senha de Wi-Fi (`wifi_pw`) em `localStorage`, isolando-a em `sessionStorage` (`qrpro-wifi_pw`).
+2. **Escudo Anti-Phishing & Inspetor PIX (`analyzePayloadSecurity` / `inspectPixPayload`)**:
+   - Payloads lidos no Scanner passam por inspeção local imediata, classificando o nível de risco em `safe`, `caution` ou `danger` (cobrindo Punycode `xn--`, `@` na URL, IP literal, HTTP sem TLS, encurtadores, downloads `.apk`/`.exe`, Wi-Fi aberto/WEP e integridade CRC16-CCITT de cobranças PIX).
+3. **Isolamento de Credenciais e Limites de Entrada**:
+   - A função `saveState` NUNCA persiste a senha de Wi-Fi (`wifi_pw`) em `localStorage`, isolando-a em `sessionStorage` (`qrpro-wifi_pw`). A chave opcional da API Gemini usa `sessionStorage` por padrão e aplica `redactSensitivePayload` antes de requisições externas.
    - Quando o modo de privacidade (`isIncognito()` / `#privacyToggle`) está ativo, `saveHistoryItem` ignora o registro no histórico e `saveState` persiste apenas preferências visuais (`SAFE_PERSIST_KEYS`).
    - Uploads de logotipo e importações de arquivos de lote rejeitam arquivos maiores que **2 MB** (`2 * 1024 * 1024` bytes), e o parser de lote limita a entrada a **5.000 linhas**.
-3. **Contexto Seguro e Câmera**:
+4. **Contexto Seguro e Câmera**:
    - O scanner verifica `window.isSecureContext` e protocolos restritos (`file:` e `content:`). Quando bloqueado, exibe o card de diagnóstico (`#scannerNoticeCard`) e destaca o botão de câmera nativa (`#scannerSnapPhotoBtn` com `capture="environment"`).
 
 ### 3.3 Integridade Óptica e Correção de Erros (ISO/IEC 18004)
@@ -155,44 +164,44 @@ A aplicação organiza sua navegação superior em **5 modos indexados de `[01]`
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│  QR PRO [v3.8]   [01] GERADOR   [02] CARTÕES   [03] SCANNER   [04] HISTÓRICO   [05] LOTE │
+│  QR PRO [v4.0]   [01] GERADOR   [02] CARTÕES   [03] SCANNER   [04] HISTÓRICO   [05] LOTE │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 4.1 Modo `[01] GERADOR` (`#viewGenerator`)
 - **Painel de Tipos (`#typeTabs`)**: Grade de botões para alternar entre os 11 protocolos com ícones e cores de acento dinâmicas (`--accent`).
-- **Área de Formulário Dinâmico**: Campos específicos por protocolo com validação de CPF/CNPJ, chave PIX, URL e normalização de DDI.
+- **Área de Formulário Dinâmico**: Campos específicos por protocolo com validação de CPF/CNPJ, chave PIX, URL, normalização de DDI, botão **"Sugerir com IA"** (WhatsApp) e downloads diretos **`.VCF`** (vCard) e **`.ICS`** (Evento).
 - **Painel de Estilização**:
-  - Seletor de 6 Presets Rápidos (`StylePresets`).
+  - Seletor de 6 Presets Rápidos (`StylePresets`), **Inverter Cores** e **Restaurar Estilo Padrão**.
   - Seletores de cor principal (`fgColor`), cor de fundo (`bgColor`) e fundo transparente (`transparentBg`) com medidor de contraste WCAG em tempo real e alerta de polaridade invertida (`isInvertedContrast`).
   - Seletores de formato de módulo (`square`, `rounded`, `dots`), olhos de canto (`square`, `rounded`, `circle`), moldura (`frameStyle`) e texto CTA (`frameText`).
   - Upload de logotipo central (`logoDataUrl`, escala fixa de 18% com elevação automática para `ECC H`).
-- **Live Preview Card**: Atualiza o QR Code com debounce de `180ms` (`triggerPreview`) e oferece verificação óptica instantânea (`verifyCurrentQrReadability`).
+- **Live Preview Card**: Atualiza o QR Code com debounce de `180ms` (`triggerPreview`), exibe barra de densidade óptica (`V1–V20`), oferece verificação óptica real (`verifyCurrentQrReadability`), compartilhamento nativo (`navigator.share`) e **Impressão de Placa de Balcão**.
 - **Toolbar de Exportação**: Seletor `SVG` vs `PNG`, resolução (`400px` a `3600px`), botão de download e cópia direta para a área de transferência.
 
 ### 4.2 Modo `[02] CARTÕES` (`#viewCards` / `BusinessCardStudio`)
-- **Editor de Contato e Equipe**: Campos de Nome Completo, Cargo, Empresa, Telefone, E-mail e Website, seletor de alvo do QR (`vcard` ou `whatsapp`) e chips para alternar, adicionar ou remover membros da equipe.
-- **Importação de Equipe**: Importação via texto/CSV (`Nome; Cargo; Empresa; Telefone; Email; Website`).
+- **Editor de Contato e Equipe**: Campos de Nome Completo, Cargo, Empresa, Telefone, E-mail e Website, seletor de alvo do QR (`vcard` ou `whatsapp`) e chips para alternar, adicionar, **duplicar** ou remover membros da equipe.
+- **Importação de Equipe**: Download de **Modelo `.CSV`** pronto e importação via texto/CSV (`Nome; Cargo; Empresa; Telefone; Email; Website`).
 - **Seletor de Tema Gráfico**: 4 temas (`brutalist-light`, `executive-dark`, `industrial-yellow`, `emerald-studio`), cor de destaque customizável e chave de marcas de corte e sangria de 3mm (`includeCropMarks`).
-- **Preview & Exportação 300 DPI**: Prévia vetorial em proporção 90×50mm com exportação individual em `.svg`, `.png` (`1135×663px` com sangria ou `1063×591px` sem sangria) e pacote `.zip` de toda a equipe (`cartoes_equipe_300dpi.zip`).
+- **Preview, Impressão A4 & Exportação 300 DPI**: Prévia vetorial em proporção 90×50mm com exportação individual em `.svg`, `.png` (`1135×663px` com sangria ou `1063×591px` sem sangria), **Folha A4 pronta para impressão e corte com 10 cartões** e pacote `.zip` de toda a equipe (`cartoes_equipe_300dpi.zip`).
 
 ### 4.3 Modo `[03] SCANNER` (`#viewScanner` / `ScannerView`)
-- **Viewfinder Interativo**: Vídeo da câmera ao vivo (`#scannerVideo`), mira laser animada e controles de alternância de câmera frontal/traseira (`toggleCameraFacing`), filtro de alto contraste 200% (`#scannerHighContrastBtn`) e iniciar/parar.
+- **Viewfinder Interativo**: Vídeo da câmera ao vivo (`#scannerVideo`), mira laser animada e controles de alternância de câmera frontal/traseira (`toggleCameraFacing`), lanterna (`torch` quando suportada), filtro de alto contraste 200% (`#scannerHighContrastBtn`) e iniciar/parar.
 - **Fallback de Câmera Nativa (`#scannerSnapPhotoBtn`)**: Botão com `capture="environment"` e card de diagnóstico acessível (`#scannerNoticeCard`) para contextos sem `getUserMedia` (`file:///`, `content://`).
-- **Dropzone de Imagens**: Upload ou arraste de imagens da galeria para decodificação local.
-- **Cartão de Resultado**: Exibe badge do protocolo detectado, payload sanitizado e ações: *Abrir Link*, *Copiar*, *Explicar com IA* (no Vanilla PWA quando `QR_AI` possui chave) e *Carregar no Gerador* (autopreenchimento via `parseScannedPayloadToFields`).
+- **Dropzone de Imagens**: Upload, colagem (`Ctrl+V`) ou arraste de imagens da galeria para decodificação local.
+- **Cartão de Resultado & Escudo Anti-Golpe**: Exibe badge do protocolo detectado, painel do **Escudo Anti-Phishing** (`safe`/`caution`/`danger`), **Inspetor PIX Transparente com CRC16-CCITT**, ações inteligentes de 1 clique (**Salvar `.VCF`**, **Salvar `.ICS`**, **Copiar Senha Wi-Fi**, **Copiar PIX Copia e Cola**) e ações rápidas: *Abrir Link* (oculto em links de risco crítico), *Copiar*, *Compartilhar*, *Explicar com IA* e *Editar no Gerador*.
 
 ### 4.4 Modo `[04] HISTÓRICO` (`#viewHistory` / `HistoryView`)
-- **Barra de Ferramentas**: Busca textual em tempo real, filtros por origem/protocolo, botão de exportação `.json` (`exportHistoryJson`) e botão de limpeza total com confirmação modal.
-- **Lista de Cartões**: Exibe tipo, origem (`GERADO` / `ESCANEADO`), data/hora, payload em fonte monoespaçada e botões para copiar, reabrir no gerador ou excluir.
+- **Barra de Ferramentas**: Busca textual em tempo real, 10 filtros por origem/favoritos/protocolo, exportação **`.CSV`** (`exportHistoryCsv` com `sanitizeCsvCell`) e **`.JSON`** (`exportHistoryJson`), e limpeza com opção de manter favoritos fixados.
+- **Lista de Cartões**: Exibe selo `★ FIXADO`, tipo, origem (`GERADO` / `LIDO`), data/hora, payload em fonte monoespaçada e botões para fixar/desafixar, copiar, baixar PNG (1200px), reabrir no gerador ou excluir.
 
 ### 4.5 Modo `[05] LOTE` (`#viewBatch`)
-- **Painel de Entrada Massiva**: Textarea e importação de arquivo `.csv`/`.txt` (até 2 MB / 5.000 itens válidos deduplicados).
+- **Painel de Entrada Massiva**: Caixa de entrada rápida com contador ao vivo de itens válidos, botão de preenchimento de exemplo, download de **Modelo `.CSV`** por protocolo e importação de arquivo `.csv`/`.txt` (até 2 MB / 5.000 itens válidos deduplicados).
 - **Processamento e Galeria**: Barra de progresso, grade virtualizada de cartões (`IntersectionObserver` acima de 50 itens) e download individual ou pacote completo `.zip`.
 
 ### 4.6 Modais e Diálogos de Apoio
-- **Modal de Ajuda e Atalhos (`#helpModal`, tecla `F1`)**: Guia de atalhos de teclado, impressão a 300 DPI e uso da câmera no Google Drive.
-- **Modais de Assistente IA e Confirmação**: Configurador de chave da API Gemini (`qrpro-gemini-key`), sugestões de mensagens para WhatsApp e diálogo de confirmação com focus-trap e fechamento via `Escape`.
+- **Modal de Ajuda e Guia Rápido (`openHelpModal`, tecla `F1`)**: Guia de atalhos de teclado, Escudo Anti-Golpe & PIX CRC16, impressão de Placas e Folha A4 (10 cartões) e uso da câmera offline no Google Drive.
+- **Modais de Assistente IA, Palco de Impressão e Confirmação**: Configurador de chave da API Gemini (`sessionStorage` por padrão + mascaramento automático de segredos), sugestões de mensagens para WhatsApp, palco de pré-impressão (`#printStageOverlay`) e diálogo de confirmação com focus-trap e fechamento via `Escape`.
 
 ---
 
@@ -207,10 +216,10 @@ A aplicação organiza sua navegação superior em **5 modos indexados de `[01]`
 | **Motor QR (ISO 18004)** | `makeQR` + `validateQrMatrixIntegrity` (GF(256) nativo) | `makeQR` em `studio/src/utils/qrEngine.ts` | Codificação Reed-Solomon UTF-8 (Versões 1–20, níveis L/M/Q/H). |
 | **Gráficos & Exportação** | SVG DOM + HTML5 `<canvas>` 2D + `JSZip` | SVG String + `<canvas>` 2D + `JSZip` | Renderização vetorial e rasterização PNG até 3600px / 300 DPI. |
 | **Decodificação Óptica** | `BarcodeDetector` API + `Html5Qrcode` | `jsQR` + Canvas 2D (`willReadFrequently`) | Leitura óptica por vídeo ao vivo, câmera nativa e upload de imagem. |
-| **Sanitização (OWASP)** | `DOMPurify` + `sanitizeSvg` (`DOMParser`) + `esc()` | `escapeXml()` + Regex Data URI / URL | Mitigação contra XSS em payloads, SVGs e logotipos. |
-| **Armazenamento** | `localStorage` + `sessionStorage` + Cache Storage (`v3.8`) | `localStorage` + Cache Storage (`v4.1`) | Persistência local do histórico, tema, estado e funcionamento offline. |
-| **Inteligência Artificial** | `src/ai-helper.js` (`gemini-2.5-flash` REST) | — | Explicação opcional de payloads e geração de textos para WhatsApp. |
-| **Verificação & QA** | `tests/test_suite.html` (16 casos) + `visual_consistency_runner.html` | `npx.cmd tsx --test src/utils/qrEngine.test.ts` (8 suítes) | Testes automatizados de matriz ISO 18004, builders/parsers RFC e WCAG. |
+| **Sanitização (OWASP)** | `DOMPurify` + `sanitizeSvg` + `sanitizeCsvCell` + `analyzePayloadSecurity` | `sanitizeSvg` + `sanitizeCsvCell` + `analyzePayloadSecurity` | Mitigação contra XSS, CSS exfiltration, CSV Injection e Phishing/PIX adulterado. |
+| **Armazenamento** | `localStorage` + `sessionStorage` + Cache Storage (`v4.0`) | `localStorage` + `sessionStorage` + Cache Storage (`v4.3`) | Persistência local do histórico (`pinned`), tema, estado e funcionamento offline. |
+| **Inteligência Artificial** | `src/ai-helper.js` (`gemini-2.5-flash` REST + `redactSensitivePayload`) | `studio/src/utils/aiHelper.ts` (`gemini-2.5-flash` REST + `redactSensitivePayload`) | Explicação opcional de payloads e sugestões para WhatsApp com chave em `sessionStorage` por padrão. |
+| **Verificação & QA** | `tests/test_suite.html` (21 casos) + `visual_consistency_runner.html` | `npx.cmd tsx --test src/utils/qrEngine.test.ts` (suítes ISO/RFC/OWASP) | Testes automatizados de matriz ISO 18004, Escudo PIX/URL, CSV OWASP e WCAG. |
 
 ---
 
@@ -297,7 +306,7 @@ QR CODE/
 ├── AGENTS.md                   # Diretrizes defensivas para agentes de IA e engenharia
 ├── index.html                  # Redirecionador raiz para src/qr-pro.html
 ├── manifest.webmanifest        # Manifesto PWA raiz (Vanilla)
-├── sw.js                       # Service Worker raiz (qr-pro-pwa-v3.8)
+├── sw.js                       # Service Worker raiz (qr-pro-pwa-v4.0)
 ├── icon.svg                    # Ícone vetorial Neo-Brutalista do QR PRO
 │
 ├── docs/
@@ -307,8 +316,8 @@ QR CODE/
 │
 ├── src/                        # Apresentação 1: Aplicação Vanilla PWA (Zero-Build)
 │   ├── README.md               # Contrato EGM (Peanut) do pacote src/
-│   ├── qr-pro.html             # SPA completa (v3.8 PRO com 5 modos e Web Worker inline)
-│   └── ai-helper.js            # Assistente opcional Google Gemini 2.5 Flash
+│   ├── qr-pro.html             # SPA completa (v4.0 PRO com 5 modos, Escudo Anti-Golpe e Web Worker)
+│   └── ai-helper.js            # Assistente opcional Google Gemini 2.5 Flash (sessionStorage + redaction)
 │
 ├── studio/                     # Apresentação 2: Aplicação Modular React 19 + TypeScript + Vite
 │   ├── README.md               # Contrato EGM do subprojeto studio/
@@ -316,7 +325,7 @@ QR CODE/
 │   ├── vite.config.ts          # Configuração Vite + Tailwind v4
 │   ├── public/                 # Assets PWA do Studio
 │   │   ├── README.md           # Contrato EGM de studio/public/
-│   │   ├── sw.js               # Service Worker (qrpro-studio-v4.1)
+│   │   ├── sw.js               # Service Worker (qrpro-studio-v4.3)
 │   │   ├── manifest.webmanifest# Manifesto PWA do Studio
 │   │   └── icon.svg            # Ícone vetorial
 │   └── src/                    # Código-fonte TypeScript/React do Studio
@@ -326,14 +335,14 @@ QR CODE/
 │       ├── index.css           # Tokens CSS e classes Neo-Brutalistas
 │       ├── components/         # Visualizações especializadas
 │       │   ├── README.md       # Contrato EGM de studio/src/components/
-│       │   ├── BusinessCardStudio.tsx # Studio de Cartões 90×50mm @ 300 DPI
-│       │   ├── ScannerView.tsx # Scanner óptico com jsQR e filtro 200%
-│       │   └── HistoryView.tsx # Gerenciador de histórico LocalStorage
+│       │   ├── BusinessCardStudio.tsx # Studio de Cartões 90×50mm @ 300 DPI + Folha A4
+│       │   ├── ScannerView.tsx # Scanner óptico com Escudo Anti-Phishing e Inspetor PIX
+│       │   └── HistoryView.tsx # Gerenciador de histórico LocalStorage (pinned + CSV OWASP)
 │       └── utils/              # Núcleo funcional puro
 │           ├── README.md       # Contrato EGM de studio/src/utils/
 │           ├── qrEngine.ts     # Motor ISO/IEC 18004 Reed-Solomon GF(256) e SVG
-│           ├── qrProtocols.ts  # Builders/parsers dos 11 protocolos e Cartões SVG
-│           └── qrEngine.test.ts# Suíte de 8 testes unitários (Node/TSX test runner)
+│           ├── qrProtocols.ts  # Builders/parsers dos 11 protocolos, Escudo e Cartões SVG
+│           └── qrEngine.test.ts# Suíte de testes unitários (Node/TSX test runner)
 │
 ├── tokens/                     # Fonte única da verdade para Design Tokens (Style Dictionary)
 │   ├── color/                  # base.json e semantic.json (Light e Dark)
@@ -342,7 +351,7 @@ QR CODE/
 │   └── elevation/              # base.json (Bordas secas e sombras sem blur)
 │
 ├── tests/                      # Suíte de verificação no navegador
-│   ├── test_suite.html         # 16 asserções automatizadas (protocolos, WCAG, Cartões, ISO 18004)
+│   ├── test_suite.html         # 21 asserções automatizadas (protocolos, Escudo PIX/URL, CSV OWASP, WCAG, Cartões)
 │   └── visual_consistency_runner.html # Auditoria programática em 5 viewports (360px a 1280px)
 │
 └── docs/                       # Documentação de arquitetura e auditoria EGM
@@ -378,23 +387,28 @@ Valide qualquer alteração no código executando tanto as verificações de lin
    ```
 
 ### 8.2 Suíte de Regressão no Navegador (`tests/test_suite.html`)
-Abra `tests/test_suite.html` em um navegador moderno (via servidor HTTP local ou diretamente). A suíte executa **16 asserções automatizadas** (`recordTest(1..16)`):
-1. Inicialização do motor QR (`makeQR`, `generateLocalSvg`) e geração de SVG válido.
-2. Builder PIX EMVCo BR Code com sufixo CRC16-CCITT (`6304` + 4 dígitos hexadecimais).
-3. Builder Wi-Fi com escape de caracteres especiais (`;`, `:`) na senha.
+Abra `tests/test_suite.html` em um navegador moderno (via servidor HTTP local ou diretamente). A suíte executa **21 asserções automatizadas** (`recordTest(1..21)`):
+1. Builder PIX EMVCo BR Code com sufixo CRC16-CCITT válido (`6304` + 4 dígitos hexadecimais).
+2. Builder Wi-Fi WPA/WPA2 (`buildWifi`).
+3. Builder vCard 4.0 RFC 6350 (`buildVCard`).
 4. Presença do botão de fallback de câmera nativa (`#scannerSnapPhotoBtn`) com `aria-label`.
 5. Região de aviso de bloqueio de câmera (`#scannerNoticeCard`) com `role="region"` e `aria-labelledby`.
 6. Presença de `aria-label` nos 4 botões de nível ECC (`.hardware-btn[data-ecc]`).
 7. Semântica `role="tab"` e `aria-selected` nas abas de modo (`.mode-tab`).
 8. Validação matemática local de CPF (`validateCPF`) rejeitando sequências inválidas e aprovando dígitos válidos.
 9. Região de anúncio para leitores de tela (`#a11yAnnouncer`) com `aria-live="polite"`.
-10. Existência da modal de ajuda (`#helpModal`, `role="dialog"`) e botão de acionamento (`#helpF1Btn`).
-11. Abertura de `openHelpModal()` e fechamento via evento de tecla `Escape`.
+10. Rotina de limpeza de memória e câmera (`stopScannerCamera`).
+11. Existência da Central de Ajuda (`#helpF1Btn` e `openHelpModal()`).
 12. Decodificador reverso (`parseScannedPayloadToFields`) extraindo campos estruturados de vCard, Wi-Fi e PIX EMV.
 13. Normalização automática de números de WhatsApp brasileiros com DDI `55` (`normalizeWhatsappNumber`).
 14. Renderização vetorial do Cartão de Visita 90×50mm + 3mm de sangria (`viewBox="0 0 1135 663"`) com marcas de corte (`renderBusinessCardSvg`).
 15. Alternância funcional para o modo `[02] CARTÕES` (`switchAppMode('cards')`) ativando `#viewCards` e `#modeCardsBtn`.
 16. Validação estrutural ISO/IEC 18004 (`validateQrMatrixIntegrity`), Format Info, Alignment Patterns (`v>=7`) e Reed-Solomon `11H`.
+17. Escudo PIX CRC16 (`analyzePayloadSecurity`): aprovação de PIX íntegro e detecção de `PIX_CRC_INVALID` em PIX adulterado.
+18. Escudo Anti-Phishing de URLs (`analyzePayloadSecurity`): detecção de homógrafo Punycode (`xn--`) e credencial enganosa (`@`).
+19. Alerta preventivo de segurança em redes Wi-Fi abertas (`nopass`) e criptografia obsoleta (`WEP`).
+20. Proteção contra OWASP CSV Formula Injection (`sanitizeCsvCell`) e exportação `formatHistoryCsv` com coluna `Fixado`.
+21. Endurecimento de CSP (`form-action 'none'`), `sanitizeSvg` contra `url()` em estilos inline e presença dos controles v4.0 (`#aiConfigBtn`, `#batchQuickTextarea`, `#cardDuplicateContactBtn`, `#cardPrintA4SheetBtn`, `#exportHistoryCsvBtn`, `#printCounterSignBtn`).
 
 ### 8.3 Runner de Consistência Visual Multi-Viewport (`tests/visual_consistency_runner.html`)
 Abra `tests/visual_consistency_runner.html` (recomendado via servidor HTTP local como `npx serve .` para permitir inspeção same-origin dos iframes). O runner instancia 5 viewports simultâneas (`360×640`, `390×844`, `412×915`, `768×1024` e `1280×800`) e executa 3 verificações programáticas por viewport (15 checks no total):

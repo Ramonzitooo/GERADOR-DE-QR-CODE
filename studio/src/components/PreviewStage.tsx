@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   QrCode,
   Copy,
@@ -6,14 +6,30 @@ import {
   Archive,
   Sparkles,
   AlertTriangle,
+  Share2,
+  Printer,
+  CheckCircle2,
+  ScanSearch,
 } from 'lucide-react';
 import { QRProtocolType } from '../utils/qrProtocols';
+import { verifyQrSvgReadability, OpticalReadabilityResult } from '../lib/exportUtils';
+
+export interface QrDensityIndicator {
+  version: number;
+  size: number;
+  label: string;
+  hint: string;
+  fillPercent: number;
+  tone: 'good' | 'balanced' | 'dense' | 'max';
+}
 
 export interface PreviewStageProps {
   currentType: QRProtocolType;
   previewPayload: string | null;
   previewSvg: string | null;
   previewError: string | null;
+  qrDensityInfo: QrDensityIndicator | null;
+  bgColor: string;
   transparentBg: boolean;
   frameText: string;
   pngRes: number;
@@ -28,6 +44,8 @@ export interface PreviewStageProps {
   onCopyPreviewImage: () => void;
   onDownloadPreview: (fmt: 'svg' | 'png') => void;
   onCopyPixPayload: () => void;
+  onSharePreview: () => void;
+  onPrintSign: () => void;
   onGenerateBatch: () => void;
   onDownloadAllZip: () => void;
 }
@@ -37,6 +55,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   previewPayload,
   previewSvg,
   previewError,
+  qrDensityInfo,
+  bgColor,
   transparentBg,
   frameText,
   pngRes,
@@ -51,17 +71,49 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onCopyPreviewImage,
   onDownloadPreview,
   onCopyPixPayload,
+  onSharePreview,
+  onPrintSign,
   onGenerateBatch,
   onDownloadAllZip,
 }) => {
   const [previewTab, setPreviewTab] = useState<'2d' | 'acrylic'>('2d');
+  const [isTestingOptical, setIsTestingOptical] = useState(false);
+  const [opticalResult, setOpticalResult] = useState<OpticalReadabilityResult | null>(null);
+
+  // Limpa o resultado do teste óptico anterior sempre que o desenho do QR muda
+  useEffect(() => {
+    setOpticalResult(null);
+  }, [previewSvg, bgColor, transparentBg]);
+
+  const handleRunOpticalTest = async () => {
+    if (!previewSvg || isTestingOptical) return;
+    setIsTestingOptical(true);
+    try {
+      const res = await verifyQrSvgReadability(
+        previewSvg,
+        transparentBg ? '#FFFFFF' : bgColor
+      );
+      setOpticalResult(res);
+    } finally {
+      setIsTestingOptical(false);
+    }
+  };
+
+  const densityBarColor =
+    qrDensityInfo?.tone === 'good'
+      ? '#25D366'
+      : qrDensityInfo?.tone === 'balanced'
+      ? '#00CFFF'
+      : qrDensityInfo?.tone === 'dense'
+      ? '#FACC15'
+      : '#F87171';
 
   return (
     <div className="lg:col-span-5 lg:sticky lg:top-20 space-y-5">
       <section className="brutal-card overflow-hidden">
         <div className="bg-[var(--surface-2)] border-b-2 border-[var(--border-col)] px-4 py-2.5 flex items-center justify-between gap-2">
           <span className="font-mono-tabular text-xs font-bold uppercase">
-            Prévia Vetorial Instantânea
+            Prévia em Tempo Real
           </span>
           <div className="flex items-center gap-1" role="group" aria-label="Modo de visualização">
             <button
@@ -86,13 +138,13 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
                   : 'bg-[var(--surface)]'
               }`}
             >
-              Display Balcão
+              Placa Balcão
             </button>
           </div>
         </div>
 
         {/* Palco do QR Code */}
-        <div className="p-6 min-h-[310px] flex flex-col items-center justify-center bg-[var(--bg)]">
+        <div className="p-6 min-h-[300px] flex flex-col items-center justify-center bg-[var(--bg)] gap-4">
           {previewError ? (
             <div
               role="alert"
@@ -100,7 +152,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             >
               <AlertTriangle className="w-10 h-10 mx-auto text-[var(--error)]" />
               <div className="font-display text-sm uppercase text-[var(--error)]">
-                Capacidade do QR Code Excedida
+                Texto Muito Longo para um Único QR Code
               </div>
               <p className="text-xs font-mono-tabular text-[var(--fg)] leading-relaxed">
                 {previewError}
@@ -109,9 +161,12 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
           ) : !previewSvg ? (
             <div className="text-center space-y-2 text-[var(--fg-muted)] p-6">
               <QrCode className="w-12 h-12 mx-auto opacity-40" />
-              <div className="font-display text-sm uppercase">Aguardando Dados</div>
-              <p className="text-xs">
-                Preencha os campos ao lado para visualizar o QR Code em tempo real.
+              <div className="font-display text-sm uppercase text-[var(--fg)]">
+                Seu QR Code Aparece Aqui
+              </div>
+              <p className="text-xs leading-relaxed max-w-xs mx-auto">
+                Complete os dados no painel ao lado para visualizar, testar a câmera e baixar seu
+                código na hora.
               </p>
             </div>
           ) : previewTab === '2d' ? (
@@ -124,7 +179,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
           ) : (
             <div className="relative bg-[var(--surface)] border-2 border-[var(--border-col)] shadow-[6px_6px_0px_var(--shadow-col)] p-5 max-w-[260px] w-full flex flex-col items-center space-y-3">
               <div className="w-full flex items-center justify-between text-[10px] font-mono-tabular font-bold uppercase border-b border-[var(--border-col)] pb-1.5">
-                <span>QR PRO DISPLAY</span>
+                <span>PLACA DE BALCÃO</span>
                 <span>{currentType.toUpperCase()}</span>
               </div>
               <div
@@ -136,7 +191,65 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               </div>
             </div>
           )}
+
+          {/* Indicador Discreto de Densidade / Capacidade do QR Code */}
+          {previewSvg && qrDensityInfo && !previewError && (
+            <div className="w-full max-w-[300px] bg-[var(--surface)] border border-[var(--border-col)] px-3 py-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 font-mono-tabular text-[11px]">
+                <span className="font-bold">{qrDensityInfo.label}</span>
+                <span className="text-[var(--fg-muted)] shrink-0">
+                  V{qrDensityInfo.version} · {qrDensityInfo.size}×{qrDensityInfo.size}
+                </span>
+              </div>
+              <div
+                className="w-full h-1.5 bg-[var(--surface-2)] border border-[var(--border-col)] overflow-hidden"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full transition-all duration-200"
+                  style={{
+                    width: `${qrDensityInfo.fillPercent}%`,
+                    backgroundColor: densityBarColor,
+                  }}
+                />
+              </div>
+              <p className="text-[11px] text-[var(--fg-muted)] leading-snug">
+                {qrDensityInfo.hint}
+              </p>
+            </div>
+          )}
         </div>
+
+        {/* Diagnóstico do Teste de Leitura Óptica */}
+        {opticalResult && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mx-4 mb-3 p-3 border-2 border-[var(--border-col)] text-xs space-y-1 ${
+              opticalResult.readable && !opticalResult.invertedOnly
+                ? 'bg-emerald-100 dark:bg-emerald-950/60'
+                : opticalResult.readable && opticalResult.invertedOnly
+                ? 'bg-amber-100 dark:bg-amber-950/60'
+                : 'bg-red-100 dark:bg-red-950/60'
+            }`}
+          >
+            <div className="font-mono-tabular font-extrabold uppercase flex items-center gap-1.5">
+              {opticalResult.readable ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[var(--success)]" />
+              ) : (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--error)]" />
+              )}
+              <span>
+                {opticalResult.readable && !opticalResult.invertedOnly
+                  ? 'Leitura Óptica Confirmada ✓'
+                  : opticalResult.readable && opticalResult.invertedOnly
+                  ? 'Leitura Confirmada · Cores Invertidas'
+                  : 'Falha na Leitura Óptica — Ajuste Recomendado'}
+              </span>
+            </div>
+            <p className="leading-relaxed text-[var(--fg)]">{opticalResult.diagnosis}</p>
+          </div>
+        )}
 
         {/* Ações Rápidas Diretas */}
         <div className="p-4 bg-[var(--surface)] border-t-2 border-[var(--border-col)] space-y-2.5">
@@ -146,7 +259,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             onClick={onCopyPreviewImage}
             className="brutal-btn min-h-[44px] w-full py-2.5 px-4 bg-[var(--accent)] text-[#0C0C0C] text-xs font-extrabold uppercase flex items-center justify-center gap-2"
           >
-            <Copy className="w-4 h-4" />
+            <Copy className="w-4 h-4 shrink-0" />
             Copiar Imagem PNG (Ctrl+V)
           </button>
 
@@ -157,8 +270,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               onClick={() => onDownloadPreview('svg')}
               className="brutal-btn min-h-[44px] py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
             >
-              <Download className="w-3.5 h-3.5" />
-              Baixar SVG Vetor
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              Baixar Vetor .SVG
             </button>
             <button
               type="button"
@@ -166,10 +279,41 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               onClick={() => onDownloadPreview('png')}
               className="brutal-btn min-h-[44px] py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
             >
-              <Download className="w-3.5 h-3.5" />
-              Baixar PNG ({pngRes}px)
+              <Download className="w-3.5 h-3.5 shrink-0" />
+              Baixar .PNG ({pngRes}px)
             </button>
           </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={!previewSvg || isTestingOptical}
+              onClick={handleRunOpticalTest}
+              className="brutal-btn min-h-[44px] py-2 px-3 bg-[var(--surface-2)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
+            >
+              <ScanSearch className="w-3.5 h-3.5 shrink-0" />
+              {isTestingOptical ? 'Verificando...' : 'Testar Leitura Óptica'}
+            </button>
+            <button
+              type="button"
+              disabled={!previewSvg}
+              onClick={onSharePreview}
+              className="brutal-btn min-h-[44px] py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1.5"
+            >
+              <Share2 className="w-3.5 h-3.5 shrink-0" />
+              Compartilhar
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={!previewSvg}
+            onClick={onPrintSign}
+            className="brutal-btn min-h-[44px] w-full py-2 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-2"
+          >
+            <Printer className="w-4 h-4 shrink-0" />
+            Imprimir Placa Balcão (A5 / A4)
+          </button>
 
           {currentType === 'pix' && previewPayload && !previewError && (
             <button
@@ -177,8 +321,8 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
               onClick={onCopyPixPayload}
               className="brutal-btn min-h-[44px] w-full py-2 px-3 bg-[#32BCAD] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
             >
-              <Copy className="w-3.5 h-3.5" />
-              Copiar Chave PIX Copia e Cola
+              <Copy className="w-3.5 h-3.5 shrink-0" />
+              Copiar Código PIX Copia e Cola
             </button>
           )}
         </div>
@@ -188,9 +332,9 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
       <div className="brutal-card p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span className="font-mono-tabular text-xs font-bold uppercase">
-            Processamento em Lote & ZIP
+            Criação em Lote & Pacote ZIP
           </span>
-          <div className="flex items-center gap-1.5" role="group" aria-label="Formato do pacote ZIP">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Formato dos arquivos no pacote ZIP">
             {(['svg', 'png'] as const).map((fmt) => (
               <button
                 key={fmt}
@@ -232,7 +376,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
 
         <label
           htmlFor="qr_incognito_toggle"
-          className="flex items-center gap-2 cursor-pointer pt-1 min-h-[44px]"
+          className="flex items-center gap-2.5 cursor-pointer pt-1 min-h-[44px]"
         >
           <input
             id="qr_incognito_toggle"
@@ -242,7 +386,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             className="w-4 h-4 accent-[#25D366]"
           />
           <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
-            Modo Incógnito (Não registrar no histórico local)
+            Modo Privacidade (não salvar histórico neste navegador)
           </span>
         </label>
       </div>

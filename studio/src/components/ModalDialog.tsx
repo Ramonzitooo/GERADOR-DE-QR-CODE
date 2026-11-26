@@ -115,17 +115,18 @@ export const ModalDialog: React.FC<ModalDialogProps> = ({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`brutal-card ${maxWidthClass} w-full p-6 space-y-4 outline-none`}
+        className={`brutal-card ${maxWidthClass} w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4 outline-none`}
       >
-        <div className="flex items-center justify-between border-b-2 border-[var(--border-col)] pb-3">
-          <h2 id={titleId} className="font-display text-lg uppercase">
+        <div className="flex items-center justify-between gap-3 border-b-2 border-[var(--border-col)] pb-3">
+          <h2 id={titleId} className="font-display text-base sm:text-lg uppercase">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Fechar janela"
-            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] flex items-center justify-center"
+            title="Fechar janela (Esc)"
+            aria-label="Fechar janela (Esc)"
+            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

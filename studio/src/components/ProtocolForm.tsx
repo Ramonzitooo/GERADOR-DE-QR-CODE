@@ -15,6 +15,8 @@ import {
   Phone,
   MapPin,
   FileText,
+  Download,
+  Eraser,
 } from 'lucide-react';
 import { QRProtocolType } from '../utils/qrProtocols';
 
@@ -28,15 +30,15 @@ export interface ProtocolTabInfo {
 
 export const PROTOCOL_TABS: ProtocolTabInfo[] = [
   { id: 'whatsapp', label: 'WhatsApp', accent: '#25D366', batch: true, icon: MessageSquare },
-  { id: 'url', label: 'URL / Link', accent: '#00CFFF', batch: true, icon: LinkIcon },
-  { id: 'pix', label: 'PIX Bacen', accent: '#32BCAD', batch: false, icon: Landmark },
-  { id: 'vcard', label: 'vCard', accent: '#A78BFA', batch: false, icon: UserSquare2 },
+  { id: 'url', label: 'Site / Link', accent: '#00CFFF', batch: true, icon: LinkIcon },
+  { id: 'pix', label: 'PIX', accent: '#32BCAD', batch: false, icon: Landmark },
+  { id: 'vcard', label: 'Contato', accent: '#A78BFA', batch: false, icon: UserSquare2 },
   { id: 'wifi', label: 'Wi-Fi', accent: '#FACC15', batch: false, icon: Wifi },
   { id: 'event', label: 'Evento', accent: '#F43F5E', batch: false, icon: Calendar },
   { id: 'email', label: 'E-mail', accent: '#FB923C', batch: true, icon: Mail },
   { id: 'sms', label: 'SMS', accent: '#F472B6', batch: true, icon: MessageCircle },
   { id: 'tel', label: 'Telefone', accent: '#60A5FA', batch: true, icon: Phone },
-  { id: 'geo', label: 'Local / GPS', accent: '#34D399', batch: false, icon: MapPin },
+  { id: 'geo', label: 'Local / Mapa', accent: '#34D399', batch: false, icon: MapPin },
   { id: 'text', label: 'Texto Livre', accent: '#94A3B8', batch: true, icon: FileText },
 ];
 
@@ -49,6 +51,11 @@ export interface ProtocolFormProps {
   isSuggestingAi: boolean;
   onSuggestWhatsappWithAi: () => void;
   onPrefillCardFromVCard: () => void;
+  onClearCurrentFields: () => void;
+  onDownloadVcf: () => void;
+  onDownloadIcs: () => void;
+  canDownloadVcf: boolean;
+  canDownloadIcs: boolean;
 }
 
 export const ProtocolForm: React.FC<ProtocolFormProps> = ({
@@ -60,6 +67,11 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
   isSuggestingAi,
   onSuggestWhatsappWithAi,
   onPrefillCardFromVCard,
+  onClearCurrentFields,
+  onDownloadVcf,
+  onDownloadIcs,
+  canDownloadVcf,
+  canDownloadIcs,
 }) => {
   const [showWifiPassword, setShowWifiPassword] = useState(false);
 
@@ -67,20 +79,32 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
 
   return (
     <section className="brutal-card p-5 sm:p-6 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b-2 border-[var(--border-col)] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-col)] pb-3">
         <div className="flex items-center gap-2.5">
           <span className="px-2 py-0.5 bg-[var(--accent)] text-[#0C0C0C] font-mono-tabular text-xs font-extrabold border border-[var(--border-col)]">
             01
           </span>
-          <h2 className="font-display text-base uppercase">
-            Configuração · {activeTabInfo?.label}
-          </h2>
+          <div>
+            <h2 className="font-display text-base uppercase">
+              Conteúdo · {activeTabInfo?.label}
+            </h2>
+            {activeTabInfo?.batch && (
+              <p className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
+                Aceita vários itens: digite 1 por linha para criar em lote
+              </p>
+            )}
+          </div>
         </div>
-        {activeTabInfo?.batch && (
-          <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-            Suporta Múltiplos Itens (1 por linha)
-          </span>
-        )}
+
+        <button
+          type="button"
+          onClick={onClearCurrentFields}
+          aria-label={`Limpar campos de ${activeTabInfo?.label || currentType}`}
+          className="brutal-btn min-h-[44px] px-3 py-1.5 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
+        >
+          <Eraser className="w-3.5 h-3.5" />
+          Limpar Campos
+        </button>
       </div>
 
       {/* Formulário Dinâmico por Tipo */}
@@ -91,28 +115,29 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="wa_numbers"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Número(s) de WhatsApp (DDD + Número)
+              Número(s) de WhatsApp com DDD
             </label>
             <textarea
               id="wa_numbers"
               rows={3}
               value={fields.wa_numbers}
               onChange={(e) => setField('wa_numbers', e.target.value)}
-              placeholder="11999998888&#10;5521988887777"
+              placeholder={'11999998888\n21988887777'}
               className="brutal-input w-full p-3 text-sm font-mono-tabular"
             />
-            <p className="text-xs text-[var(--fg-muted)] mt-1">
-              Dica: números brasileiros de 10 ou 11 dígitos recebem o prefixo +55 automaticamente.
+            <p className="text-xs text-[var(--fg-muted)] mt-1 leading-relaxed">
+              Números do Brasil com 10 ou 11 dígitos recebem o código +55 automaticamente. Para
+              gerar vários códigos de uma vez, informe um número por linha.
             </p>
           </div>
 
           <div>
-            <div className="flex items-center justify-between gap-2 mb-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label
                 htmlFor="wa_message"
                 className="block font-mono-tabular text-xs font-bold uppercase"
               >
-                Mensagem Pronta (Opcional)
+                Mensagem Inicial Pronta (Opcional)
               </label>
               <button
                 type="button"
@@ -121,7 +146,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 className="brutal-btn min-h-[44px] px-3 py-1.5 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {isSuggestingAi ? 'Gerando...' : 'Sugerir com IA'}
+                {isSuggestingAi ? 'Criando ideias...' : 'Sugerir Frases com IA'}
               </button>
             </div>
             <input
@@ -129,18 +154,22 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               type="text"
               value={fields.wa_message}
               onChange={(e) => setField('wa_message', e.target.value)}
-              placeholder="Olá! Vi seu QR Code e gostaria de atendimento."
+              placeholder="Ex.: Olá! Vi o QR Code no balcão e gostaria de fazer um pedido."
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
             />
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <p className="text-xs text-[var(--fg-muted)] mt-1.5">
+              Toque em uma sugestão abaixo para preencher rapidamente:
+            </p>
+            <div className="flex flex-wrap gap-1.5 mt-1.5">
               {whatsappSuggestions.map((sug, i) => (
                 <button
                   key={i}
                   type="button"
+                  title={sug}
                   onClick={() => setField('wa_message', sug)}
                   className="min-h-[44px] px-3 py-1.5 text-xs bg-[var(--surface-2)] border border-[var(--border-col)] hover:bg-[var(--accent)] hover:text-[#0C0C0C] transition-colors font-medium text-left"
                 >
-                  + &ldquo;{sug.slice(0, 38)}...&rdquo;
+                  + &ldquo;{sug.length > 48 ? `${sug.slice(0, 48)}…` : sug}&rdquo;
                 </button>
               ))}
             </div>
@@ -149,43 +178,49 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
       )}
 
       {currentType === 'url' && (
-        <div className="space-y-3">
+        <div className="space-y-2">
           <label
             htmlFor="url_list"
             className="block font-mono-tabular text-xs font-bold uppercase"
           >
-            Endereço(s) Web (Um por linha para lote)
+            Endereço do Site, Cardápio Digital ou Rede Social
           </label>
           <textarea
             id="url_list"
             rows={4}
             value={fields.url_list}
             onChange={(e) => setField('url_list', e.target.value)}
-            placeholder="https://seusite.com.br&#10;https://instagram.com/suaempresa"
+            placeholder={'https://suaempresa.com.br/cardapio\nhttps://instagram.com/suaempresa'}
             className="brutal-input w-full p-3 text-sm font-mono-tabular"
           />
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            Você pode digitar apenas <strong>seusite.com.br</strong> — adicionamos{' '}
+            <code>https://</code> automaticamente. Dica: links mais curtos geram códigos menos
+            densos, ideais para embalagens pequenas.
+          </p>
         </div>
       )}
 
       {currentType === 'pix' && (
         <div className="space-y-4">
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
               <label
                 htmlFor="pix_key"
                 className="font-mono-tabular text-xs font-bold uppercase"
               >
-                Chave PIX (CPF, CNPJ, Celular, E-mail ou Aleatória)
+                Chave PIX do Recebedor
               </label>
               {fields.pix_key.trim() && (
                 <span
                   className={`font-mono-tabular text-xs font-bold px-2 py-0.5 border border-[var(--border-col)] ${
                     pixValidation.valid
-                      ? 'bg-emerald-500 text-[#0C0C0C]'
-                      : 'bg-amber-400 text-[#0C0C0C]'
+                      ? 'bg-emerald-400 text-[#0C0C0C]'
+                      : 'bg-amber-300 text-[#0C0C0C]'
                   }`}
                 >
-                  {pixValidation.type} {pixValidation.valid ? '✓' : 'Verificar'}
+                  {pixValidation.type}{' '}
+                  {pixValidation.valid ? 'válida ✓' : '— confira os dígitos'}
                 </span>
               )}
             </div>
@@ -194,9 +229,13 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               type="text"
               value={fields.pix_key}
               onChange={(e) => setField('pix_key', e.target.value)}
-              placeholder="CPF, CNPJ, e-mail, telefone ou EVP"
+              placeholder="Ex.: 12.345.678/0001-90, financeiro@loja.com.br ou celular com DDD"
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
             />
+            <p className="text-xs text-[var(--fg-muted)] mt-1 leading-relaxed">
+              Aceita CPF, CNPJ, e-mail, celular brasileiro (com DDD) ou chave aleatória de 36
+              caracteres. O código segue o padrão oficial do Banco Central (CRC16).
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -205,7 +244,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="pix_name"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Nome do Beneficiário (Máx 25)
+                Nome do Recebedor (Até 25 letras)
               </label>
               <input
                 id="pix_name"
@@ -213,6 +252,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 maxLength={25}
                 value={fields.pix_name}
                 onChange={(e) => setField('pix_name', e.target.value)}
+                placeholder="Ex.: STUDIO CAFE LTDA"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -221,7 +261,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="pix_city"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Cidade (Sem acentos, Máx 15)
+                Cidade do Recebedor (Até 15 letras)
               </label>
               <input
                 id="pix_city"
@@ -229,6 +269,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 maxLength={15}
                 value={fields.pix_city}
                 onChange={(e) => setField('pix_city', e.target.value)}
+                placeholder="Ex.: SAO PAULO"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -240,14 +281,15 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="pix_amount"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Valor R$ (Opcional)
+                Valor em R$ (Opcional)
               </label>
               <input
                 id="pix_amount"
                 type="text"
+                inputMode="decimal"
                 value={fields.pix_amount}
                 onChange={(e) => setField('pix_amount', e.target.value)}
-                placeholder="0,00"
+                placeholder="Deixe vazio para o cliente digitar o valor"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
               />
             </div>
@@ -256,7 +298,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="pix_txid"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Identificador TXID (Opcional)
+                Identificador do Pedido (Opcional)
               </label>
               <input
                 id="pix_txid"
@@ -264,11 +306,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 maxLength={25}
                 value={fields.pix_txid}
                 onChange={(e) => setField('pix_txid', e.target.value)}
-                placeholder="***"
+                placeholder="Ex.: MESA04 ou PEDIDO102"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
               />
             </div>
           </div>
+          <p className="text-xs text-[var(--fg-muted)]">
+            Acentos são ajustados automaticamente para máxima compatibilidade com todos os bancos.
+          </p>
         </div>
       )}
 
@@ -280,39 +325,63 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="wifi_ssid"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Nome da Rede (SSID)
+                Nome da Rede Wi-Fi (SSID)
               </label>
               <input
                 id="wifi_ssid"
                 type="text"
                 value={fields.wifi_ssid}
                 onChange={(e) => setField('wifi_ssid', e.target.value)}
+                placeholder="Ex.: Cafe_Clientes_5G"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
             <div>
               <span className="block font-mono-tabular text-xs font-bold uppercase mb-1">
-                Criptografia
+                Tipo de Segurança
               </span>
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Criptografia Wi-Fi">
-                {(['WPA', 'WEP', 'nopass'] as const).map((enc) => (
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Segurança da rede Wi-Fi">
+                {(
+                  [
+                    { id: 'WPA', label: 'WPA / WPA2' },
+                    { id: 'WEP', label: 'WEP' },
+                    { id: 'nopass', label: 'Sem Senha' },
+                  ] as const
+                ).map((enc) => (
                   <button
-                    key={enc}
+                    key={enc.id}
                     type="button"
-                    aria-pressed={fields.wifi_enc === enc}
-                    onClick={() => setField('wifi_enc', enc)}
-                    className={`brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase ${
-                      fields.wifi_enc === enc
+                    aria-pressed={fields.wifi_enc === enc.id}
+                    onClick={() => setField('wifi_enc', enc.id)}
+                    className={`brutal-btn min-h-[44px] py-2 px-1.5 text-xs font-bold uppercase ${
+                      fields.wifi_enc === enc.id
                         ? 'bg-[var(--accent)] text-[#0C0C0C]'
                         : 'bg-[var(--surface)]'
                     }`}
                   >
-                    {enc === 'nopass' ? 'Aberta' : enc}
+                    {enc.label}
                   </button>
                 ))}
               </div>
             </div>
           </div>
+
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            Digite o nome exato da rede (respeitando maiúsculas e minúsculas). Dica: redes{' '}
+            <strong>2.4 GHz</strong> têm maior alcance entre salas; redes <strong>5 GHz</strong> são
+            mais rápidas próximas ao roteador.
+          </p>
+
+          {(fields.wifi_enc === 'nopass' || fields.wifi_enc === 'WEP') && (
+            <div
+              role="status"
+              className="p-2.5 bg-amber-100 dark:bg-amber-950/60 border border-[var(--border-col)] text-xs font-mono-tabular"
+            >
+              {fields.wifi_enc === 'nopass'
+                ? 'Rede aberta sem senha: ideal apenas para hotspots públicos isolados.'
+                : 'O padrão WEP é antigo e vulnerável. Sempre que possível, configure seu roteador em WPA2/WPA3.'}
+            </div>
+          )}
 
           {fields.wifi_enc !== 'nopass' && (
             <div>
@@ -328,13 +397,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                   type={showWifiPassword ? 'text' : 'password'}
                   value={fields.wifi_pw}
                   onChange={(e) => setField('wifi_pw', e.target.value)}
-                  placeholder="Senha da rede"
+                  placeholder="Digite a senha exata da rede"
                   className="brutal-input w-full min-h-[44px] pl-3 pr-12 py-2 text-sm font-mono-tabular"
                 />
                 <button
                   type="button"
                   onClick={() => setShowWifiPassword((v) => !v)}
                   aria-label={showWifiPassword ? 'Ocultar senha do Wi-Fi' : 'Mostrar senha do Wi-Fi'}
+                  title={showWifiPassword ? 'Ocultar senha' : 'Mostrar senha'}
                   className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)]"
                 >
                   {showWifiPassword ? (
@@ -344,6 +414,10 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                   )}
                 </button>
               </div>
+              <p className="text-[11px] text-[var(--fg-muted)] mt-1">
+                Por segurança, a senha nunca fica gravada permanentemente no navegador (apenas nesta
+                aba aberta).
+              </p>
             </div>
           )}
 
@@ -359,7 +433,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               className="w-4 h-4 accent-[#25D366]"
             />
             <span className="font-mono-tabular text-xs font-bold uppercase">
-              Rede Wi-Fi Oculta (SSID não transmitido publicamente)
+              Rede oculta (não aparece automaticamente na lista de Wi-Fi)
             </span>
           </label>
         </div>
@@ -380,6 +454,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 type="text"
                 value={fields.vc_firstName}
                 onChange={(e) => setField('vc_firstName', e.target.value)}
+                placeholder="Ex.: Marina"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -395,6 +470,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 type="text"
                 value={fields.vc_lastName}
                 onChange={(e) => setField('vc_lastName', e.target.value)}
+                placeholder="Ex.: Cavalcanti"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -409,9 +485,10 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               </label>
               <input
                 id="vc_phone"
-                type="text"
+                type="tel"
                 value={fields.vc_phone}
                 onChange={(e) => setField('vc_phone', e.target.value)}
+                placeholder="Ex.: +55 11 99999-8888"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
               />
             </div>
@@ -420,13 +497,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="vc_email"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                E-mail
+                E-mail Profissional
               </label>
               <input
                 id="vc_email"
                 type="email"
                 value={fields.vc_email}
                 onChange={(e) => setField('vc_email', e.target.value)}
+                placeholder="Ex.: marina@empresa.com.br"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -444,6 +522,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 type="text"
                 value={fields.vc_org}
                 onChange={(e) => setField('vc_org', e.target.value)}
+                placeholder="Ex.: Estúdio Horizonte"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -452,13 +531,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="vc_title"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Cargo
+                Cargo / Função
               </label>
               <input
                 id="vc_title"
                 type="text"
                 value={fields.vc_title}
                 onChange={(e) => setField('vc_title', e.target.value)}
+                placeholder="Ex.: Diretora Comercial"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -467,25 +547,36 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="vc_url"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Site
+                Site ou Portfólio
               </label>
               <input
                 id="vc_url"
                 type="text"
                 value={fields.vc_url}
                 onChange={(e) => setField('vc_url', e.target.value)}
+                placeholder="Ex.: https://suaempresa.com.br"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
           </div>
-          <div className="pt-2">
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+            <button
+              type="button"
+              disabled={!canDownloadVcf}
+              onClick={onDownloadVcf}
+              className="brutal-btn min-h-[44px] w-full py-2.5 px-3 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              Baixar Contato (.VCF)
+            </button>
             <button
               type="button"
               onClick={onPrefillCardFromVCard}
               className="brutal-btn min-h-[44px] w-full py-2.5 px-3 bg-[#FACC15] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
             >
-              <CreditCard className="w-4 h-4" />
-              Montar Cartão de Visita 90×50mm com este Contato
+              <CreditCard className="w-4 h-4 shrink-0" />
+              Montar Cartão 90×50mm
             </button>
           </div>
         </div>
@@ -498,13 +589,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="ev_title"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Título do Evento
+              Nome do Evento ou Compromisso
             </label>
             <input
               id="ev_title"
               type="text"
               value={fields.ev_title}
               onChange={(e) => setField('ev_title', e.target.value)}
+              placeholder="Ex.: Workshop de Produto & Design"
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
             />
           </div>
@@ -514,7 +606,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="ev_start"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Início
+                Data e Hora de Início
               </label>
               <input
                 id="ev_start"
@@ -533,7 +625,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="ev_end"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Término
+                Data e Hora de Término
               </label>
               <input
                 id="ev_end"
@@ -548,6 +640,10 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               />
             </div>
           </div>
+          <p className="text-xs text-[var(--fg-muted)]">
+            Os horários usam o fuso atual do seu aparelho e são convertidos automaticamente para o
+            formato universal de agendas (Google Agenda, Apple e Outlook).
+          </p>
           <label
             htmlFor="ev_allday"
             className="flex items-center gap-2.5 cursor-pointer min-h-[44px]"
@@ -560,7 +656,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               className="w-4 h-4 accent-[#25D366]"
             />
             <span className="font-mono-tabular text-xs font-bold uppercase">
-              Evento de Dia Inteiro (All-Day)
+              Evento de dia inteiro (sem horário específico)
             </span>
           </label>
           <div>
@@ -568,13 +664,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="ev_loc"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Localização ou Link
+              Local ou Link da Transmissão
             </label>
             <input
               id="ev_loc"
               type="text"
               value={fields.ev_loc}
               onChange={(e) => setField('ev_loc', e.target.value)}
+              placeholder="Ex.: Av. Paulista, 1000 - São Paulo ou link da videochamada"
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
             />
           </div>
@@ -583,16 +680,27 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="ev_desc"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Descrição / Pauta (Opcional)
+              Pauta ou Observações (Opcional)
             </label>
             <textarea
               id="ev_desc"
               rows={2}
               value={fields.ev_desc}
               onChange={(e) => setField('ev_desc', e.target.value)}
-              placeholder="Detalhes opcionais sobre o evento..."
+              placeholder="Ex.: Credenciamento 15 minutos antes na recepção principal."
               className="brutal-input w-full p-2.5 text-sm"
             />
+          </div>
+          <div className="pt-1">
+            <button
+              type="button"
+              disabled={!canDownloadIcs}
+              onClick={onDownloadIcs}
+              className="brutal-btn min-h-[44px] w-full sm:w-auto px-4 py-2.5 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-2"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              Baixar Evento para Agenda (.ICS)
+            </button>
           </div>
         </div>
       )}
@@ -604,13 +712,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="email_list"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Destinatário(s) (Um por linha)
+              E-mail(s) de Destino (Um por linha)
             </label>
             <textarea
               id="email_list"
               rows={2}
               value={fields.email_list}
               onChange={(e) => setField('email_list', e.target.value)}
+              placeholder={'contato@suaempresa.com.br\nsuporte@suaempresa.com.br'}
               className="brutal-input w-full p-2.5 text-sm font-mono-tabular"
             />
           </div>
@@ -620,13 +729,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="email_subject"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Assunto
+                Assunto Sugerido
               </label>
               <input
                 id="email_subject"
                 type="text"
                 value={fields.email_subject}
                 onChange={(e) => setField('email_subject', e.target.value)}
+                placeholder="Ex.: Solicitação de Orçamento"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -635,13 +745,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="email_body"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Mensagem
+                Texto Inicial da Mensagem
               </label>
               <input
                 id="email_body"
                 type="text"
                 value={fields.email_body}
                 onChange={(e) => setField('email_body', e.target.value)}
+                placeholder="Ex.: Olá, gostaria de mais informações sobre..."
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
@@ -656,13 +767,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="sms_numbers"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Números para SMS (Um por linha)
+              Celular(es) de Destino com DDD (Um por linha)
             </label>
             <textarea
               id="sms_numbers"
               rows={2}
               value={fields.sms_numbers}
               onChange={(e) => setField('sms_numbers', e.target.value)}
+              placeholder={'5511999998888\n5521988887777'}
               className="brutal-input w-full p-2.5 text-sm font-mono-tabular"
             />
           </div>
@@ -671,13 +783,14 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               htmlFor="sms_msg"
               className="block font-mono-tabular text-xs font-bold uppercase mb-1"
             >
-              Texto da Mensagem
+              Mensagem de Texto (SMS)
             </label>
             <input
               id="sms_msg"
               type="text"
               value={fields.sms_msg}
               onChange={(e) => setField('sms_msg', e.target.value)}
+              placeholder="Ex.: Confirmo minha presença no evento."
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
             />
           </div>
@@ -685,25 +798,29 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
       )}
 
       {currentType === 'tel' && (
-        <div>
+        <div className="space-y-1.5">
           <label
             htmlFor="tel_numbers"
-            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+            className="block font-mono-tabular text-xs font-bold uppercase"
           >
-            Número(s) de Telefone para Discagem Direta
+            Telefone(s) para Ligação Direta (DDD + Número)
           </label>
           <textarea
             id="tel_numbers"
             rows={3}
             value={fields.tel_numbers}
             onChange={(e) => setField('tel_numbers', e.target.value)}
+            placeholder={'1133334444\n11999998888'}
             className="brutal-input w-full p-3 text-sm font-mono-tabular"
           />
+          <p className="text-xs text-[var(--fg-muted)]">
+            Ao apontar a câmera, o celular abre o discador com o número preenchido para ligar.
+          </p>
         </div>
       )}
 
       {currentType === 'geo' && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label
@@ -715,6 +832,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               <input
                 id="geo_lat"
                 type="text"
+                inputMode="decimal"
                 value={fields.geo_lat}
                 onChange={(e) => setField('geo_lat', e.target.value)}
                 placeholder="-23.5614"
@@ -731,6 +849,7 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
               <input
                 id="geo_lng"
                 type="text"
+                inputMode="decimal"
                 value={fields.geo_lng}
                 onChange={(e) => setField('geo_lng', e.target.value)}
                 placeholder="-46.6559"
@@ -742,35 +861,45 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
                 htmlFor="geo_label"
                 className="block font-mono-tabular text-xs font-bold uppercase mb-1"
               >
-                Rótulo do Local
+                Nome do Local (Referência)
               </label>
               <input
                 id="geo_label"
                 type="text"
                 value={fields.geo_label}
                 onChange={(e) => setField('geo_label', e.target.value)}
+                placeholder="Ex.: Loja Matriz - Paulista"
                 className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
               />
             </div>
           </div>
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
+            Dica: no Google Maps, clique com o botão direito sobre o local desejado para copiar a
+            latitude e a longitude exatas (com sinal negativo no Brasil).
+          </p>
         </div>
       )}
 
       {currentType === 'text' && (
-        <div>
+        <div className="space-y-1.5">
           <label
             htmlFor="text_content"
-            className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+            className="block font-mono-tabular text-xs font-bold uppercase"
           >
-            Texto Livre ou Códigos de Série (Um por linha para lote)
+            Texto Livre, Patrimônio ou Código de Série
           </label>
           <textarea
             id="text_content"
             rows={4}
             value={fields.text_content}
             onChange={(e) => setField('text_content', e.target.value)}
+            placeholder={'PATRIMONIO-2026-001\nLOTE-EXPEDICAO-002'}
             className="brutal-input w-full p-3 text-sm font-mono-tabular"
           />
+          <p className="text-xs text-[var(--fg-muted)]">
+            Funciona sem internet ao escanear. Coloque um código por linha para gerar etiquetas em
+            lote.
+          </p>
         </div>
       )}
     </section>

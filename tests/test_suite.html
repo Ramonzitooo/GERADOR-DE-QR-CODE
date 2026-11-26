@@ -281,6 +281,85 @@
                     recordTest(16, 'Motor ISO/IEC 18004', 'Validação estrutural ISO/IEC 18004', false, e.message);
                 }
 
+                // Teste 17: Escudo Anti-Phishing & Inspetor PIX (CRC16 válido vs adulterado)
+                try {
+                    const validPix = win.buildPix({ key: '52998224725', name: 'Loja Segura', city: 'Recife', amount: '99.90', txid: 'PEDIDO01' });
+                    const tamperedPix = validPix.slice(0, -4) + (validPix.slice(-4) === 'FFFF' ? '0000' : 'FFFF');
+                    const repValid = win.analyzePayloadSecurity(validPix);
+                    const repTampered = win.analyzePayloadSecurity(tamperedPix);
+                    const okValid = repValid.riskLevel === 'safe'
+                        && repValid.pixInspection
+                        && repValid.pixInspection.crcValid === true
+                        && repValid.pixInspection.merchantName === 'LOJA SEGURA'
+                        && repValid.pixInspection.amount === '99.90';
+                    const okTampered = repTampered.riskLevel === 'danger'
+                        && repTampered.pixInspection
+                        && repTampered.pixInspection.crcValid === false
+                        && repTampered.signals.some(s => s.code === 'PIX_CRC_INVALID');
+                    recordTest(17, 'Escudo PIX CRC16', 'analyzePayloadSecurity aprova PIX íntegro e bloqueia PIX com CRC16 adulterado', Boolean(okValid && okTampered), `Válido=${repValid.riskLevel} (CRC OK) | Adulterado=${repTampered.riskLevel} (PIX_CRC_INVALID)`);
+                } catch(e) {
+                    recordTest(17, 'Escudo PIX CRC16', 'Validação de PIX íntegro vs adulterado', false, e.message);
+                }
+
+                // Teste 18: Escudo Anti-Phishing em URLs (Punycode xn-- e @ Credential Spoofing)
+                try {
+                    const repPuny = win.analyzePayloadSecurity('https://xn--bnco-ooa.com.br/login');
+                    const repAt = win.analyzePayloadSecurity('https://banco.com.br@atacante-malicioso.ru/painel');
+                    const punyDetected = repPuny.riskLevel === 'danger' && repPuny.signals.some(s => s.code === 'IDN_PUNYCODE_HOMOGRAPH');
+                    const atDetected = repAt.riskLevel === 'danger' && repAt.signals.some(s => s.code === 'URL_CREDENTIAL_SPOOFING');
+                    recordTest(18, 'Escudo Anti-Phishing URL', 'Detecção de domínio homógrafo Punycode (xn--) e credencial enganosa (@)', Boolean(punyDetected && atDetected), `Punycode=${repPuny.riskLevel} | @Spoof=${repAt.riskLevel} (${repAt.hostname})`);
+                } catch(e) {
+                    recordTest(18, 'Escudo Anti-Phishing URL', 'Detecção de Punycode e @ spoofing', false, e.message);
+                }
+
+                // Teste 19: Alerta de Segurança em Rede Wi-Fi Aberta (nopass) e WEP
+                try {
+                    const repOpenWifi = win.analyzePayloadSecurity('WIFI:T:nopass;S:AeroportoGratis;;');
+                    const repWepWifi = win.analyzePayloadSecurity('WIFI:T:WEP;S:RedeAntiga;P:12345;;');
+                    const wifiOk = repOpenWifi.riskLevel === 'caution'
+                        && repOpenWifi.signals.some(s => s.code === 'WIFI_OPEN_NETWORK')
+                        && repWepWifi.riskLevel === 'caution'
+                        && repWepWifi.signals.some(s => s.code === 'WIFI_WEAK_WEP');
+                    recordTest(19, 'Segurança Wi-Fi', 'Alerta preventivo para redes Wi-Fi abertas (nopass) e criptografia obsoleta WEP', Boolean(wifiOk), `nopass=${repOpenWifi.riskLevel} | WEP=${repWepWifi.riskLevel}`);
+                } catch(e) {
+                    recordTest(19, 'Segurança Wi-Fi', 'Validação de segurança Wi-Fi', false, e.message);
+                }
+
+                // Teste 20: Exportação CSV do Histórico e Proteção contra CSV Injection (OWASP)
+                try {
+                    const cellSafe = win.sanitizeCsvCell('=CMD|\' /C calc\'!A0');
+                    const csvText = win.formatHistoryCsv([
+                        { id: 'h1', timestamp: 1764000000000, source: 'gen', type: 'pix', label: '=SUM(1,2)', payload: '000201PIX', pinned: true }
+                    ]);
+                    const isCsvSafe = cellSafe.startsWith('"\'=CMD')
+                        && csvText.includes('"ID";"Data_Hora_ISO";"Fixado";"Origem";"Protocolo";"Rotulo";"Payload"')
+                        && csvText.includes('"\'=SUM(1,2)"')
+                        && csvText.includes(';"SIM";');
+                    recordTest(20, 'Histórico & CSV OWASP', 'Proteção contra CSV Formula Injection (sanitizeCsvCell) e formatação formatHistoryCsv', Boolean(isCsvSafe), `Célula neutralizada: ${cellSafe}`);
+                } catch(e) {
+                    recordTest(20, 'Histórico & CSV OWASP', 'Exportação CSV protegida', false, e.message);
+                }
+
+                // Teste 21: Endurecimento de SVG/CSP e Controles de UX v4.0
+                try {
+                    const dirtySvg = '<svg viewBox="0 0 10 10"><rect width="10" height="10" style="fill:url(https://evil.test/x);behavior:url(#x)" onclick="alert(1)" formaction="https://evil.test"/></svg>';
+                    const cleanSvg = win.sanitizeSvg(dirtySvg);
+                    const svgHardened = !/url\s*\(/i.test(cleanSvg) && !/onclick/i.test(cleanSvg) && !/formaction/i.test(cleanSvg);
+                    const cspMeta = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || '';
+                    const hasFormActionNone = cspMeta.includes("form-action 'none'");
+                    const hasNewControls = Boolean(
+                        doc.getElementById('aiConfigBtn') &&
+                        doc.getElementById('batchQuickTextarea') &&
+                        doc.getElementById('cardDuplicateContactBtn') &&
+                        doc.getElementById('cardPrintA4SheetBtn') &&
+                        doc.getElementById('exportHistoryCsvBtn') &&
+                        doc.getElementById('printCounterSignBtn')
+                    );
+                    recordTest(21, 'Hardening & UX v4.0', 'CSP form-action none, sanitizeSvg contra CSS url() e novos controles de IA/Lote/Cartões/CSV', Boolean(svgHardened && hasFormActionNone && hasNewControls), 'CSP, sanitizeSvg e controles v4.0 verificados');
+                } catch(e) {
+                    recordTest(21, 'Hardening & UX v4.0', 'Verificação de CSP, sanitizeSvg e controles v4.0', false, e.message);
+                }
+
             } catch(err) {
                 recordTest(0, 'Execução Global', 'Erro ao instanciar iframe de testes', false, err.message);
             }

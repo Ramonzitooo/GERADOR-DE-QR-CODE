@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Camera,
   Upload,
@@ -8,17 +8,42 @@ import {
   Edit3,
   CheckCircle2,
   AlertTriangle,
+  ShieldCheck,
+  ShieldAlert,
+  Info,
   FlipHorizontal,
   Pause,
   Play,
   Contrast,
   Sparkles,
+  Share2,
+  Wifi,
+  Calendar,
+  UserPlus,
+  Eye,
+  EyeOff,
+  Lock,
 } from 'lucide-react';
 import jsQR from 'jsqr';
-import { detectPayloadType, isSafeUrlScheme, QRProtocolType } from '../utils/qrProtocols';
-import { explainPayloadWithAi, hasGeminiApiKey } from '../utils/aiHelper';
+import {
+  detectPayloadType,
+  isSafeUrlScheme,
+  parseScannedPayloadToFields,
+  parsePixAmount,
+  analyzePayloadSecurity,
+  QRProtocolType,
+  PayloadSecurityReport,
+  PixInspectionSummary,
+  PayloadSecuritySignal,
+} from '../utils/qrProtocols';
+import {
+  explainPayloadWithAi,
+  hasGeminiApiKey,
+  redactSensitivePayload,
+} from '../utils/aiHelper';
+import { triggerDownload, copyTextSafe } from '../lib/exportUtils';
 
-interface ScannerViewProps {
+export interface ScannerViewProps {
   onScanSuccess: (payload: string, type: QRProtocolType) => void;
   onReopenInGenerator: (payload: string) => void;
   onConfigureAiKey?: () => void;
@@ -43,6 +68,20 @@ const ALLOWED_IMAGE_TYPES = new Set([
   'image/svg+xml',
 ]);
 const ALLOWED_IMAGE_EXT_RE = /\.(png|jpe?g|webp|svg)$/i;
+
+const PROTOCOL_DISPLAY_LABELS: Record<QRProtocolType, string> = {
+  whatsapp: 'Conversa de WhatsApp',
+  url: 'Endereço Web (URL)',
+  pix: 'PIX · Banco Central',
+  wifi: 'Rede Wi-Fi',
+  vcard: 'Cartão de Contato (vCard)',
+  event: 'Evento na Agenda (iCal)',
+  email: 'Mensagem de E-mail',
+  sms: 'Mensagem SMS',
+  tel: 'Ligação Telefônica',
+  geo: 'Localização Geográfica (GPS)',
+  text: 'Texto Livre / Código',
+};
 
 function isRestrictedOrInsecureContext(): boolean {
   if (typeof window === 'undefined') return false;
@@ -71,6 +110,34 @@ function getSafeOpenHref(payload: string, type: QRProtocolType): string | null {
   }
 }
 
+function formatPixCurrencyBrl(rawAmount: string): string {
+  const numeric = parsePixAmount(rawAmount);
+  if (numeric > 0) {
+    return new Intl.NumberFormat('pt-BR', {
+      style: 'currency',
+      currency: 'BRL',
+    }).format(numeric);
+  }
+  return 'Valor livre definido no banco';
+}
+
+function toSafeFilenameSlug(raw: string, fallback: string): string {
+  const normalized = (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase()
+    .slice(0, 42);
+  return normalized || fallback;
+}
+
+function formatWifiSecurityLabel(enc: string): string {
+  if (enc === 'nopass') return 'Rede Aberta (Sem Senha)';
+  if (enc === 'WEP') return 'WEP (Padrão Antigo — Pouco Seguro)';
+  return 'WPA / WPA2 / WPA3 (Protegida)';
+}
+
 export const ScannerView: React.FC<ScannerViewProps> = ({
   onScanSuccess,
   onReopenInGenerator,
@@ -81,12 +148,16 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
   const [isScanning, setIsScanning] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [highContrastFilter, setHighContrastFilter] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [cameraError, setCameraError] = useState<{ title: string; message: string } | null>(null);
   const [scannedResult, setScannedResult] = useState<{
     payload: string;
     type: QRProtocolType;
+    security: PayloadSecurityReport;
   } | null>(null);
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
   const [aiExplanation, setAiExplanation] = useState<string | null>(null);
+  const [aiHadRedactedSecrets, setAiHadRedactedSecrets] = useState(false);
   const [isExplainingAi, setIsExplainingAi] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -155,7 +226,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         return detectorRef.current;
       }
     } catch {
-      // Fallback para jsQR
+      // Fallback automático para jsQR
     }
     detectorRef.current = null;
     return null;
@@ -165,8 +236,11 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     if (!text) return;
     stopCamera();
     const detected = detectPayloadType(text);
+    const security = analyzePayloadSecurity(text);
     setAiExplanation(null);
-    setScannedResult({ payload: text, type: detected });
+    setAiHadRedactedSecrets(false);
+    setShowWifiPassword(false);
+    setScannedResult({ payload: text, type: detected, security });
     onScanSuccess(text, detected);
   };
 
@@ -176,16 +250,25 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       if (onConfigureAiKey) {
         onConfigureAiKey();
       } else {
-        showToast('Configure a chave da API Gemini no topo para usar o assistente IA.', 'info');
+        showToast(
+          'Configure sua chave gratuita do Google Gemini no topo da página para usar a explicação por IA.',
+          'info'
+        );
       }
       return;
     }
+
+    const redactionCheck = redactSensitivePayload(scannedResult.payload);
+    setAiHadRedactedSecrets(redactionCheck.hadSecrets);
     setIsExplainingAi(true);
     try {
       const explanation = await explainPayloadWithAi(scannedResult.payload);
       setAiExplanation(explanation);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Falha ao consultar a IA.', 'error');
+      showToast(
+        err instanceof Error ? err.message : 'Não foi possível consultar o assistente de IA agora.',
+        'error'
+      );
     } finally {
       setIsExplainingAi(false);
     }
@@ -210,7 +293,6 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
     const useHighContrast = highContrastRef.current;
 
-    // Fast-path com BarcodeDetector nativo (instância única validada com getSupportedFormats) quando sem filtro de alto contraste
     if (!useHighContrast) {
       try {
         const detector = await getOrInitBarcodeDetector();
@@ -225,7 +307,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         }
       } catch {
         if (runId !== runIdRef.current || !streamRef.current) return;
-        // Fallback silencioso para jsQR no mesmo frame
+        // Continua no fallback jsQR no mesmo quadro
       }
     }
 
@@ -260,18 +342,18 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
     if (isRestrictedOrInsecureContext()) {
       setCameraError({
-        title: 'Contexto Local ou Restrito Detectado (HTTPS / file:// / content://)',
+        title: 'Vídeo ao vivo bloqueado neste modo de abertura',
         message:
-          'Por segurança (W3C), o navegador bloqueia vídeo contínuo em arquivos locais (file:/// ou content:// no Android/Google Drive) e conexões sem HTTPS. Utilize o botão "Fotografar com Câmera Nativa" abaixo para capturar e ler o QR Code instantaneamente.',
+          'Quando o aplicativo é aberto como arquivo local (file:// ou Google Drive no Android) ou sem HTTPS, o navegador desativa o vídeo contínuo por segurança. Toque em "Fotografar com Câmera Nativa" ao lado para ler o QR Code na hora.',
       });
       return;
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCameraError({
-        title: 'Captura de Vídeo ao Vivo Indisponível',
+        title: 'Vídeo contínuo indisponível neste navegador',
         message:
-          'Este navegador não disponibiliza a API de vídeo ao vivo neste ambiente. Ação recomendada: toque em "Fotografar com Câmera Nativa" ou em "Ler de Imagem" para decodificar uma foto do QR Code.',
+          'Seu navegador não liberou a câmera ao vivo neste ambiente. Use o botão "Fotografar com Câmera Nativa" para tirar uma foto direta ou envie uma imagem na aba "Ler de Imagem".',
       });
       return;
     }
@@ -330,15 +412,15 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         errName === 'SecurityError'
       ) {
         setCameraError({
-          title: 'Permissão de Câmera Bloqueada',
+          title: 'Permissão da câmera não autorizada',
           message:
-            'O acesso à câmera foi negado pelo navegador ou sistema. Ação recomendada: libere a permissão de câmera no ícone de cadeado da barra de endereços ou use o botão "Fotografar com Câmera Nativa" abaixo.',
+            'O navegador bloqueou o acesso à câmera. Libere a permissão no ícone de cadeado na barra de endereços e clique em "Iniciar Leitor", ou use "Fotografar com Câmera Nativa" sem precisar alterar configurações.',
         });
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
         setCameraError({
-          title: 'Nenhuma Câmera Encontrada',
+          title: 'Nenhuma câmera detectada neste dispositivo',
           message:
-            'Nenhum dispositivo de câmera foi detectado neste aparelho. Ação recomendada: utilize o botão "Fotografar com Câmera Nativa" ou a aba "Ler de Imagem" para enviar um arquivo PNG, JPG, WEBP ou SVG.',
+            'Não encontramos uma webcam ou câmera conectada. Você pode enviar uma captura de tela ou arquivo PNG, JPG, WEBP ou SVG na aba "Ler de Imagem".',
         });
       } else if (
         errName === 'NotReadableError' ||
@@ -346,21 +428,21 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         errName === 'AbortError'
       ) {
         setCameraError({
-          title: 'Câmera Ocupada ou Inacessível no Hardware',
+          title: 'A câmera está sendo usada por outro aplicativo',
           message:
-            'A câmera já está em uso por outro aplicativo ou sofreu falha de leitura no sistema. Ação recomendada: feche outros apps que usem a câmera e clique em "Iniciar Leitor", ou use "Fotografar com Câmera Nativa".',
+            'Feche outros programas ou abas que estejam usando a câmera (como chamadas de vídeo) e clique em "Iniciar Leitor", ou toque em "Fotografar com Câmera Nativa".',
         });
       } else if (errName === 'OverconstrainedError' || errName === 'ConstraintNotSatisfiedError') {
         setCameraError({
-          title: 'Restrição de Resolução/Câmera Não Suportada',
+          title: 'Lente selecionada incompatível',
           message:
-            'A câmera selecionada não suporta os parâmetros solicitados. Ação recomendada: clique em "Inverter Câmera" para alternar a lente ou use "Fotografar com Câmera Nativa".',
+            'A câmera atual não aceitou o formato de vídeo solicitado. Clique em "Trocar Lente" abaixo ou use "Fotografar com Câmera Nativa".',
         });
       } else {
         setCameraError({
-          title: 'Não Foi Possível Iniciar a Câmera ao Vivo',
+          title: 'Não foi possível iniciar o vídeo ao vivo',
           message:
-            'Ocorreu uma falha ao iniciar a transmissão de vídeo. Ação recomendada: utilize o botão "Fotografar com Câmera Nativa" ou envie uma imagem do QR Code.',
+            'Houve uma falha ao abrir a câmera no navegador. Toque em "Fotografar com Câmera Nativa" ou carregue uma foto do QR Code na aba "Ler de Imagem".',
         });
       }
     }
@@ -382,7 +464,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
     if (file.size > MAX_IMAGE_BYTES) {
       showToast(
-        'O arquivo excede o limite de segurança de 2 MB. Escolha uma imagem menor.',
+        'Esta imagem passa do limite de 2 MB. Recorte apenas a área do QR Code ou escolha um arquivo menor.',
         'error'
       );
       return;
@@ -393,7 +475,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
     const hasValidExt = ALLOWED_IMAGE_EXT_RE.test(file.name || '');
     if (!hasValidMime && !hasValidExt) {
       showToast(
-        'Formato inválido. Envie apenas arquivos de imagem PNG, JPEG, WEBP ou SVG.',
+        'Formato não suportado. Selecione uma imagem PNG, JPG, WEBP ou SVG.',
         'error'
       );
       return;
@@ -430,7 +512,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
           canvas.height = h;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
           if (!ctx) {
-            showToast('Erro ao inicializar o leitor gráfico 2D para a imagem.', 'error');
+            showToast('Não foi possível preparar o leitor gráfico no navegador.', 'error');
             return;
           }
           ctx.fillStyle = '#FFFFFF';
@@ -445,12 +527,12 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             handleDecoded(code.data);
           } else {
             showToast(
-              'Nenhum QR Code identificado na imagem. Certifique-se de que o código está nítido e bem iluminado.',
+              'Nenhum QR Code foi encontrado na imagem. Tente aproximar o enquadramento, evitar reflexos e garantir boa nitidez.',
               'warning'
             );
           }
         } catch {
-          showToast('Falha ao decodificar os pixels da imagem selecionada.', 'error');
+          showToast('Não foi possível analisar os pixels desta imagem. Tente outra foto.', 'error');
         } finally {
           revokeUrl();
         }
@@ -458,7 +540,7 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
       img.onerror = () => {
         try {
-          showToast('Não foi possível abrir o arquivo de imagem selecionado.', 'error');
+          showToast('Arquivo de imagem corrompido ou ilegível pelo navegador.', 'error');
         } finally {
           revokeUrl();
         }
@@ -467,71 +549,324 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
       img.src = url;
     } catch {
       revokeUrl();
-      showToast('Falha ao processar o arquivo de imagem.', 'error');
+      showToast('Falha ao abrir o arquivo selecionado.', 'error');
     }
   };
 
-  const handleCopyPayload = async () => {
-    if (!scannedResult) return;
-    const text = scannedResult.payload;
+  const parsedFields = useMemo(() => {
+    if (!scannedResult) return null;
+    return parseScannedPayloadToFields(scannedResult.payload);
+  }, [scannedResult]);
 
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(text);
-        showToast('Conteúdo copiado para a área de transferência!', 'success');
-        return;
-      }
-    } catch {
-      // Prossegue para o fallback com textarea
-    }
-
-    try {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.top = '-9999px';
-      textarea.style.left = '-9999px';
-      document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-      const copied = document.execCommand('copy');
-      document.body.removeChild(textarea);
-      if (copied) {
-        showToast('Conteúdo copiado para a área de transferência!', 'success');
-      } else {
-        showToast(
-          'Não foi possível copiar automaticamente. Selecione o texto exibido e copie manualmente.',
-          'warning'
-        );
-      }
-    } catch {
+  const handleCopyText = async (text: string, successMessage: string) => {
+    const ok = await copyTextSafe(text);
+    if (ok) {
+      showToast(successMessage, 'success');
+    } else {
       showToast(
-        'Acesso à área de transferência indisponível neste contexto. Copie o texto manualmente.',
-        'error'
+        'Não foi possível copiar automaticamente neste navegador. Selecione o texto no quadro e copie manualmente.',
+        'warning'
       );
     }
+  };
+
+  const handleDownloadVcf = () => {
+    if (!scannedResult) return;
+    const fullName = [
+      parsedFields?.fields.vc_firstName || '',
+      parsedFields?.fields.vc_lastName || '',
+    ]
+      .join(' ')
+      .trim();
+    const slug = toSafeFilenameSlug(fullName || parsedFields?.fields.vc_org || 'contato', 'contato');
+    const blob = new Blob([scannedResult.payload], { type: 'text/vcard;charset=utf-8' });
+    triggerDownload(URL.createObjectURL(blob), `contato_${slug}.vcf`);
+    showToast('Contato (.VCF) baixado! Abra o arquivo para salvar na sua agenda.', 'success');
+  };
+
+  const handleDownloadIcs = () => {
+    if (!scannedResult) return;
+    const title = parsedFields?.fields.ev_title || 'evento';
+    const slug = toSafeFilenameSlug(title, 'evento');
+    const blob = new Blob([scannedResult.payload], { type: 'text/calendar;charset=utf-8' });
+    triggerDownload(URL.createObjectURL(blob), `evento_${slug}.ics`);
+    showToast('Evento (.ICS) baixado! Abra o arquivo para adicionar ao seu calendário.', 'success');
+  };
+
+  const handleNativeShare = async () => {
+    if (!scannedResult || typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+      return;
+    }
+    const safeUrl =
+      scannedResult.security.riskLevel !== 'danger'
+        ? getSafeOpenHref(scannedResult.payload, scannedResult.type)
+        : null;
+
+    try {
+      await navigator.share(
+        safeUrl
+          ? {
+              title: 'QR PRO · Link Verificado',
+              text: `Conteúdo lido (${PROTOCOL_DISPLAY_LABELS[scannedResult.type]}):`,
+              url: safeUrl,
+            }
+          : {
+              title: `QR PRO · ${PROTOCOL_DISPLAY_LABELS[scannedResult.type]}`,
+              text: scannedResult.payload,
+            }
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      showToast('Não foi possível abrir o menu de compartilhamento do aparelho.', 'warning');
+    }
+  };
+
+  const renderSecuritySignalItem = (signal: PayloadSecuritySignal, index: number) => {
+    const isDanger = signal.level === 'danger';
+    const isWarning = signal.level === 'warning';
+
+    const badgeStyle = isDanger
+      ? 'bg-[#E53535] text-white'
+      : isWarning
+      ? 'bg-[#FACC15] text-[#0C0C0C]'
+      : 'bg-[var(--surface)] text-[var(--fg)]';
+
+    const badgeText = isDanger ? 'RISCO' : isWarning ? 'ATENÇÃO' : 'INFO';
+
+    return (
+      <li
+        key={`${signal.code}_${index}`}
+        className="p-3 bg-[var(--surface)] border border-[var(--border-col)] flex items-start gap-2.5"
+      >
+        {isDanger ? (
+          <ShieldAlert className="w-4 h-4 text-[var(--error)] shrink-0 mt-0.5" aria-hidden="true" />
+        ) : isWarning ? (
+          <AlertTriangle className="w-4 h-4 text-[var(--warn)] shrink-0 mt-0.5" aria-hidden="true" />
+        ) : (
+          <Info className="w-4 h-4 text-[var(--fg)] shrink-0 mt-0.5" aria-hidden="true" />
+        )}
+        <div className="space-y-1 min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`font-mono-tabular text-[10px] font-bold uppercase px-1.5 py-0.5 border border-[#0C0C0C] ${badgeStyle}`}
+            >
+              {badgeText}
+            </span>
+            <strong className="text-xs font-bold text-[var(--fg)]">{signal.title}</strong>
+          </div>
+          <p className="text-xs text-[var(--fg-muted)] leading-relaxed">{signal.detail}</p>
+        </div>
+      </li>
+    );
+  };
+
+  const renderSecurityPanel = (report: PayloadSecurityReport) => {
+    const isDanger = report.riskLevel === 'danger';
+    const isCaution = report.riskLevel === 'caution';
+
+    const sealConfig = isDanger
+      ? {
+          label: 'Alerta de Risco / Possível Golpe',
+          badgeClass: 'bg-[#E53535] text-white border-[#0C0C0C]',
+          borderClass: 'border-l-[#E53535]',
+          Icon: ShieldAlert,
+        }
+      : isCaution
+      ? {
+          label: 'Atenção Recomendada',
+          badgeClass: 'bg-[#FACC15] text-[#0C0C0C] border-[#0C0C0C]',
+          borderClass: 'border-l-[#FACC15]',
+          Icon: AlertTriangle,
+        }
+      : {
+          label: 'Verificado Localmente · Seguro',
+          badgeClass: 'bg-[#25D366] text-[#0C0C0C] border-[#0C0C0C]',
+          borderClass: 'border-l-[#25D366]',
+          Icon: ShieldCheck,
+        };
+
+    const SealIcon = sealConfig.Icon;
+
+    return (
+      <div
+        role="region"
+        aria-label="Diagnóstico de segurança anti-phishing"
+        className={`p-4 bg-[var(--surface-2)] border-2 border-[var(--border-col)] border-l-4 ${sealConfig.borderClass} space-y-3`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 border-2 font-mono-tabular text-xs font-bold uppercase ${sealConfig.badgeClass}`}
+          >
+            <SealIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {sealConfig.label}
+          </span>
+
+          {report.hostname && (
+            <span className="font-mono-tabular text-xs px-2.5 py-1 bg-[var(--surface)] text-[var(--fg)] border border-[var(--border-col)] break-all">
+              Domínio de destino: <strong>{report.hostname}</strong>
+            </span>
+          )}
+        </div>
+
+        <p className="text-xs text-[var(--fg)] leading-relaxed font-medium">{report.summary}</p>
+
+        {report.signals.length > 0 && (
+          <ul className="space-y-2" aria-label="Sinais verificados no código">
+            {report.signals.map((sig, idx) => renderSecuritySignalItem(sig, idx))}
+          </ul>
+        )}
+      </div>
+    );
+  };
+
+  const renderPixInspectionCard = (pix: PixInspectionSummary) => {
+    const guiValid = pix.gui.toLowerCase() === 'br.gov.bcb.pix';
+    const isPixIntact = pix.crcValid && guiValid;
+
+    return (
+      <div
+        role="region"
+        aria-label="Conferência de dados do PIX antes de pagar"
+        className="p-4 bg-[var(--surface-2)] border-2 border-[var(--border-col)] space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-col)] pb-2.5">
+          <div>
+            <h3 className="font-display text-sm uppercase tracking-tight">
+              Conferência PIX antes de Pagar
+            </h3>
+            <p className="text-xs text-[var(--fg-muted)]">
+              Confirme os dados do recebedor abaixo antes de autenticar no aplicativo do seu banco.
+            </p>
+          </div>
+
+          <span
+            className={`font-mono-tabular text-xs font-bold uppercase px-2.5 py-1 border-2 border-[#0C0C0C] ${
+              isPixIntact ? 'bg-[#25D366] text-[#0C0C0C]' : 'bg-[#E53535] text-white'
+            }`}
+          >
+            CRC16-CCITT: {pix.crcValid ? `Íntegro ✓ (${pix.crcProvided})` : 'Adulterado / Inválido ✗'}
+          </span>
+        </div>
+
+        {!isPixIntact && (
+          <div
+            role="alert"
+            className="p-3 bg-[#E53535] text-white border-2 border-[#0C0C0C] text-xs font-bold leading-relaxed"
+          >
+            {!pix.crcValid ? (
+              <>
+                Atenção: a assinatura matemática CRC16-CCITT deste código PIX não confere (recebido:{' '}
+                <span className="font-mono-tabular">{pix.crcProvided || 'vazio'}</span> · esperado:{' '}
+                <span className="font-mono-tabular">{pix.crcExpected}</span>). O código foi cortado
+                ou alterado indevidamente. Não realize o pagamento.
+              </>
+            ) : (
+              <>
+                Atenção: o identificador oficial do Banco Central (BR.GOV.BCB.PIX) está ausente ou
+                adulterado (<span className="font-mono-tabular">{pix.gui || 'vazio'}</span>). Não
+                realize o pagamento.
+              </>
+            )}
+          </div>
+        )}
+
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+            <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+              Recebedor (Nome no Código)
+            </dt>
+            <dd className="font-bold text-sm text-[var(--fg)] mt-0.5 break-words">
+              {pix.merchantName || 'Não informado'}
+            </dd>
+          </div>
+
+          <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+            <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+              Valor Configurado
+            </dt>
+            <dd className="font-mono-tabular font-bold text-sm text-[var(--fg)] mt-0.5">
+              {formatPixCurrencyBrl(pix.amount)}
+            </dd>
+          </div>
+
+          <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+            <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+              Cidade do Recebedor
+            </dt>
+            <dd className="font-bold text-[var(--fg)] mt-0.5 break-words">
+              {pix.merchantCity || 'Não informada'}
+            </dd>
+          </div>
+
+          <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+            <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+              Identificador (TxID)
+            </dt>
+            <dd className="font-mono-tabular font-bold text-[var(--fg)] mt-0.5 break-all">
+              {pix.txid && pix.txid !== '***' ? pix.txid : '*** (Sem identificador fixo)'}
+            </dd>
+          </div>
+
+          <div className="sm:col-span-2 p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+            <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+              {pix.isDynamic
+                ? 'Cobrança PIX Dinâmica (URL de Liquidação)'
+                : 'Chave PIX do Destinatário'}
+            </dt>
+            <dd className="font-mono-tabular font-bold text-[var(--fg)] mt-0.5 break-all">
+              {pix.key || 'Não informada no código'}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    );
   };
 
   const safeOpenHref = scannedResult
     ? getSafeOpenHref(scannedResult.payload, scannedResult.type)
     : null;
   const restrictedEnv = isRestrictedOrInsecureContext();
+  const canNativeShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const wifiSsid = parsedFields?.type === 'wifi' ? parsedFields.fields.wifi_ssid || '' : '';
+  const wifiPassword = parsedFields?.type === 'wifi' ? parsedFields.fields.wifi_pw || '' : '';
+  const wifiEncryption =
+    parsedFields?.type === 'wifi' ? parsedFields.fields.wifi_enc || 'WPA' : 'WPA';
+  const wifiHidden =
+    parsedFields?.type === 'wifi' && parsedFields.fields.wifi_hidden === 'true';
+
+  const pixCrcInvalid = Boolean(
+    scannedResult?.security.pixInspection &&
+      (!scannedResult.security.pixInspection.crcValid ||
+        scannedResult.security.pixInspection.gui.toLowerCase() !== 'br.gov.bcb.pix')
+  );
+
+  const hasRedactedPreviewSecrets = useMemo(() => {
+    if (!scannedResult) return false;
+    return redactSensitivePayload(scannedResult.payload).hadSecrets;
+  }, [scannedResult]);
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-[var(--border-col)] pb-4">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl uppercase tracking-tight">
-            Scanner Óptico Universal
+            Scanner Óptico & Escudo Anti-Phishing
           </h1>
           <p className="text-sm text-[var(--fg-muted)] mt-1">
-            Decodifique QR Codes pela câmera ao vivo, câmera nativa do sistema ou enviando arquivos
-            PNG, JPG, WEBP ou SVG (até 2 MB).
+            Leia QR Codes pela câmera ou por imagem com verificação instantânea de links suspeitos,
+            integridade de PIX (CRC16) e privacidade 100% local.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0" role="group" aria-label="Modo de leitura do scanner">
+        <div
+          className="flex items-center gap-2 shrink-0"
+          role="group"
+          aria-label="Modo de leitura do scanner"
+        >
           <button
             type="button"
             aria-pressed={activeTab === 'camera'}
@@ -582,27 +917,35 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         id="scannerNoticeCard"
         role="status"
         aria-live="polite"
-        className="brutal-card p-4 bg-[var(--surface-2)] text-[var(--fg)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+        className={`brutal-card p-4 text-[var(--fg)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 ${
+          cameraError || restrictedEnv
+            ? 'bg-[var(--surface-2)] border-l-4 border-l-[#FACC15]'
+            : 'bg-[var(--surface-2)]'
+        }`}
       >
         <div className="flex items-start gap-3">
-          <AlertTriangle
-            className="w-5 h-5 text-[var(--fg)] shrink-0 mt-0.5"
-            aria-hidden="true"
-          />
+          {cameraError || restrictedEnv ? (
+            <AlertTriangle
+              className="w-5 h-5 text-[var(--warn)] shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
+          ) : (
+            <Camera className="w-5 h-5 text-[var(--fg)] shrink-0 mt-0.5" aria-hidden="true" />
+          )}
           <div className="text-xs leading-relaxed text-[var(--fg)]">
             <strong className="block font-bold uppercase mb-0.5">
               {cameraError
                 ? cameraError.title
                 : restrictedEnv
-                ? 'Modo Local / Contexto Restrito Detectado'
-                : 'Captura Instantânea com Câmera Nativa (Offline / Fallback)'}
+                ? 'Abertura Local ou Offline Detectada — Use a Câmera Nativa'
+                : 'Alternativa Rápida: Câmera Nativa do Aparelho (Funciona Offline)'}
             </strong>
-            <span>
+            <span className="text-[var(--fg-muted)]">
               {cameraError
                 ? cameraError.message
                 : restrictedEnv
-                ? 'Você está em um protocolo local (file:/// ou content://) ou sem HTTPS. Use o botão ao lado para fotografar com a câmera nativa do aparelho sem depender de vídeo contínuo.'
-                : 'Se o vídeo ao vivo não abrir no Google Drive/Android ou preferir capturar uma foto direta em alta definição, acione a câmera nativa do sistema.'}
+                ? 'Em arquivos abertos direto da memória ou do Google Drive sem HTTPS, use o botão ao lado para tirar uma foto nítida e decodificar sem precisar de permissão de vídeo.'
+                : 'Se o QR Code for muito pequeno, denso ou o vídeo ao vivo não abrir no seu celular, capture uma foto em foco total usando o aplicativo de câmera do sistema.'}
             </span>
           </div>
         </div>
@@ -621,6 +964,23 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
 
       {activeTab === 'camera' ? (
         <div className="brutal-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-mono-tabular font-bold uppercase flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`inline-block w-2.5 h-2.5 border border-[#0C0C0C] ${
+                  isScanning ? 'bg-[#25D366]' : 'bg-zinc-400'
+                }`}
+              />
+              {isScanning
+                ? 'Leitor ativo · Posicione o QR Code no quadrado central'
+                : 'Câmera em pausa · Clique em "Iniciar Leitor" para retomar'}
+            </span>
+            <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
+              Lente: {facingMode === 'environment' ? 'Traseira (Principal)' : 'Frontal'}
+            </span>
+          </div>
+
           <div className="relative w-full max-w-lg mx-auto aspect-video bg-[#0C0C0C] border-2 border-[var(--border-col)] overflow-hidden flex items-center justify-center">
             <video
               ref={videoRef}
@@ -634,9 +994,23 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             />
             <canvas ref={canvasRef} className="hidden" />
 
+            {!isScanning && !scannedResult && (
+              <div className="absolute inset-0 bg-black/75 flex flex-col items-center justify-center p-6 text-center gap-2">
+                <Camera className="w-8 h-8 text-[#F4F4EF] opacity-80" aria-hidden="true" />
+                <p className="font-mono-tabular text-xs font-bold uppercase text-[#F4F4EF]">
+                  {cameraError
+                    ? 'Aguardando permissão ou captura por foto nativa'
+                    : 'Transmissão de vídeo pausada'}
+                </p>
+              </div>
+            )}
+
             {/* Mira Óptica */}
-            <div className="absolute inset-0 pointer-events-none flex items-center justify-center" aria-hidden="true">
-              <div className="w-48 h-48 border-2 border-dashed border-[#25D366]/70 relative">
+            <div
+              className="absolute inset-0 pointer-events-none flex items-center justify-center"
+              aria-hidden="true"
+            >
+              <div className="w-48 h-48 border-2 border-dashed border-[#25D366]/80 relative">
                 <div className="absolute -top-0.5 -left-0.5 w-5 h-5 border-t-4 border-l-4 border-[#25D366]" />
                 <div className="absolute -top-0.5 -right-0.5 w-5 h-5 border-t-4 border-r-4 border-[#25D366]" />
                 <div className="absolute -bottom-0.5 -left-0.5 w-5 h-5 border-b-4 border-l-4 border-[#25D366]" />
@@ -645,25 +1019,27 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               type="button"
               onClick={() =>
                 setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))
               }
-              aria-label={`Inverter câmera (atual: ${
+              aria-label={`Trocar lente da câmera (atual: ${
                 facingMode === 'environment' ? 'traseira' : 'frontal'
               })`}
               className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
             >
               <FlipHorizontal className="w-4 h-4 shrink-0" aria-hidden="true" />
-              Inverter Câmera
+              Trocar Lente
             </button>
 
             <button
               type="button"
               onClick={() => (isScanning ? stopCamera() : void startCamera())}
-              aria-label={isScanning ? 'Pausar leitor de câmera ao vivo' : 'Iniciar leitor de câmera ao vivo'}
+              aria-label={
+                isScanning ? 'Pausar leitor de câmera ao vivo' : 'Iniciar leitor de câmera ao vivo'
+              }
               aria-pressed={isScanning}
               className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
             >
@@ -680,8 +1056,8 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               type="button"
               onClick={() => setHighContrastFilter((v) => !v)}
               aria-pressed={highContrastFilter}
-              aria-label={`Filtro de alto contraste 200% (${
-                highContrastFilter ? 'ativo' : 'normal'
+              aria-label={`Filtro óptico de alto contraste 200% para impressões apagadas (${
+                highContrastFilter ? 'ativo' : 'desativado'
               })`}
               className={`brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 text-xs font-bold uppercase flex items-center gap-2 ${
                 highContrastFilter
@@ -693,13 +1069,24 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               Alto Contraste: {highContrastFilter ? 'Ativo (200%)' : 'Normal'}
             </button>
           </div>
+
+          <p className="text-xs text-[var(--fg-muted)] text-center leading-relaxed pt-1 border-t border-[var(--border-col)]/20">
+            <strong>Dica de leitura rápida:</strong> mantenha de 15 a 25 cm de distância, evite
+            reflexos diretos de lâmpadas e ative o <strong>Alto Contraste</strong> para comprovantes
+            térmicos desbotados ou ambientes escuros.
+          </p>
         </div>
       ) : (
         <div
           onClick={() => fileInputRef.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!isDraggingFile) setIsDraggingFile(true);
+          }}
+          onDragLeave={() => setIsDraggingFile(false)}
           onDrop={(e) => {
             e.preventDefault();
+            setIsDraggingFile(false);
             const f = e.dataTransfer.files?.[0];
             if (f) decodeImageFile(f);
           }}
@@ -712,16 +1099,25 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
               fileInputRef.current?.click();
             }
           }}
-          className="brutal-card p-10 text-center cursor-pointer hover:bg-[var(--surface-2)] transition-colors flex flex-col items-center justify-center gap-3 border-dashed"
+          className={`brutal-card p-10 text-center cursor-pointer transition-colors flex flex-col items-center justify-center gap-3 border-dashed ${
+            isDraggingFile ? 'bg-[#FACC15]/20 border-[var(--accent)]' : 'hover:bg-[var(--surface-2)]'
+          }`}
         >
           <Upload className="w-10 h-10 text-[var(--fg)]" aria-hidden="true" />
           <div className="font-display text-lg uppercase">
-            Clique ou arraste uma imagem de QR Code
+            {isDraggingFile
+              ? 'Solte a imagem aqui para decodificar'
+              : 'Clique ou arraste uma foto ou print de QR Code'}
           </div>
-          <p className="text-xs text-[var(--fg-muted)] max-w-md">
-            Suporta arquivos PNG, JPEG, WEBP ou SVG (máx. 2 MB) gerados em qualquer plataforma.
-            Decodificação 100% local.
+          <p className="text-xs text-[var(--fg-muted)] max-w-md leading-relaxed">
+            Aceita capturas de tela e arquivos <strong>PNG, JPG, WEBP ou SVG</strong> (até 2 MB). A
+            leitura e a checagem de segurança acontecem inteiramente no seu navegador, sem enviar a
+            imagem para servidores.
           </p>
+          <span className="brutal-btn min-h-[44px] px-4 py-2.5 mt-1 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase inline-flex items-center gap-2">
+            <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+            Escolher Arquivo do Dispositivo
+          </span>
           <input
             ref={fileInputRef}
             type="file"
@@ -737,102 +1133,336 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
         </div>
       )}
 
-      {/* Região aria-live para anunciar resultados de leitura e explicações IA aos leitores de tela */}
+      {/* Região aria-live para anunciar resultados de leitura, segurança e explicações IA aos leitores de tela */}
       <div aria-live="polite" aria-atomic="false">
         {scannedResult && (
           <div
             role="region"
-            aria-label="Resultado do QR Code decodificado"
-            className="brutal-card p-6 space-y-4 border-l-4 border-l-[#25D366]"
+            aria-label="Resultado do QR Code decodificado e verificação de segurança"
+            className="brutal-card p-5 sm:p-6 space-y-5 border-l-4 border-l-[#25D366]"
           >
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2 flex-wrap border-b-2 border-[var(--border-col)] pb-3">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 text-[var(--fg)] shrink-0" aria-hidden="true" />
-                <h2 className="font-display text-base uppercase">QR Code Decodificado</h2>
+                <h2 className="font-display text-base sm:text-lg uppercase">
+                  Código Lido com Sucesso
+                </h2>
               </div>
-              <span className="font-mono-tabular text-xs font-bold uppercase px-2.5 py-1 bg-[var(--surface-2)] text-[var(--fg)] border border-[var(--border-col)]">
-                Protocolo: {scannedResult.type.toUpperCase()}
+              <span className="font-mono-tabular text-xs font-bold uppercase px-2.5 py-1 bg-[var(--surface-2)] text-[var(--fg)] border-2 border-[var(--border-col)]">
+                {PROTOCOL_DISPLAY_LABELS[scannedResult.type]}
               </span>
             </div>
 
-            <div className="p-3.5 bg-[var(--bg)] text-[var(--fg)] border-2 border-[var(--border-col)] font-mono-tabular text-xs break-all max-h-40 overflow-y-auto">
-              {scannedResult.payload}
-            </div>
+            {/* 1. Painel de Diagnóstico de Segurança Anti-Phishing */}
+            {renderSecurityPanel(scannedResult.security)}
 
-            {aiExplanation && (
+            {/* 2. Card Especializado de Conferência PIX antes de Pagar */}
+            {scannedResult.security.pixInspection &&
+              renderPixInspectionCard(scannedResult.security.pixInspection)}
+
+            {/* 3. Card Especializado de Rede Wi-Fi (SSID + Segurança + Senha Separada) */}
+            {scannedResult.type === 'wifi' && (
               <div
-                role="status"
-                className="p-3.5 bg-[var(--surface-2)] text-[var(--fg)] border-2 border-[var(--border-col)] text-xs leading-relaxed"
+                role="region"
+                aria-label="Dados da rede Wi-Fi identificada"
+                className="p-4 bg-[var(--surface-2)] border-2 border-[var(--border-col)] space-y-3"
               >
-                <strong className="block font-mono-tabular uppercase text-[11px] mb-1">
-                  Análise Contextual (Gemini 2.5 Flash):
-                </strong>
-                {aiExplanation}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Wifi className="w-4 h-4 text-[var(--fg)] shrink-0" aria-hidden="true" />
+                    <h3 className="font-display text-sm uppercase">Credenciais da Rede Wi-Fi</h3>
+                  </div>
+                  {wifiHidden && (
+                    <span className="font-mono-tabular text-[11px] font-bold uppercase px-2 py-0.5 bg-[var(--surface)] border border-[var(--border-col)]">
+                      Rede Oculta
+                    </span>
+                  )}
+                </div>
+
+                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+                    <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+                      Nome da Rede (SSID)
+                    </dt>
+                    <dd className="font-bold text-sm text-[var(--fg)] mt-0.5 break-all">
+                      {wifiSsid || '(SSID não informado)'}
+                    </dd>
+                  </div>
+
+                  <div className="p-2.5 bg-[var(--surface)] border border-[var(--border-col)]">
+                    <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+                      Padrão de Segurança
+                    </dt>
+                    <dd className="font-bold text-[var(--fg)] mt-0.5">
+                      {formatWifiSecurityLabel(wifiEncryption)}
+                    </dd>
+                  </div>
+
+                  {wifiEncryption !== 'nopass' && (
+                    <div className="sm:col-span-2 p-2.5 bg-[var(--surface)] border border-[var(--border-col)] flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <dt className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)]">
+                          Senha da Rede
+                        </dt>
+                        <dd className="font-mono-tabular font-bold text-sm text-[var(--fg)] mt-0.5 break-all">
+                          {wifiPassword
+                            ? showWifiPassword
+                              ? wifiPassword
+                              : '••••••••••••'
+                            : '(Sem senha informada)'}
+                        </dd>
+                      </div>
+                      {wifiPassword && (
+                        <button
+                          type="button"
+                          onClick={() => setShowWifiPassword((v) => !v)}
+                          aria-label={
+                            showWifiPassword ? 'Ocultar senha do Wi-Fi' : 'Mostrar senha do Wi-Fi'
+                          }
+                          className="brutal-btn min-h-[44px] min-w-[44px] px-3 py-2 bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold uppercase inline-flex items-center gap-1.5"
+                        >
+                          {showWifiPassword ? (
+                            <EyeOff className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Eye className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          )}
+                          {showWifiPassword ? 'Ocultar' : 'Mostrar'}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </dl>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void handleCopyPayload()}
-                aria-label="Copiar conteúdo do QR Code para a área de transferência"
-                className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
-              >
-                <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Copiar Conteúdo
-              </button>
+            {/* 4. Conteúdo Bruto Decodificado */}
+            <div className="space-y-1.5">
+              <span className="block font-mono-tabular text-[11px] font-bold uppercase text-[var(--fg-muted)]">
+                Conteúdo Bruto Decodificado
+              </span>
+              <div className="p-3.5 bg-[var(--bg)] text-[var(--fg)] border-2 border-[var(--border-col)] font-mono-tabular text-xs break-all max-h-40 overflow-y-auto">
+                {scannedResult.payload}
+              </div>
+            </div>
 
-              <button
-                type="button"
-                onClick={() => onReopenInGenerator(scannedResult.payload)}
-                aria-label="Carregar e editar este QR Code no Gerador"
-                className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
+            {/* 5. Explicação Contextual por IA com Aviso Discreto de Mascaramento */}
+            {aiExplanation && (
+              <div
+                role="status"
+                className="p-4 bg-[var(--surface-2)] text-[var(--fg)] border-2 border-[var(--border-col)] text-xs leading-relaxed space-y-2"
               >
-                <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Editar no Gerador
-              </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <strong className="font-mono-tabular uppercase text-[11px] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    Resumo Explicativo (Gemini 2.5 Flash)
+                  </strong>
+                  {aiHadRedactedSecrets && (
+                    <span className="inline-flex items-center gap-1 font-mono-tabular text-[11px] px-2 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] text-[var(--fg-muted)]">
+                      <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      Dados sensíveis ocultados antes do envio
+                    </span>
+                  )}
+                </div>
+                <p>{aiExplanation}</p>
+              </div>
+            )}
 
-              <button
-                type="button"
-                onClick={() => void handleExplainWithAi()}
-                disabled={isExplainingAi}
-                aria-label="Explicar conteúdo do QR Code com inteligência artificial"
-                className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
-              >
-                <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
-                {isExplainingAi ? 'Analisando...' : 'Explicar com IA'}
-              </button>
+            {/* 6. Ações Contextuais 1-Clique Pós-Leitura */}
+            <div className="space-y-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Ação Contextual: vCard (.VCF) */}
+                {scannedResult.type === 'vcard' && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadVcf}
+                    aria-label="Salvar contato na agenda baixando arquivo VCF"
+                    className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
+                  >
+                    <UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Salvar Contato (.VCF)
+                  </button>
+                )}
 
-              {safeOpenHref && (
-                <a
-                  href={safeOpenHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={
-                    scannedResult.type === 'whatsapp'
-                      ? 'Abrir conversa do WhatsApp em nova aba'
-                      : 'Abrir link do QR Code em nova aba'
-                  }
+                {/* Ação Contextual: Evento (.ICS) */}
+                {scannedResult.type === 'event' && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadIcs}
+                    aria-label="Salvar compromisso na agenda baixando arquivo ICS"
+                    className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
+                  >
+                    <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Salvar na Agenda (.ICS)
+                  </button>
+                )}
+
+                {/* Ação Contextual: PIX Copia e Cola */}
+                {scannedResult.type === 'pix' && (
+                  <button
+                    type="button"
+                    disabled={pixCrcInvalid}
+                    onClick={() =>
+                      void handleCopyText(
+                        scannedResult.payload,
+                        'PIX Copia e Cola copiado! Confira o nome do recebedor no seu banco antes de concluir.'
+                      )
+                    }
+                    aria-label={
+                      pixCrcInvalid
+                        ? 'PIX Copia e Cola bloqueado pois o checksum CRC16 está inválido'
+                        : 'Copiar código PIX Copia e Cola'
+                    }
+                    className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
+                  >
+                    <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {pixCrcInvalid
+                      ? 'PIX Bloqueado (CRC16 Inválido)'
+                      : 'Copiar PIX Copia e Cola'}
+                  </button>
+                )}
+
+                {/* Ação Contextual: Senha Wi-Fi Separada */}
+                {scannedResult.type === 'wifi' && wifiPassword && wifiEncryption !== 'nopass' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyText(
+                        wifiPassword,
+                        `Senha da rede "${wifiSsid || 'Wi-Fi'}" copiada para a área de transferência!`
+                      )
+                    }
+                    aria-label="Copiar apenas a senha da rede Wi-Fi"
+                    className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
+                  >
+                    <Wifi className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Copiar Senha do Wi-Fi
+                  </button>
+                )}
+
+                {/* Copiar Conteúdo Geral (primário quando não é PIX, secundário nos demais protocolos exceto PIX válido) */}
+                {scannedResult.type !== 'pix' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyText(
+                        scannedResult.payload,
+                        'Conteúdo copiado para a área de transferência!'
+                      )
+                    }
+                    aria-label="Copiar conteúdo bruto completo do QR Code"
+                    className={`brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 text-xs font-bold uppercase flex items-center gap-2 ${
+                      scannedResult.type === 'vcard' ||
+                      scannedResult.type === 'event' ||
+                      (scannedResult.type === 'wifi' && wifiPassword && wifiEncryption !== 'nopass')
+                        ? 'bg-[var(--surface)] text-[var(--fg)]'
+                        : 'bg-[var(--accent)] text-[#0C0C0C]'
+                    }`}
+                  >
+                    <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {scannedResult.type === 'wifi' ? 'Copiar Código Bruto' : 'Copiar Conteúdo'}
+                  </button>
+                )}
+
+                {/* Abrir Link Seguro (bloqueado automaticamente se riskLevel === 'danger') */}
+                {safeOpenHref && scannedResult.security.riskLevel !== 'danger' && (
+                  <a
+                    href={safeOpenHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={
+                      scannedResult.type === 'whatsapp'
+                        ? 'Abrir conversa do WhatsApp em nova aba'
+                        : 'Abrir link verificado em nova aba'
+                    }
+                    className={`brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 text-xs font-bold uppercase flex items-center gap-2 ${
+                      scannedResult.security.riskLevel === 'caution'
+                        ? 'bg-[#FACC15] text-[#0C0C0C]'
+                        : 'bg-[var(--surface)] text-[var(--fg)]'
+                    }`}
+                  >
+                    <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    {scannedResult.type === 'whatsapp'
+                      ? 'Abrir WhatsApp'
+                      : scannedResult.security.riskLevel === 'caution'
+                      ? 'Abrir Link (Com Cautela)'
+                      : 'Abrir Link'}
+                  </a>
+                )}
+
+                {/* Compartilhar Nativo via Web Share API */}
+                {canNativeShare && (
+                  <button
+                    type="button"
+                    onClick={() => void handleNativeShare()}
+                    aria-label="Compartilhar conteúdo lido usando o menu nativo do dispositivo"
+                    className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
+                  >
+                    <Share2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    Compartilhar
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onReopenInGenerator(scannedResult.payload)}
+                  aria-label="Carregar e editar os campos deste QR Code no Gerador"
                   className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
                 >
-                  <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  {scannedResult.type === 'whatsapp' ? 'Abrir WhatsApp' : 'Abrir Link'}
-                </a>
+                  <Edit3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Editar no Gerador
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleExplainWithAi()}
+                  disabled={isExplainingAi}
+                  aria-label="Pedir explicação simples do código para a inteligência artificial"
+                  className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  {isExplainingAi ? 'Analisando...' : 'Explicar com IA'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScannedResult(null);
+                    setAiExplanation(null);
+                    setAiHadRedactedSecrets(false);
+                    setShowWifiPassword(false);
+                    if (activeTab === 'camera') void startCamera();
+                  }}
+                  aria-label="Limpar resultado atual e iniciar nova leitura de QR Code"
+                  className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2 ml-auto"
+                >
+                  <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  Nova Leitura
+                </button>
+              </div>
+
+              {/* Notas contextuais de proteção (PIX inválido, link perigoso bloqueado ou pré-aviso de mascaramento IA) */}
+              {pixCrcInvalid && (
+                <p className="text-xs text-[var(--error)] font-medium">
+                  Por sua segurança, o botão &ldquo;Copiar PIX Copia e Cola&rdquo; foi desativado
+                  porque o checksum CRC16 deste código está corrompido ou adulterado. Solicite um
+                  novo QR Code ao recebedor.
+                </p>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  setScannedResult(null);
-                  setAiExplanation(null);
-                  if (activeTab === 'camera') void startCamera();
-                }}
-                aria-label="Iniciar nova leitura de QR Code"
-                className="brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center gap-2 ml-auto"
-              >
-                <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Nova Leitura
-              </button>
+              {safeOpenHref && scannedResult.security.riskLevel === 'danger' && (
+                <p className="text-xs text-[var(--error)] font-medium">
+                  O botão de abertura direta foi bloqueado preventivamente pelo Escudo Anti-Phishing
+                  devido aos alertas graves listados acima.
+                </p>
+              )}
+
+              {hasRedactedPreviewSecrets && !aiExplanation && (
+                <p className="text-[11px] text-[var(--fg-muted)] flex items-center gap-1.5">
+                  <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Proteção de privacidade ativa: caso clique em &ldquo;Explicar com IA&rdquo;,
+                  senhas de Wi-Fi e tokens secretos serão mascarados antes do envio.
+                </p>
+              )}
             </div>
           </div>
         )}

@@ -14,6 +14,11 @@ import {
   AlertTriangle,
   Info,
   XCircle,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  Trash2,
+  Lock,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
@@ -21,6 +26,7 @@ import {
   ModuleStyle,
   EyeStyle,
   FrameStyle,
+  makeQR,
   generateQrSvgString,
   calculateContrastRatio,
   sanitizeSvg,
@@ -43,10 +49,14 @@ import {
   formatHistoryCsv,
 } from './utils/qrProtocols';
 import {
+  AiKeyStorageMode,
   getGeminiApiKey,
+  getGeminiKeyStorageMode,
   setGeminiApiKey,
+  clearGeminiApiKey,
   hasGeminiApiKey,
   suggestWhatsappMessagesWithAi,
+  redactSensitivePayload,
 } from './utils/aiHelper';
 import { ScannerView } from './components/ScannerView';
 import { HistoryView, HistoryRecord } from './components/HistoryView';
@@ -54,9 +64,17 @@ import { BusinessCardStudio } from './components/BusinessCardStudio';
 import { ModalDialog } from './components/ModalDialog';
 import { ProtocolForm, PROTOCOL_TABS } from './components/ProtocolForm';
 import { StyleCustomizer } from './components/StyleCustomizer';
-import { PreviewStage } from './components/PreviewStage';
+import { PreviewStage, QrDensityIndicator } from './components/PreviewStage';
 import { BatchView } from './components/BatchView';
-import { svgToPngBlob, triggerDownload, copyTextSafe } from './lib/exportUtils';
+import {
+  svgToPngBlob,
+  triggerDownload,
+  downloadTextFile,
+  copyTextSafe,
+  shareQrCode,
+  openPrintableQrSign,
+  PrintQrSignDetail,
+} from './lib/exportUtils';
 
 type AppWorkspaceMode = 'generator' | 'cards' | 'scanner' | 'history' | 'batch';
 type ToastType = 'info' | 'success' | 'warning' | 'error';
@@ -78,8 +96,26 @@ const WHATSAPP_SUGGESTIONS = [
 ];
 
 const HISTORY_STORAGE_KEY = 'qrpro_history_v1';
+const HISTORY_MAX_ITEMS = 100;
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_BATCH_ITEMS = 5000;
+
+/**
+ * Ordena itens fixados (pinned) no topo e aplica o limite de 100 registros
+ * garantindo que códigos fixados nunca sejam descartados por novos itens comuns.
+ */
+function normalizeAndCapHistory(records: HistoryRecord[]): HistoryRecord[] {
+  const pinned = records
+    .filter((r) => Boolean(r.pinned))
+    .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+  const unpinned = records
+    .filter((r) => !r.pinned)
+    .sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+
+  const keptPinned = pinned.slice(0, HISTORY_MAX_ITEMS);
+  const remainingSlots = Math.max(0, HISTORY_MAX_ITEMS - keptPinned.length);
+  return [...keptPinned, ...unpinned.slice(0, remainingSlots)];
+}
 
 function loadHistoryRecords(): HistoryRecord[] {
   try {
@@ -87,7 +123,7 @@ function loadHistoryRecords(): HistoryRecord[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
+    const mapped: HistoryRecord[] = parsed
       .filter(
         (item): item is HistoryRecord =>
           Boolean(
@@ -105,7 +141,9 @@ function loadHistoryRecords(): HistoryRecord[] {
         label: String(item.label || item.type),
         payload: item.payload,
         timestamp: Number.isFinite(Number(item.timestamp)) ? Number(item.timestamp) : Date.now(),
+        pinned: Boolean(item.pinned),
       }));
+    return normalizeAndCapHistory(mapped);
   } catch {
     return [];
   }
@@ -125,6 +163,17 @@ function normalizeTelPayload(rawDigits: string): string {
     return `tel:+55${digits}`;
   }
   return `tel:+${digits}`;
+}
+
+function toSafeSlug(raw: string, fallback: string): string {
+  const clean = (raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+    .slice(0, 32);
+  return clean || fallback;
 }
 
 const LazyBatchCard: React.FC<{
@@ -166,8 +215,8 @@ const LazyBatchCard: React.FC<{
         <button
           type="button"
           onClick={() => onCopy(item.payload)}
-          title="Copiar payload"
-          aria-label={`Copiar payload de ${item.label}`}
+          title="Copiar conteúdo do código"
+          aria-label={`Copiar código de ${item.label}`}
           className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] flex items-center justify-center shrink-0"
         >
           <Copy className="w-4 h-4" />
@@ -181,7 +230,7 @@ const LazyBatchCard: React.FC<{
         />
       ) : (
         <div className="p-3 bg-[var(--surface-2)] border border-[#0C0C0C] flex items-center justify-center min-h-[170px] font-mono-tabular text-xs text-[var(--fg-muted)]">
-          Carregando vetor...
+          Preparando vetor...
         </div>
       )}
 
@@ -194,7 +243,7 @@ const LazyBatchCard: React.FC<{
             });
             triggerDownload(URL.createObjectURL(blob), `${item.name}.svg`);
           }}
-          aria-label={`Baixar SVG de ${item.label}`}
+          aria-label={`Baixar vetor SVG de ${item.label}`}
           className="brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase bg-[var(--surface)]"
         >
           .SVG
@@ -213,7 +262,7 @@ const LazyBatchCard: React.FC<{
               onDownloadPngError();
             }
           }}
-          aria-label={`Baixar PNG de ${item.label}`}
+          aria-label={`Baixar imagem PNG de ${item.label}`}
           className="brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase bg-[var(--accent)] text-[#0C0C0C]"
         >
           .PNG
@@ -304,6 +353,11 @@ export default function App() {
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showAiKeyModal, setShowAiKeyModal] = useState(false);
   const [aiKeyInput, setAiKeyInput] = useState(() => getGeminiApiKey());
+  const [aiKeyStorageMode, setAiKeyStorageMode] = useState<AiKeyStorageMode>(() =>
+    getGeminiKeyStorageMode()
+  );
+  const [showAiKeyPlain, setShowAiKeyPlain] = useState(false);
+  const [aiKeyConfigured, setAiKeyConfigured] = useState(() => hasGeminiApiKey());
   const [whatsappSuggestions, setWhatsappSuggestions] = useState<string[]>(WHATSAPP_SUGGESTIONS);
   const [isSuggestingAi, setIsSuggestingAi] = useState(false);
 
@@ -326,7 +380,7 @@ export default function App() {
     const timerId = window.setTimeout(() => {
       toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3500);
+    }, 3600);
     toastTimersRef.current.set(id, timerId);
   }, []);
 
@@ -336,6 +390,15 @@ export default function App() {
       timersMap.forEach((timerId) => window.clearTimeout(timerId));
       timersMap.clear();
     };
+  }, []);
+
+  const openAiKeyConfigModal = useCallback(() => {
+    const existing = getGeminiApiKey();
+    const currentMode = getGeminiKeyStorageMode();
+    setAiKeyInput(existing);
+    setAiKeyStorageMode(existing && currentMode === 'local' ? 'local' : 'session');
+    setShowAiKeyPlain(false);
+    setShowAiKeyModal(true);
   }, []);
 
   // Atalho Global F1 para Ajuda
@@ -366,7 +429,7 @@ export default function App() {
     }
   }, [currentType]);
 
-  // Ao ativar o modo incógnito, remove senha Wi-Fi salva no sessionStorage
+  // Ao ativar o modo privacidade, remove senha Wi-Fi salva no sessionStorage
   useEffect(() => {
     if (incognito) {
       try {
@@ -392,10 +455,78 @@ export default function App() {
     setFields((prev) => ({ ...prev, [key]: value }));
   };
 
+  const handleClearCurrentFields = () => {
+    const emptyMap: Record<QRProtocolType, Record<string, string>> = {
+      whatsapp: { wa_numbers: '', wa_message: '' },
+      url: { url_list: '' },
+      pix: { pix_key: '', pix_name: '', pix_city: '', pix_amount: '', pix_txid: '' },
+      wifi: { wifi_ssid: '', wifi_pw: '', wifi_enc: 'WPA', wifi_hidden: 'false' },
+      vcard: {
+        vc_firstName: '',
+        vc_lastName: '',
+        vc_phone: '',
+        vc_email: '',
+        vc_org: '',
+        vc_title: '',
+        vc_url: '',
+      },
+      event: {
+        ev_title: '',
+        ev_start: '',
+        ev_end: '',
+        ev_loc: '',
+        ev_desc: '',
+        ev_allday: 'false',
+      },
+      email: { email_list: '', email_subject: '', email_body: '' },
+      sms: { sms_numbers: '', sms_msg: '' },
+      tel: { tel_numbers: '' },
+      geo: { geo_lat: '', geo_lng: '', geo_label: '' },
+      text: { text_content: '' },
+    };
+
+    if (currentType === 'wifi') {
+      try {
+        sessionStorage.removeItem('qrpro-wifi_pw');
+      } catch {
+        // ignore
+      }
+    }
+
+    setFields((prev) => ({ ...prev, ...emptyMap[currentType] }));
+    const tabLabel = PROTOCOL_TABS.find((t) => t.id === currentType)?.label || currentType;
+    showToast(`Campos de ${tabLabel} limpos.`, 'info');
+  };
+
+  const handleResetStyle = () => {
+    setFgColor('#0C0C0C');
+    setBgColor('#FFFFFF');
+    setTransparentBg(false);
+    setModuleStyle('square');
+    setEyeStyle('square');
+    setFrameStyle('none');
+    setFrameText('ESCANEIE AQUI');
+    setEcl('M');
+    setLogoDataUrl(null);
+    setLogoFileName('');
+    showToast('Aparência restaurada para o padrão clássico.', 'info');
+  };
+
+  const handleInvertColors = () => {
+    const prevFg = fgColor;
+    const prevBg = transparentBg ? '#FFFFFF' : bgColor;
+    setFgColor(prevBg);
+    setBgColor(prevFg);
+    if (transparentBg) {
+      setTransparentBg(false);
+    }
+    showToast('Cores do código e do fundo invertidas.', 'info');
+  };
+
   const handleUploadLogoFile = (file: File) => {
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      showToast('O logotipo excede o limite máximo de 2 MB.', 'error');
+      showToast('A imagem excede o tamanho máximo de 2 MB. Escolha um arquivo menor.', 'error');
       return;
     }
 
@@ -404,7 +535,7 @@ export default function App() {
       file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg');
 
     if (!allowedMimes.includes(file.type) && !isSvg) {
-      showToast('Formato de logotipo não suportado. Use PNG, JPG, WEBP ou SVG.', 'error');
+      showToast('Formato não aceito. Use uma imagem PNG, JPG, WEBP ou SVG.', 'error');
       return;
     }
 
@@ -426,13 +557,13 @@ export default function App() {
           const b64 = window.btoa(binary);
           setLogoDataUrl(`data:image/svg+xml;base64,${b64}`);
           setLogoFileName(file.name);
-          showToast('Logotipo SVG sanitizado e aplicado (ECC H ativado)!', 'success');
+          showToast('Marca SVG verificada e aplicada (Proteção Máxima ativada)!', 'success');
         } catch {
-          showToast('Erro ao processar e sanitizar logotipo SVG.', 'error');
+          showToast('Não foi possível processar este arquivo SVG.', 'error');
         }
       };
       reader.onerror = () => {
-        showToast('Erro ao ler o arquivo de logotipo.', 'error');
+        showToast('Erro ao ler o arquivo selecionado.', 'error');
       };
       reader.readAsText(file);
       return;
@@ -442,22 +573,30 @@ export default function App() {
     reader.onload = (ev) => {
       const result = String(ev.target?.result || '');
       if (!/^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(result)) {
-        showToast('Imagem de logotipo inválida.', 'error');
+        showToast('Arquivo de imagem inválido.', 'error');
         return;
       }
       setLogoDataUrl(result);
       setLogoFileName(file.name);
-      showToast('Logotipo central aplicado (ECC H ativado)!', 'success');
+      showToast('Marca central aplicada (Proteção Máxima H ativada)!', 'success');
     };
     reader.onerror = () => {
-      showToast('Erro ao ler o arquivo de logotipo.', 'error');
+      showToast('Erro ao ler o arquivo de imagem.', 'error');
     };
     reader.readAsDataURL(file);
   };
 
   const handleSuggestWhatsappWithAi = async () => {
+    if (incognito) {
+      openAiKeyConfigModal();
+      showToast(
+        'Modo Privacidade ativo: desative-o se quiser consultar sugestões na IA externa.',
+        'warning'
+      );
+      return;
+    }
     if (!hasGeminiApiKey()) {
-      setShowAiKeyModal(true);
+      openAiKeyConfigModal();
       return;
     }
     setIsSuggestingAi(true);
@@ -467,40 +606,101 @@ export default function App() {
       );
       if (suggestions.length > 0) {
         setWhatsappSuggestions(suggestions);
-        showToast('Novas sugestões geradas com Gemini 2.5 Flash!', 'success');
+        showToast('Novas ideias de mensagem geradas com sucesso!', 'success');
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Erro ao consultar IA.', 'error');
+      showToast(err instanceof Error ? err.message : 'Erro ao consultar o assistente IA.', 'error');
     } finally {
       setIsSuggestingAi(false);
+    }
+  };
+
+  const persistHistory = (next: HistoryRecord[]) => {
+    try {
+      localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
     }
   };
 
   const addHistoryRecord = (record: Omit<HistoryRecord, 'id' | 'timestamp'>) => {
     if (incognito || !record.payload.trim()) return;
     setHistoryItems((prev) => {
-      if (
-        prev.length > 0 &&
-        prev[0].payload === record.payload &&
-        prev[0].source === record.source
-      ) {
+      const existingIdx = prev.findIndex(
+        (x) => x.payload === record.payload && x.source === record.source
+      );
+      if (existingIdx === 0) {
         return prev;
       }
-      const next: HistoryRecord[] = [
-        {
+      let updated: HistoryRecord[];
+      if (existingIdx > 0) {
+        const existing = prev[existingIdx];
+        const refreshed: HistoryRecord = {
+          ...existing,
+          label: record.label || existing.label,
+          timestamp: Date.now(),
+        };
+        updated = normalizeAndCapHistory([
+          refreshed,
+          ...prev.filter((_, idx) => idx !== existingIdx),
+        ]);
+      } else {
+        const created: HistoryRecord = {
           ...record,
           id: `h_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
           timestamp: Date.now(),
-        },
-        ...prev,
-      ].slice(0, 100);
-      try {
-        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore
+          pinned: false,
+        };
+        updated = normalizeAndCapHistory([created, ...prev]);
       }
+      persistHistory(updated);
+      return updated;
+    });
+  };
+
+  const handleToggleHistoryPin = (id: string) => {
+    let becamePinned = false;
+    setHistoryItems((prev) => {
+      const next = normalizeAndCapHistory(
+        prev.map((item) => {
+          if (item.id !== id) return item;
+          becamePinned = !item.pinned;
+          return { ...item, pinned: becamePinned };
+        })
+      );
+      persistHistory(next);
       return next;
     });
+    showToast(
+      becamePinned
+        ? 'Código fixado no topo! Ele não será apagado pelo limite automático.'
+        : 'Código removido dos fixados.',
+      'info'
+    );
+  };
+
+  const handleDownloadHistoryPng = async (item: HistoryRecord) => {
+    try {
+      const rawSvg = generateQrSvgString(item.payload, {
+        width: 1200,
+        margin: 2,
+        color: '#0C0C0C',
+        background: '#FFFFFF',
+        transparentBg: false,
+        ecl: 'M',
+      });
+      const cleanSvg = sanitizeSvg(rawSvg);
+      const blob = await svgToPngBlob(cleanSvg, {
+        width: 1200,
+        backgroundColor: '#FFFFFF',
+        transparentBg: false,
+      });
+      const slug = toSafeSlug(item.label, item.type);
+      triggerDownload(URL.createObjectURL(blob), `qrcode-${slug}-1200px.png`);
+      showToast('Imagem PNG (1200px) baixada do histórico!', 'success');
+    } catch {
+      showToast('Não foi possível gerar a imagem PNG deste registro.', 'error');
+    }
   };
 
   // Constrói o payload de prévia em tempo real conforme o protocolo ativo
@@ -595,10 +795,16 @@ export default function App() {
     }
   }, [currentType, fields]);
 
-  // SVG da Prévia Principal (margin: 3 conforme GEMINI.md §3.3.3, sem silenciar erro de capacidade)
-  const previewResult = useMemo((): { svg: string | null; error: string | null } => {
-    if (!previewPayload) return { svg: null, error: null };
+  // SVG da Prévia Principal + Indicador de Densidade / Capacidade
+  const previewResult = useMemo((): {
+    svg: string | null;
+    error: string | null;
+    density: QrDensityIndicator | null;
+  } => {
+    if (!previewPayload) return { svg: null, error: null, density: null };
+    const effectiveEcl: ErrorCorrectionLevel = logoDataUrl ? 'H' : ecl;
     try {
+      const qrMatrix = makeQR(previewPayload, effectiveEcl);
       const rawSvg = generateQrSvgString(previewPayload, {
         width: 240,
         margin: 3,
@@ -610,16 +816,56 @@ export default function App() {
         logoDataUrl,
         frameStyle,
         frameText,
-        ecl: logoDataUrl ? 'H' : ecl,
+        ecl: effectiveEcl,
       });
-      return { svg: sanitizeSvg(rawSvg), error: null };
-    } catch (err) {
+
+      const v = qrMatrix.version;
+      let density: QrDensityIndicator;
+      if (v <= 4) {
+        density = {
+          version: v,
+          size: qrMatrix.size,
+          label: 'Baixa densidade — leitura ultra-rápida',
+          hint: 'Quadrados amplos: foco imediato mesmo de longe ou em etiquetas pequenas.',
+          fillPercent: Math.max(18, Math.round((v / 20) * 100)),
+          tone: 'good',
+        };
+      } else if (v <= 9) {
+        density = {
+          version: v,
+          size: qrMatrix.size,
+          label: 'Densidade equilibrada — ótima leitura',
+          hint: 'Excelente nitidez em telas, cartões de visita, cardápios e embalagens.',
+          fillPercent: Math.round((v / 20) * 100),
+          tone: 'balanced',
+        };
+      } else if (v <= 14) {
+        density = {
+          version: v,
+          size: qrMatrix.size,
+          label: 'Alta densidade — prefira imprimir maior',
+          hint: 'Bastante informação concentrada: imprima com pelo menos 3,5 cm de largura.',
+          fillPercent: Math.round((v / 20) * 100),
+          tone: 'dense',
+        };
+      } else {
+        density = {
+          version: v,
+          size: qrMatrix.size,
+          label: 'Densidade máxima — imprima com 5 cm ou mais',
+          hint: 'Próximo da capacidade limite: imprima grande ou resuma os campos de texto.',
+          fillPercent: Math.min(100, Math.round((v / 20) * 100)),
+          tone: 'max',
+        };
+      }
+
+      return { svg: sanitizeSvg(rawSvg), error: null, density };
+    } catch {
       return {
         svg: null,
         error:
-          err instanceof Error
-            ? `O conteúdo informado excede a capacidade máxima da Versão 20 do QR Code (${err.message}). Reduza o texto ou o nível de correção de erro.`
-            : 'O conteúdo excede a capacidade máxima do QR Code. Reduza os campos.',
+          'A quantidade de texto ultrapassa o limite máximo de um QR Code (Versão 20). Resuma o conteúdo ou escolha um nível menor de Proteção de Leitura.',
+        density: null,
       };
     }
   }, [
@@ -637,6 +883,13 @@ export default function App() {
 
   const previewSvg = previewResult.svg;
   const previewError = previewResult.error;
+  const qrDensityInfo = previewResult.density;
+
+  // Verifica se o payload atual contém segredos que seriam mascarados automaticamente antes da IA
+  const previewRedactionCheck = useMemo(
+    () => (previewPayload ? redactSensitivePayload(previewPayload) : { redacted: '', hadSecrets: false }),
+    [previewPayload]
+  );
 
   const contrastRatio = useMemo(
     () => calculateContrastRatio(fgColor, bgColor, transparentBg),
@@ -656,6 +909,198 @@ export default function App() {
     };
     return hexToLum(fgColor) > hexToLum(bgColor);
   }, [fgColor, bgColor, transparentBg]);
+
+  const handleDownloadVcf = () => {
+    if (currentType !== 'vcard' || !previewPayload) {
+      showToast('Preencha nome, telefone ou e-mail antes de baixar o contato.', 'warning');
+      return;
+    }
+    const fullName = `${fields.vc_firstName || ''} ${fields.vc_lastName || ''}`.trim();
+    const filename = `contato-${toSafeSlug(fullName, 'vcard')}.vcf`;
+    downloadTextFile(previewPayload, filename, 'text/vcard;charset=utf-8');
+    addHistoryRecord({
+      type: 'vcard',
+      source: 'gen',
+      label: fullName || 'Contato (.VCF)',
+      payload: previewPayload,
+    });
+    showToast('Contato (.VCF) baixado! Abra o arquivo para salvar direto na agenda.', 'success');
+  };
+
+  const handleDownloadIcs = () => {
+    if (currentType !== 'event' || !previewPayload) {
+      showToast('Informe o nome do evento antes de baixar o arquivo de agenda.', 'warning');
+      return;
+    }
+    const filename = `evento-${toSafeSlug(fields.ev_title, 'agenda')}.ics`;
+    downloadTextFile(previewPayload, filename, 'text/calendar;charset=utf-8');
+    addHistoryRecord({
+      type: 'event',
+      source: 'gen',
+      label: fields.ev_title || 'Evento (.ICS)',
+      payload: previewPayload,
+    });
+    showToast(
+      'Evento (.ICS) baixado! Compatível com Google Agenda, Apple Calendar e Outlook.',
+      'success'
+    );
+  };
+
+  const handleSharePreview = async () => {
+    if (!previewPayload || previewError) {
+      showToast('Preencha os dados do código antes de compartilhar.', 'warning');
+      return;
+    }
+    try {
+      const hiSvg = sanitizeSvg(
+        generateQrSvgString(previewPayload, {
+          width: pngRes,
+          margin: 2,
+          color: fgColor,
+          background: bgColor,
+          transparentBg,
+          moduleStyle,
+          eyeStyle,
+          logoDataUrl,
+          frameStyle,
+          frameText,
+          ecl: logoDataUrl ? 'H' : ecl,
+        })
+      );
+      const tabLabel = PROTOCOL_TABS.find((t) => t.id === currentType)?.label || 'QR Code';
+      const outcome = await shareQrCode(hiSvg, {
+        title: `QR Code · ${tabLabel}`,
+        text: frameText && frameStyle !== 'none' ? frameText : `QR Code (${tabLabel})`,
+        url:
+          (currentType === 'url' || currentType === 'whatsapp') &&
+          /^https?:\/\//i.test(previewPayload)
+            ? previewPayload
+            : undefined,
+        filename: `qrcode-${currentType}.png`,
+        width: pngRes,
+        backgroundColor: bgColor,
+        transparentBg,
+      });
+
+      if (outcome === 'cancelled') return;
+
+      addHistoryRecord({
+        type: currentType,
+        source: 'gen',
+        label: `Compartilhado · ${tabLabel}`,
+        payload: previewPayload,
+      });
+
+      if (outcome === 'shared-file' || outcome === 'shared-text') {
+        showToast('QR Code enviado para o menu de compartilhamento!', 'success');
+      } else if (outcome === 'copied-image') {
+        showToast(
+          'Imagem PNG copiada para a área de transferência! Cole com Ctrl+V onde preferir.',
+          'success'
+        );
+      } else {
+        showToast('Imagem PNG baixada para você enviar!', 'info');
+      }
+    } catch {
+      showToast('Não foi possível compartilhar agora. Tente usar o botão Baixar .PNG.', 'warning');
+    }
+  };
+
+  const handlePrintSign = () => {
+    if (!previewPayload || previewError) {
+      showToast('Complete os dados do QR Code antes de gerar a placa para impressão.', 'warning');
+      return;
+    }
+    try {
+      const signSvg = sanitizeSvg(
+        generateQrSvgString(previewPayload, {
+          width: 1200,
+          margin: 2,
+          color: fgColor,
+          background: transparentBg ? '#FFFFFF' : bgColor,
+          transparentBg: false,
+          moduleStyle,
+          eyeStyle,
+          logoDataUrl,
+          frameStyle: 'none',
+          ecl: logoDataUrl ? 'H' : ecl,
+        })
+      );
+
+      const activeTabObj = PROTOCOL_TABS.find((t) => t.id === currentType);
+      const details: PrintQrSignDetail[] = [];
+      let defaultHeadline = frameText && frameStyle !== 'none' ? frameText : 'ESCANEIE COM A CÂMERA';
+      let subtitle = 'Aponte a câmera do seu celular para acessar rapidamente';
+
+      if (currentType === 'pix') {
+        if (frameStyle === 'none') defaultHeadline = 'PAGUE COM PIX';
+        subtitle = 'Abra o aplicativo do seu banco, escolha Ler QR Code e confira os dados abaixo';
+        if (fields.pix_name) details.push({ label: 'Recebedor', value: fields.pix_name });
+        if (fields.pix_city) details.push({ label: 'Cidade', value: fields.pix_city });
+        details.push({
+          label: 'Valor',
+          value: fields.pix_amount?.trim() ? `R$ ${fields.pix_amount.trim()}` : 'Livre no app do banco',
+        });
+        if (fields.pix_key) details.push({ label: 'Chave PIX', value: fields.pix_key });
+        if (fields.pix_txid) details.push({ label: 'Identificador', value: fields.pix_txid });
+      } else if (currentType === 'wifi') {
+        if (frameStyle === 'none') defaultHeadline = 'CONECTE-SE AO WI-FI';
+        subtitle = 'Aponte a câmera do celular para entrar na rede automaticamente';
+        if (fields.wifi_ssid) details.push({ label: 'Rede (SSID)', value: fields.wifi_ssid });
+        details.push({
+          label: 'Segurança',
+          value: fields.wifi_enc === 'nopass' ? 'Rede Aberta (Sem Senha)' : fields.wifi_enc,
+        });
+        if (fields.wifi_enc !== 'nopass' && fields.wifi_pw) {
+          details.push({ label: 'Senha', value: fields.wifi_pw });
+        }
+      } else if (currentType === 'whatsapp') {
+        if (frameStyle === 'none') defaultHeadline = 'FALE CONOSCO NO WHATSAPP';
+        subtitle = 'Aponte a câmera do celular para iniciar a conversa imediatamente';
+        const firstNum = (fields.wa_numbers || '').split(/[\n,;]/)[0]?.replace(/\D/g, '') || '';
+        if (firstNum) details.push({ label: 'WhatsApp', value: formatPhone(firstNum) });
+      } else if (currentType === 'url') {
+        if (frameStyle === 'none') defaultHeadline = 'ACESSE PELO CELULAR';
+        const firstUrl = (fields.url_list || '').split('\n')[0]?.trim() || '';
+        if (firstUrl) details.push({ label: 'Endereço', value: firstUrl });
+      } else if (currentType === 'vcard') {
+        if (frameStyle === 'none') defaultHeadline = 'SALVE ESTE CONTATO';
+        const fullName = `${fields.vc_firstName || ''} ${fields.vc_lastName || ''}`.trim();
+        if (fullName) details.push({ label: 'Nome', value: fullName });
+        if (fields.vc_org) details.push({ label: 'Empresa', value: fields.vc_org });
+        if (fields.vc_phone) details.push({ label: 'Telefone', value: fields.vc_phone });
+      } else if (currentType === 'event') {
+        if (frameStyle === 'none') defaultHeadline = 'SALVE NA SUA AGENDA';
+        if (fields.ev_title) details.push({ label: 'Evento', value: fields.ev_title });
+        if (fields.ev_loc) details.push({ label: 'Local', value: fields.ev_loc });
+      }
+
+      const opened = openPrintableQrSign({
+        svgString: signSvg,
+        protocolLabel: activeTabObj?.label || currentType.toUpperCase(),
+        headline: defaultHeadline,
+        subtitle,
+        details,
+        accentColor: activeTabObj?.accent || '#25D366',
+      });
+
+      if (!opened) {
+        showToast(
+          'O navegador bloqueou a abertura da folha de impressão. Permita pop-ups para este site.',
+          'warning'
+        );
+      } else {
+        addHistoryRecord({
+          type: currentType,
+          source: 'gen',
+          label: `Placa · ${activeTabObj?.label || currentType.toUpperCase()}`,
+          payload: previewPayload,
+        });
+      }
+    } catch {
+      showToast('Erro ao preparar a placa para impressão.', 'error');
+    }
+  };
 
   // Coleta todos os itens para geração individual ou em lote (limite de 5.000 itens deduplicados)
   const collectBatchItems = (): {
@@ -677,7 +1122,7 @@ export default function App() {
     if (currentType === 'whatsapp') {
       const raw = (fields.wa_numbers || '').trim();
       if (!raw) {
-        errors.push({ label: 'WhatsApp', msg: 'Informe ao menos um número com DDD.' });
+        errors.push({ label: 'WhatsApp', msg: 'Informe pelo menos um número com DDD.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -690,7 +1135,7 @@ export default function App() {
         .forEach((line) => {
           const digits = line.replace(/\D/g, '');
           if (digits.length < 8) {
-            errors.push({ label: line, msg: 'Número incompleto (mínimo 8 dígitos).' });
+            errors.push({ label: line, msg: 'Número incompleto (mínimo de 8 dígitos).' });
             return;
           }
           if (seen.has(digits)) return;
@@ -708,7 +1153,7 @@ export default function App() {
     if (currentType === 'url') {
       const raw = (fields.url_list || '').trim();
       if (!raw) {
-        errors.push({ label: 'URL', msg: 'Insira ao menos um link válido.' });
+        errors.push({ label: 'Site / Link', msg: 'Informe ao menos um endereço web válido.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -719,7 +1164,10 @@ export default function App() {
         .slice(0, MAX_BATCH_ITEMS)
         .forEach((u) => {
           if (!isSafeUrlScheme(u) || (!u.includes('.') && !u.includes(':'))) {
-            errors.push({ label: u, msg: 'Endereço inválido ou protocolo bloqueado.' });
+            errors.push({
+              label: u,
+              msg: 'Endereço inválido ou bloqueado por segurança.',
+            });
             return;
           }
           const payload = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(u) ? u : `https://${u}`;
@@ -737,7 +1185,7 @@ export default function App() {
     if (currentType === 'email') {
       const raw = (fields.email_list || '').trim();
       if (!raw) {
-        errors.push({ label: 'E-mail', msg: 'Insira ao menos um e-mail.' });
+        errors.push({ label: 'E-mail', msg: 'Informe ao menos um endereço de e-mail.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -766,7 +1214,7 @@ export default function App() {
     if (currentType === 'sms') {
       const raw = (fields.sms_numbers || '').trim();
       if (!raw) {
-        errors.push({ label: 'SMS', msg: 'Insira ao menos um telefone.' });
+        errors.push({ label: 'SMS', msg: 'Informe ao menos um celular com DDD.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -779,7 +1227,7 @@ export default function App() {
         .forEach((n) => {
           const c = n.replace(/\D/g, '');
           if (c.length < 8) {
-            errors.push({ label: n, msg: 'Telefone incompleto.' });
+            errors.push({ label: n, msg: 'Telefone incompleto (mínimo de 8 dígitos).' });
             return;
           }
           if (seen.has(c)) return;
@@ -796,7 +1244,7 @@ export default function App() {
     if (currentType === 'tel') {
       const raw = (fields.tel_numbers || '').trim();
       if (!raw) {
-        errors.push({ label: 'Telefone', msg: 'Insira ao menos um telefone.' });
+        errors.push({ label: 'Telefone', msg: 'Informe ao menos um telefone com DDD.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -809,7 +1257,7 @@ export default function App() {
         .forEach((n) => {
           const c = n.replace(/\D/g, '');
           if (c.length < 8) {
-            errors.push({ label: n, msg: 'Telefone incompleto.' });
+            errors.push({ label: n, msg: 'Telefone incompleto (mínimo de 8 dígitos).' });
             return;
           }
           if (seen.has(c)) return;
@@ -826,7 +1274,7 @@ export default function App() {
     if (currentType === 'text') {
       const raw = (fields.text_content || '').trim();
       if (!raw) {
-        errors.push({ label: 'Texto', msg: 'Digite ao menos uma linha de texto.' });
+        errors.push({ label: 'Texto Livre', msg: 'Digite ao menos uma linha de texto.' });
         return { items, errors };
       }
       const seen = new Set<string>();
@@ -855,15 +1303,15 @@ export default function App() {
         label: currentType.toUpperCase(),
         msg:
           currentType === 'geo'
-            ? 'Informe coordenadas válidas: Latitude entre -90 e 90, Longitude entre -180 e 180.'
-            : 'Preencha todos os campos obrigatórios para gerar o QR Code.',
+            ? 'Informe coordenadas válidas: Latitude entre -90 e 90 e Longitude entre -180 e 180.'
+            : 'Preencha os campos obrigatórios para gerar o QR Code.',
       });
       return { items, errors };
     }
 
     const labelMap: Record<string, string> = {
-      pix: `PIX: ${fields.pix_name}`,
-      wifi: `Wi-Fi: ${fields.wifi_ssid}`,
+      pix: `PIX · ${fields.pix_name}`,
+      wifi: `Wi-Fi · ${fields.wifi_ssid}`,
       vcard: `${fields.vc_firstName} ${fields.vc_lastName}`.trim() || 'Contato',
       event: fields.ev_title || 'Evento',
       geo: fields.geo_label || `${fields.geo_lat}, ${fields.geo_lng}`,
@@ -883,7 +1331,7 @@ export default function App() {
     setBatchErrors(errors);
 
     if (items.length === 0) {
-      showToast(errors[0]?.msg || 'Verifique os campos obrigatórios.', 'warning');
+      showToast(errors[0]?.msg || 'Preencha os campos obrigatórios antes de gerar.', 'warning');
       return;
     }
 
@@ -933,11 +1381,11 @@ export default function App() {
         } catch (err) {
           errors.push({
             label: item.label,
-            msg: err instanceof Error ? err.message : 'Erro ao codificar QR Code',
+            msg: err instanceof Error ? err.message : 'Conteúdo excede o limite do QR Code.',
           });
         }
 
-        // Chunk execution asynchronously every 5 items to keep UI responsive
+        // Cede o loop de eventos a cada 5 itens para manter a interface fluida
         if (i % 5 === 0 || i === total - 1) {
           setBatchProgress(Math.round(((i + 1) / total) * 100));
           await new Promise((r) => setTimeout(r, 0));
@@ -957,7 +1405,7 @@ export default function App() {
       });
 
       if (results.length > 0) {
-        showToast(`${results.length} QR Code(s) gerado(s) com sucesso!`, 'success');
+        showToast(`${results.length} QR Code(s) prontos na grade abaixo!`, 'success');
       } else if (errors.length > 0) {
         showToast(errors[0].msg, 'error');
       }
@@ -969,49 +1417,7 @@ export default function App() {
 
   const handleCopyPreviewImage = async () => {
     if (!previewPayload || previewError) {
-      showToast('Preencha dados válidos para copiar a imagem do QR Code.', 'warning');
-      return;
-    }
-    try {
-      const hiSvg = generateQrSvgString(previewPayload, {
-        width: pngRes,
-        margin: 2,
-        color: fgColor,
-        background: bgColor,
-        transparentBg,
-        moduleStyle,
-        eyeStyle,
-        logoDataUrl,
-        frameStyle,
-        frameText,
-        ecl: logoDataUrl ? 'H' : ecl,
-      });
-      const blob = await svgToPngBlob(hiSvg, {
-        width: pngRes,
-        backgroundColor: bgColor,
-        transparentBg,
-      });
-      if (navigator.clipboard && window.ClipboardItem) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        addHistoryRecord({
-          type: currentType,
-          source: 'gen',
-          label: `Cópia ${currentType.toUpperCase()}`,
-          payload: previewPayload,
-        });
-        showToast('Imagem PNG copiada! Cole com Ctrl+V no WhatsApp, Canva ou Figma.', 'success');
-      } else {
-        triggerDownload(URL.createObjectURL(blob), `qrcode-${currentType}.png`);
-        showToast('Download PNG iniciado!', 'info');
-      }
-    } catch {
-      showToast('Não foi possível copiar diretamente; use o botão Baixar PNG.', 'warning');
-    }
-  };
-
-  const handleDownloadPreview = async (fmt: 'svg' | 'png') => {
-    if (!previewPayload || previewError) {
-      showToast('Preencha os dados corretamente primeiro.', 'warning');
+      showToast('Complete os dados do formulário antes de copiar a imagem.', 'warning');
       return;
     }
     try {
@@ -1030,16 +1436,65 @@ export default function App() {
           ecl: logoDataUrl ? 'H' : ecl,
         })
       );
+      const blob = await svgToPngBlob(hiSvg, {
+        width: pngRes,
+        backgroundColor: bgColor,
+        transparentBg,
+      });
+      const tabLabel = PROTOCOL_TABS.find((t) => t.id === currentType)?.label || currentType.toUpperCase();
+      if (navigator.clipboard && window.ClipboardItem) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        addHistoryRecord({
+          type: currentType,
+          source: 'gen',
+          label: `${tabLabel}`,
+          payload: previewPayload,
+        });
+        showToast(
+          'Imagem PNG copiada! Pressione Ctrl+V para colar no WhatsApp, Canva ou Word.',
+          'success'
+        );
+      } else {
+        triggerDownload(URL.createObjectURL(blob), `qrcode-${currentType}.png`);
+        showToast('Seu navegador baixou a imagem PNG diretamente.', 'info');
+      }
+    } catch {
+      showToast('Não foi possível copiar a imagem automaticamente; use Baixar .PNG.', 'warning');
+    }
+  };
+
+  const handleDownloadPreview = async (fmt: 'svg' | 'png') => {
+    if (!previewPayload || previewError) {
+      showToast('Preencha os dados válidos primeiro para baixar o arquivo.', 'warning');
+      return;
+    }
+    try {
+      const hiSvg = sanitizeSvg(
+        generateQrSvgString(previewPayload, {
+          width: pngRes,
+          margin: 2,
+          color: fgColor,
+          background: bgColor,
+          transparentBg,
+          moduleStyle,
+          eyeStyle,
+          logoDataUrl,
+          frameStyle,
+          frameText,
+          ecl: logoDataUrl ? 'H' : ecl,
+        })
+      );
+      const tabLabel = PROTOCOL_TABS.find((t) => t.id === currentType)?.label || currentType.toUpperCase();
       addHistoryRecord({
         type: currentType,
         source: 'gen',
-        label: `Download ${currentType.toUpperCase()}`,
+        label: `${tabLabel}`,
         payload: previewPayload,
       });
       if (fmt === 'svg') {
         const blob = new Blob([hiSvg], { type: 'image/svg+xml;charset=utf-8' });
         triggerDownload(URL.createObjectURL(blob), `qrcode-${currentType}-${Date.now()}.svg`);
-        showToast('Vetor SVG baixado com sucesso!', 'success');
+        showToast('Arquivo vetorial .SVG baixado com sucesso!', 'success');
       } else {
         const blob = await svgToPngBlob(hiSvg, {
           width: pngRes,
@@ -1050,10 +1505,10 @@ export default function App() {
           URL.createObjectURL(blob),
           `qrcode-${currentType}-${pngRes}px-${Date.now()}.png`
         );
-        showToast(`Imagem PNG (${pngRes}px) baixada!`, 'success');
+        showToast(`Imagem .PNG (${pngRes}px) baixada com sucesso!`, 'success');
       }
     } catch {
-      showToast('Erro ao exportar arquivo.', 'error');
+      showToast('Não foi possível exportar o arquivo agora.', 'error');
     }
   };
 
@@ -1088,11 +1543,11 @@ export default function App() {
         `qrpro_lote_${generatedBatch.length}_${exportFormat}.zip`
       );
       showToast(
-        `Pacote ZIP com ${generatedBatch.length} arquivo(s) ${exportFormat.toUpperCase()} baixado!`,
+        `Pacote ZIP com ${generatedBatch.length} arquivo(s) .${exportFormat.toUpperCase()} baixado!`,
         'success'
       );
     } catch {
-      showToast('Erro ao compactar pacote ZIP.', 'error');
+      showToast('Erro ao montar o pacote ZIP.', 'error');
     } finally {
       setIsExportingZip(false);
     }
@@ -1100,9 +1555,11 @@ export default function App() {
 
   const applyBatchTextToGenerator = (rawText: string, targetProtocol: QRProtocolType) => {
     const parsed = parseBatchItemsFromText(rawText, targetProtocol).slice(0, MAX_BATCH_ITEMS);
+    const tabLabel =
+      PROTOCOL_TABS.find((t) => t.id === targetProtocol)?.label || targetProtocol.toUpperCase();
     if (parsed.length === 0) {
       showToast(
-        `Nenhum item compatível com ${targetProtocol.toUpperCase()} encontrado.`,
+        `Nenhum item válido para ${tabLabel} foi encontrado. Confira o modelo de exemplo.`,
         'warning'
       );
       return;
@@ -1120,7 +1577,7 @@ export default function App() {
     setCurrentType(targetProtocol);
     setWorkspaceMode('generator');
     showToast(
-      `${parsed.length} registro(s) importado(s) para ${targetProtocol.toUpperCase()}!`,
+      `${parsed.length} item(ns) carregado(s) em ${tabLabel}! Clique em "Gerar Grade em Lote".`,
       'success'
     );
   };
@@ -1128,7 +1585,7 @@ export default function App() {
   const handleImportCsvFile = (file: File, targetProtocol: QRProtocolType) => {
     if (!file) return;
     if (file.size > MAX_UPLOAD_BYTES) {
-      showToast('O arquivo excede o limite de segurança de 2 MB.', 'error');
+      showToast('O arquivo ultrapassa o limite de segurança de 2 MB.', 'error');
       return;
     }
     const lowerName = file.name.toLowerCase();
@@ -1139,7 +1596,7 @@ export default function App() {
       lowerName.endsWith('.csv') ||
       lowerName.endsWith('.txt');
     if (!validType) {
-      showToast('Formato inválido. Envie um arquivo .CSV ou .TXT.', 'error');
+      showToast('Formato não suportado. Selecione um arquivo .CSV ou .TXT.', 'error');
       return;
     }
     const reader = new FileReader();
@@ -1148,7 +1605,7 @@ export default function App() {
       applyBatchTextToGenerator(rawText, targetProtocol);
     };
     reader.onerror = () => {
-      showToast('Erro ao ler o arquivo de lote.', 'error');
+      showToast('Erro ao ler o arquivo selecionado.', 'error');
     };
     reader.readAsText(file);
   };
@@ -1173,13 +1630,15 @@ export default function App() {
       }
     }
     setWorkspaceMode('generator');
-    showToast(`Dados carregados no formulário de ${parsed.type.toUpperCase()}!`, 'info');
+    const tabLabel =
+      PROTOCOL_TABS.find((t) => t.id === parsed.type)?.label || parsed.type.toUpperCase();
+    showToast(`Dados preenchidos automaticamente na aba ${tabLabel}!`, 'info');
   };
 
   const handlePrefillCardFromVCard = () => {
     const fullName = `${fields.vc_firstName || ''} ${fields.vc_lastName || ''}`.trim();
     setPrefilledCardContact({
-      fullName: fullName || 'Contato vCard',
+      fullName: fullName || 'Contato Profissional',
       jobTitle: fields.vc_title || '',
       company: fields.vc_org || '',
       phone: fields.vc_phone || '',
@@ -1189,51 +1648,99 @@ export default function App() {
       qrTarget: 'vcard',
     });
     setWorkspaceMode('cards');
-    showToast('Contato transferido para o Estúdio de Cartões 90×50mm!', 'success');
+    showToast('Contato enviado para o Estúdio de Cartões 90×50mm!', 'success');
   };
 
   const pixValidation = useMemo(() => detectPixKey(fields.pix_key), [fields.pix_key]);
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--bg)] text-[var(--fg)]">
-      {/* TOP BAR CONTRACT (3 Zonas em Desktop; Barra Responsiva em Mobile) */}
-      <header className="sticky top-0 z-40 bg-[var(--surface)] border-b-2 border-[var(--border-col)] px-4 sm:px-6 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
+      {/* BARRA SUPERIOR (Marca · 5 Modos Responsivos · Controles Globais) */}
+      <header className="sticky top-0 z-40 bg-[var(--surface)] border-b-2 border-[var(--border-col)] px-3 sm:px-6 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-2.5 shrink-0">
           <div className="w-9 h-9 bg-[var(--accent)] border-2 border-[var(--border-col)] flex items-center justify-center text-[#0C0C0C]">
             <QrCode className="w-5 h-5 stroke-[2.5]" />
           </div>
-          <span className="font-display text-base sm:text-lg tracking-tight uppercase whitespace-nowrap">
-            QR PRO Studio
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-display text-base sm:text-lg tracking-tight uppercase whitespace-nowrap">
+              QR PRO Studio
+            </span>
+            {incognito && (
+              <span
+                title="Modo Privacidade ativo: histórico local pausado"
+                className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 bg-[#FACC15] text-[#0C0C0C] border border-[#0C0C0C] font-mono-tabular text-[10px] font-extrabold uppercase"
+              >
+                <EyeOff className="w-3 h-3" />
+                Privado
+              </span>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 md:order-3">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
           <button
             type="button"
+            aria-pressed={incognito}
             onClick={() => {
-              setAiKeyInput(getGeminiApiKey());
-              setShowAiKeyModal(true);
+              setIncognito((prev) => {
+                const next = !prev;
+                showToast(
+                  next
+                    ? 'Modo Privacidade ativado: nenhum código será salvo no histórico.'
+                    : 'Modo Privacidade desativado.',
+                  'info'
+                );
+                return next;
+              });
             }}
-            title="Configurar Assistente Gemini IA"
-            aria-label="Configurar chave da API Gemini"
-            className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
+            title={
+              incognito
+                ? 'Modo Privacidade ativo (clique para desativar)'
+                : 'Ativar Modo Privacidade (não salvar histórico)'
+            }
+            aria-label={
+              incognito ? 'Desativar Modo Privacidade' : 'Ativar Modo Privacidade'
+            }
+            className={`brutal-btn min-w-[44px] min-h-[44px] p-2.5 flex items-center justify-center ${
+              incognito
+                ? 'bg-[#FACC15] text-[#0C0C0C]'
+                : 'bg-[var(--surface)] text-[var(--fg)]'
+            }`}
+          >
+            <EyeOff className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={openAiKeyConfigModal}
+            title="Configurar Assistente opcional Google Gemini"
+            aria-label="Configurar chave da API Google Gemini"
+            className="brutal-btn relative min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             <Sparkles className="w-4 h-4" />
+            {aiKeyConfigured && !incognito && (
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 bg-[#25D366] border border-[#0C0C0C] absolute top-1.5 right-1.5"
+              />
+            )}
           </button>
+
           <button
             type="button"
             onClick={() => setShowHelpModal(true)}
-            title="Guia Rápido e Atalhos (F1)"
-            aria-label="Abrir ajuda e atalhos (F1)"
+            title="Guia Rápido e Dicas de Segurança (F1)"
+            aria-label="Abrir guia rápido e atalhos (F1)"
             className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             <HelpCircle className="w-4 h-4" />
           </button>
+
           <button
             type="button"
             onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-            title="Alternar Tema Claro/Escuro"
-            aria-label="Alternar tema claro ou escuro"
+            title={theme === 'light' ? 'Mudar para modo escuro' : 'Mudar para modo claro'}
+            aria-label={theme === 'light' ? 'Ativar tema escuro' : 'Ativar tema claro'}
             className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--fg)] flex items-center justify-center"
           >
             {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -1241,20 +1748,20 @@ export default function App() {
         </div>
 
         <nav
-          aria-label="Modos da Plataforma"
-          className="w-full md:w-auto md:order-2 grid grid-cols-5 md:flex items-center gap-1 sm:gap-2 pt-1 md:pt-0"
+          aria-label="Modos da plataforma"
+          className="w-full md:w-auto md:order-2 grid grid-cols-5 md:flex items-center gap-1.5 sm:gap-2 pt-1 md:pt-0"
         >
           {[
-            { id: 'generator', label: 'Gerador Universal', shortLabel: 'Gerador', icon: QrCode },
-            { id: 'cards', label: 'Cartões de Visita', shortLabel: 'Cartões', icon: CreditCard },
-            { id: 'batch', label: 'Importar Lote', shortLabel: 'Lote', icon: Layers },
-            { id: 'scanner', label: 'Scanner Óptico', shortLabel: 'Scanner', icon: ScanLine },
+            { id: 'generator', label: 'Gerador', fullLabel: 'Gerador', icon: QrCode },
+            { id: 'cards', label: 'Cartões', fullLabel: 'Cartões 300 DPI', icon: CreditCard },
+            { id: 'scanner', label: 'Scanner', fullLabel: 'Scanner Seguro', icon: ScanLine },
             {
               id: 'history',
-              label: `Histórico (${historyItems.length})`,
-              shortLabel: `Hist (${historyItems.length})`,
+              label: 'Histórico',
+              fullLabel: `Histórico (${historyItems.length})`,
               icon: History,
             },
+            { id: 'batch', label: 'Lote', fullLabel: 'Lote CSV', icon: Layers },
           ].map((tab) => {
             const Icon = tab.icon;
             const active = workspaceMode === tab.id;
@@ -1262,23 +1769,48 @@ export default function App() {
               <button
                 key={tab.id}
                 type="button"
-                aria-label={tab.label}
+                aria-label={tab.fullLabel}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setWorkspaceMode(tab.id as AppWorkspaceMode)}
-                className={`brutal-btn min-h-[44px] px-1.5 sm:px-3 py-2 text-[10px] sm:text-xs font-bold uppercase flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 ${
+                className={`brutal-btn min-h-[46px] px-1 sm:px-3 py-1.5 text-[10px] sm:text-xs font-bold uppercase flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[#FACC15] text-[#0C0C0C]'
                     : 'bg-[var(--surface)] text-[var(--fg)]'
                 }`}
               >
-                <Icon className="hidden sm:inline w-3.5 h-3.5 shrink-0" />
-                <span className="hidden lg:inline">{tab.label}</span>
-                <span className="lg:hidden">{tab.shortLabel}</span>
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden xl:inline">{tab.fullLabel}</span>
+                <span className="xl:hidden leading-tight">{tab.label}</span>
               </button>
             );
           })}
         </nav>
       </header>
+
+      {/* AVISO CLARO QUANDO MODO PRIVACIDADE ESTÁ ATIVO */}
+      {incognito && (
+        <div
+          role="status"
+          className="no-print bg-[#FACC15] text-[#0C0C0C] border-b-2 border-[#0C0C0C] px-4 sm:px-6 py-2"
+        >
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tabular">
+            <div className="flex items-center gap-2 font-bold">
+              <Lock className="w-4 h-4 shrink-0" />
+              <span>
+                Modo Privacidade ativo: nenhum código gerado ou escaneado está sendo salvo no
+                histórico e o envio externo de IA está pausado.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIncognito(false)}
+              className="min-h-[44px] px-3 py-1 bg-[#0C0C0C] text-[#F4F4EF] font-extrabold uppercase text-[11px]"
+            >
+              Desativar Modo Privacidade
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* CONTEÚDO PRINCIPAL */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
@@ -1297,18 +1829,17 @@ export default function App() {
         {workspaceMode === 'scanner' && (
           <ScannerView
             onScanSuccess={(payload, type) => {
+              const tabLabel =
+                PROTOCOL_TABS.find((t) => t.id === type)?.label || type.toUpperCase();
               addHistoryRecord({
                 type,
                 source: 'scan',
-                label: `Scan ${type.toUpperCase()}`,
+                label: `Leitura · ${tabLabel}`,
                 payload,
               });
             }}
             onReopenInGenerator={handleReopenPayload}
-            onConfigureAiKey={() => {
-              setAiKeyInput(getGeminiApiKey());
-              setShowAiKeyModal(true);
-            }}
+            onConfigureAiKey={openAiKeyConfigModal}
             showToast={showToast}
           />
         )}
@@ -1317,26 +1848,33 @@ export default function App() {
           <HistoryView
             items={historyItems}
             onReopen={(item) => handleReopenPayload(item.payload)}
+            onTogglePin={handleToggleHistoryPin}
+            onDownloadPng={handleDownloadHistoryPng}
             onDelete={(id) => {
               setHistoryItems((prev) => {
                 const next = prev.filter((x) => x.id !== id);
+                persistHistory(next);
+                return next;
+              });
+              showToast('Item removido do histórico.', 'info');
+            }}
+            onClearAll={(keepPinned) => {
+              if (keepPinned) {
+                setHistoryItems((prev) => {
+                  const kept = prev.filter((x) => Boolean(x.pinned));
+                  persistHistory(kept);
+                  return kept;
+                });
+                showToast('Histórico limpo! Seus códigos fixados foram mantidos.', 'success');
+              } else {
+                setHistoryItems([]);
                 try {
-                  localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+                  localStorage.removeItem(HISTORY_STORAGE_KEY);
                 } catch {
                   // ignore
                 }
-                return next;
-              });
-              showToast('Registro removido.', 'info');
-            }}
-            onClearAll={() => {
-              setHistoryItems([]);
-              try {
-                localStorage.removeItem(HISTORY_STORAGE_KEY);
-              } catch {
-                // ignore
+                showToast('Todo o histórico local foi apagado.', 'success');
               }
-              showToast('Histórico limpo com sucesso!', 'success');
             }}
             onExportJson={() => {
               const blob = new Blob([JSON.stringify(historyItems, null, 2)], {
@@ -1346,13 +1884,13 @@ export default function App() {
                 URL.createObjectURL(blob),
                 `qrpro_historico_${Date.now()}.json`
               );
-              showToast('Arquivo JSON exportado!', 'success');
+              showToast('Backup em JSON baixado com sucesso!', 'success');
             }}
             onExportCsv={() => {
               const csvContent = formatHistoryCsv(historyItems);
               const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
               triggerDownload(URL.createObjectURL(blob), `qrpro_historico_${Date.now()}.csv`);
-              showToast('Planilha CSV exportada com proteção OWASP!', 'success');
+              showToast('Planilha .CSV exportada com sucesso!', 'success');
             }}
             showToast={showToast}
           />
@@ -1372,7 +1910,7 @@ export default function App() {
             {/* Barra de Seleção dos 11 Protocolos */}
             <div
               role="tablist"
-              aria-label="Protocolos de QR Code"
+              aria-label="Tipos de QR Code"
               className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-11 gap-1.5"
             >
               {PROTOCOL_TABS.map((t) => {
@@ -1386,7 +1924,7 @@ export default function App() {
                     aria-selected={active}
                     onClick={() => setCurrentType(t.id)}
                     style={active ? { backgroundColor: t.accent, color: '#0C0C0C' } : undefined}
-                    className={`brutal-btn min-h-[44px] py-2.5 px-2 flex flex-col items-center justify-center gap-1.5 text-[11px] font-mono-tabular font-bold uppercase ${
+                    className={`brutal-btn min-h-[46px] py-2.5 px-2 flex flex-col items-center justify-center gap-1.5 text-[11px] font-mono-tabular font-bold uppercase ${
                       active ? '' : 'bg-[var(--surface)] text-[var(--fg)]'
                     }`}
                   >
@@ -1410,6 +1948,11 @@ export default function App() {
                   isSuggestingAi={isSuggestingAi}
                   onSuggestWhatsappWithAi={handleSuggestWhatsappWithAi}
                   onPrefillCardFromVCard={handlePrefillCardFromVCard}
+                  onClearCurrentFields={handleClearCurrentFields}
+                  onDownloadVcf={handleDownloadVcf}
+                  onDownloadIcs={handleDownloadIcs}
+                  canDownloadVcf={Boolean(currentType === 'vcard' && previewPayload && !previewError)}
+                  canDownloadIcs={Boolean(currentType === 'event' && previewPayload && !previewError)}
                 />
 
                 <StyleCustomizer
@@ -1435,20 +1978,25 @@ export default function App() {
                   onRemoveLogo={() => {
                     setLogoDataUrl(null);
                     setLogoFileName('');
+                    showToast('Marca central removida.', 'info');
                   }}
                   pngRes={pngRes}
                   setPngRes={setPngRes}
                   contrastRatio={contrastRatio}
                   isInvertedLightOnDark={isInvertedLightOnDark}
+                  onResetStyle={handleResetStyle}
+                  onInvertColors={handleInvertColors}
                 />
               </div>
 
-              {/* COLUNA DIREITA (5 COLUNAS): VIEWPORT STICKY DE PRÉVIA & EXPORTAÇÃO */}
+              {/* COLUNA DIREITA (5 COLUNAS): PRÉVIA, TESTE ÓPTICO & EXPORTAÇÃO */}
               <PreviewStage
                 currentType={currentType}
                 previewPayload={previewPayload}
                 previewSvg={previewSvg}
                 previewError={previewError}
+                qrDensityInfo={qrDensityInfo}
+                bgColor={bgColor}
                 transparentBg={transparentBg}
                 frameText={frameText}
                 pngRes={pngRes}
@@ -1466,11 +2014,16 @@ export default function App() {
                   if (!previewPayload) return;
                   const ok = await copyTextSafe(previewPayload);
                   if (ok) {
-                    showToast('Código PIX Copia-e-Cola copiado!', 'success');
+                    showToast(
+                      'Código PIX Copia e Cola copiado para a área de transferência!',
+                      'success'
+                    );
                   } else {
-                    showToast('Falha ao copiar código PIX.', 'warning');
+                    showToast('Não foi possível copiar o código PIX automaticamente.', 'warning');
                   }
                 }}
+                onSharePreview={handleSharePreview}
+                onPrintSign={handlePrintSign}
                 onGenerateBatch={handleGenerateBatch}
                 onDownloadAllZip={handleDownloadAllZip}
               />
@@ -1496,7 +2049,7 @@ export default function App() {
               <section className="space-y-4 pt-4 border-t-2 border-[var(--border-col)]">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-lg uppercase">
-                    Lote Gerado ({generatedBatch.length} QR Code
+                    Grade Gerada ({generatedBatch.length} QR Code
                     {generatedBatch.length === 1 ? '' : 's'})
                   </h2>
                   <button
@@ -1518,7 +2071,7 @@ export default function App() {
                       onCopy={async (payload) => {
                         const ok = await copyTextSafe(payload);
                         if (ok) {
-                          showToast('Conteúdo copiado!', 'success');
+                          showToast('Código copiado para a área de transferência.', 'success');
                         } else {
                           showToast('Não foi possível copiar para a área de transferência.', 'warning');
                         }
@@ -1535,18 +2088,43 @@ export default function App() {
         )}
       </main>
 
-      {/* MODAL DE CHAVE GEMINI IA */}
+      {/* MODAL DE CHAVE GEMINI IA (Isolamento em Sessão por Padrão + Aviso de Privacidade) */}
       <ModalDialog
         isOpen={showAiKeyModal}
         onClose={() => setShowAiKeyModal(false)}
         titleId="aiKeyModalTitle"
-        title="Assistente IA · Gemini 2.5 Flash"
+        title="Assistente Opcional · Google Gemini"
+        maxWidthClass="max-w-lg"
       >
+        {incognito && (
+          <div
+            role="alert"
+            className="p-3.5 bg-[#FACC15] text-[#0C0C0C] border-2 border-[#0C0C0C] space-y-2 text-xs"
+          >
+            <div className="font-mono-tabular font-extrabold uppercase flex items-center gap-1.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>Modo Privacidade Ativo — Consulta Externa Bloqueada</span>
+            </div>
+            <p className="leading-relaxed">
+              Enquanto o Modo Privacidade estiver ligado, o QR PRO bloqueia qualquer conexão com a
+              API externa do Gemini e impede o salvamento de chaves para proteger seus dados.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIncognito(false)}
+              className="brutal-btn min-h-[44px] px-3.5 py-1.5 bg-[#0C0C0C] text-[#F4F4EF] font-mono-tabular text-xs font-bold uppercase"
+            >
+              Desativar Modo Privacidade Agora
+            </button>
+          </div>
+        )}
+
         <p className="text-xs text-[var(--fg-muted)] leading-relaxed">
-          Opcional: informe sua chave da API Google Gemini (salva apenas localmente no seu
-          navegador) para explicar códigos lidos no Scanner e gerar sugestões de mensagens para
-          WhatsApp.
+          Todos os recursos principais do QR PRO funcionam <strong>100% offline</strong> sem chave.
+          Se desejar, conecte sua chave gratuita do Google AI Studio para criar frases de WhatsApp e
+          explicar códigos lidos no Scanner.
         </p>
+
         <div>
           <label
             htmlFor="gemini_api_key_input"
@@ -1554,80 +2132,201 @@ export default function App() {
           >
             Chave de API (Google AI Studio)
           </label>
-          <input
-            id="gemini_api_key_input"
-            type="password"
-            value={aiKeyInput}
-            onChange={(e) => setAiKeyInput(e.target.value)}
-            placeholder="AIzaSy..."
-            className="brutal-input w-full min-h-[44px] px-3 py-2 text-xs font-mono-tabular"
-          />
+          <div className="relative">
+            <input
+              id="gemini_api_key_input"
+              type={showAiKeyPlain ? 'text' : 'password'}
+              disabled={incognito}
+              value={aiKeyInput}
+              onChange={(e) => setAiKeyInput(e.target.value)}
+              placeholder="AIzaSy..."
+              autoComplete="off"
+              spellCheck={false}
+              className="brutal-input w-full min-h-[44px] pl-3 pr-12 py-2 text-xs font-mono-tabular"
+            />
+            <button
+              type="button"
+              onClick={() => setShowAiKeyPlain((v) => !v)}
+              aria-label={showAiKeyPlain ? 'Ocultar chave da API' : 'Mostrar chave da API'}
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-[var(--fg-muted)] hover:text-[var(--fg)]"
+            >
+              {showAiKeyPlain ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
-        <div className="flex items-center justify-end gap-2 pt-2">
+
+        <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-2">
+          <div className="font-mono-tabular text-xs font-bold uppercase flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[var(--success)] shrink-0" />
+            <span>
+              {aiKeyStorageMode === 'session'
+                ? 'Padrão Seguro: Salvar apenas nesta sessão (apaga ao fechar a aba)'
+                : 'Persistente: Lembrar chave neste navegador (localStorage)'}
+            </span>
+          </div>
+
+          <label
+            htmlFor="ai_key_remember_local"
+            className={`flex items-center gap-2.5 cursor-pointer min-h-[44px] ${
+              incognito ? 'opacity-50 pointer-events-none' : ''
+            }`}
+          >
+            <input
+              id="ai_key_remember_local"
+              type="checkbox"
+              disabled={incognito}
+              checked={!incognito && aiKeyStorageMode === 'local'}
+              onChange={(e) => setAiKeyStorageMode(e.target.checked ? 'local' : 'session')}
+              className="w-4 h-4 accent-[#25D366]"
+            />
+            <span className="text-xs font-medium">
+              Lembrar neste navegador (<code>localStorage</code>) — desmarque em computadores
+              compartilhados
+            </span>
+          </label>
+        </div>
+
+        <div className="p-3 border border-[var(--border-col)] bg-[var(--bg)] text-xs space-y-1.5 leading-relaxed">
+          <div className="font-mono-tabular font-bold uppercase text-[11px]">
+            Proteção Automática de Credenciais
+          </div>
+          <p className="text-[var(--fg-muted)]">
+            Antes de qualquer análise pela IA, senhas de redes Wi-Fi (<code>P:...</code>) e tokens
+            ou chaves em links (<code>token=</code>, <code>key=</code>, <code>password=</code>,{' '}
+            <code>secret=</code>) são <strong>mascarados automaticamente</strong> no seu navegador.
+          </p>
+          {previewRedactionCheck.hadSecrets && (
+            <p className="font-mono-tabular text-[11px] font-bold text-[var(--success)]">
+              ✓ Segredo detectado no código atual: ele será ocultado automaticamente antes de
+              qualquer envio externo.
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button
             type="button"
             onClick={() => {
-              setGeminiApiKey('');
+              clearGeminiApiKey();
               setAiKeyInput('');
+              setAiKeyStorageMode('session');
+              setAiKeyConfigured(false);
               setShowAiKeyModal(false);
-              showToast('Chave Gemini removida deste navegador.', 'info');
+              showToast('Chave da API Gemini removida deste navegador.', 'info');
             }}
-            className="brutal-btn min-h-[44px] px-4 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
+            className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[var(--surface)] text-[var(--error)] text-xs font-bold uppercase flex items-center gap-1.5"
           >
-            Limpar
+            <Trash2 className="w-3.5 h-3.5" />
+            Remover Chave
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const trimmed = aiKeyInput.trim();
-              setGeminiApiKey(trimmed);
-              setShowAiKeyModal(false);
-              if (trimmed) {
-                showToast('Chave da API Gemini salva localmente!', 'success');
-              } else {
-                showToast('Chave da API Gemini removida.', 'info');
-              }
-            }}
-            className="brutal-btn min-h-[44px] px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
-          >
-            Salvar Chave
-          </button>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={() => setShowAiKeyModal(false)}
+              className="brutal-btn min-h-[44px] px-4 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={incognito}
+              onClick={() => {
+                const trimmed = aiKeyInput.trim();
+                const targetMode: AiKeyStorageMode = incognito ? 'session' : aiKeyStorageMode;
+                setGeminiApiKey(trimmed, targetMode);
+                setAiKeyConfigured(hasGeminiApiKey());
+                setShowAiKeyModal(false);
+                if (trimmed) {
+                  showToast(
+                    targetMode === 'local'
+                      ? 'Chave Gemini salva neste navegador.'
+                      : 'Chave Gemini salva apenas para esta sessão!',
+                    'success'
+                  );
+                } else {
+                  showToast('Chave da API Gemini removida.', 'info');
+                }
+              }}
+              className="brutal-btn min-h-[44px] px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
+            >
+              Salvar Chave
+            </button>
+          </div>
         </div>
       </ModalDialog>
 
-      {/* MODAL DE AJUDA (Tecla F1) */}
+      {/* MODAL DE AJUDA & DICAS DE SEGURANÇA (Tecla F1) */}
       <ModalDialog
         isOpen={showHelpModal}
         onClose={() => setShowHelpModal(false)}
         titleId="helpModalTitle"
-        title="Guia Rápido & Atalhos · QR PRO Studio"
-        maxWidthClass="max-w-lg"
+        title="Guia Rápido & Segurança · QR PRO Studio"
+        maxWidthClass="max-w-xl"
       >
         <div className="space-y-3 text-xs leading-relaxed">
-          <p>
-            <strong>1. Gerador Universal (11 Protocolos):</strong> Crie QR Codes em vetor puro (SVG)
-            ou PNG até 3600px (300 DPI) para WhatsApp, PIX (com cálculo CRC16 oficial do Banco
-            Central), Wi-Fi, vCard 4.0, Eventos iCalendar e mais.
-          </p>
-          <p>
-            <strong>2. Estúdio de Cartões de Visita (90×50mm @ 300 DPI):</strong> Monte cartões
-            individuais ou importe uma planilha CSV da sua equipe inteira, com sangria técnica de
-            3mm e marcas de corte para pré-impressão gráfica.
-          </p>
-          <p>
-            <strong>3. Scanner Óptico & Câmera Nativa (Google Drive / Offline):</strong> Em
-            ambientes restritos sem HTTPS ou dentro do visualizador do Google Drive/Android, utilize
-            o botão de <em>Câmera Nativa do Sistema</em> para leitura instantânea.
-          </p>
-          <p>
-            <strong>4. Atalhos de Teclado:</strong> Pressione <kbd className="px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--border-col)] font-mono-tabular font-bold">F1</kbd> a qualquer
-            momento para abrir ou fechar este guia, e <kbd className="px-1.5 py-0.5 bg-[var(--surface-2)] border border-[var(--border-col)] font-mono-tabular font-bold">Esc</kbd> para fechar janelas
-            modais.
-          </p>
-          <p>
-            <strong>5. Privacidade Total:</strong> Todo o processamento gráfico, codificação
-            Reed-Solomon ISO 18004 e leitura óptica ocorrem 100% localmente no seu dispositivo.
-          </p>
+          <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
+            <div className="font-mono-tabular font-extrabold uppercase">
+              1. Gerador Universal, .VCF, .ICS & Placas A5/A4
+            </div>
+            <p className="text-[var(--fg-muted)]">
+              Crie códigos para 11 formatos (WhatsApp, PIX oficial com CRC16, Wi-Fi, Contato,
+              Evento e mais). Baixe arquivos diretos de agenda (<strong>.VCF</strong> e{' '}
+              <strong>.ICS</strong>), compartilhe em 1 clique ou imprima{' '}
+              <strong>Placas de Balcão (A5/A4)</strong> prontas para mesa e caixa.
+            </p>
+          </div>
+
+          <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
+            <div className="font-mono-tabular font-extrabold uppercase">
+              2. Teste de Leitura Óptica & Densidade Visual
+            </div>
+            <p className="text-[var(--fg-muted)]">
+              Personalizou cores, moldura ou marca central? Clique em{' '}
+              <strong>Testar Leitura Óptica</strong> abaixo da prévia: o sistema simula uma câmera
+              real decodificando seu desenho na hora antes de mandar para a gráfica.
+            </p>
+          </div>
+
+          <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
+            <div className="font-mono-tabular font-extrabold uppercase">
+              3. Scanner com Escudo Anti-Golpe & Conferência PIX
+            </div>
+            <p className="text-[var(--fg-muted)]">
+              Ao ler um QR Code, verificamos localmente a integridade matemática do PIX (CRC16),
+              alertamos sobre domínios disfarçados (<em>punycode</em>) ou redes abertas e mantemos o
+              botão de <strong>Câmera do Sistema</strong> para uso offline ou no Google Drive.
+            </p>
+          </div>
+
+          <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
+            <div className="font-mono-tabular font-extrabold uppercase">
+              4. Cartões 300 DPI, Lotes CSV & Favoritos no Histórico
+            </div>
+            <p className="text-[var(--fg-muted)]">
+              Monte cartões 90×50mm com sangria de 3mm (ou folha A4 com 10 cartões), baixe modelos{' '}
+              <strong>.CSV</strong> para lotes de até 5.000 códigos e marque com estrela (★) seus
+              códigos principais no Histórico para nunca perdê-los.
+            </p>
+          </div>
+
+          <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
+            <div className="font-mono-tabular font-extrabold uppercase">
+              5. Privacidade & Atalhos de Teclado
+            </div>
+            <p className="text-[var(--fg-muted)]">
+              Tudo roda localmente no seu navegador. Ative o <strong>Modo Privacidade</strong> no
+              topo quando não quiser registrar histórico. Use{' '}
+              <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
+                F1
+              </kbd>{' '}
+              para abrir esta ajuda e{' '}
+              <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
+                Esc
+              </kbd>{' '}
+              para fechar janelas.
+            </p>
+          </div>
         </div>
         <div className="flex justify-end pt-2">
           <button
@@ -1635,15 +2334,15 @@ export default function App() {
             onClick={() => setShowHelpModal(false)}
             className="brutal-btn min-h-[44px] px-5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase"
           >
-            Entendi
+            Entendi, Vamos Criar
           </button>
         </div>
       </ModalDialog>
 
-      {/* TOASTS */}
+      {/* NOTIFICAÇÕES RÁPIDAS (TOASTS) */}
       <div
         aria-live="polite"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+        className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
       >
         {toasts.map((t) => {
           const toastConfig: Record<
@@ -1677,8 +2376,8 @@ export default function App() {
 
       {/* RODAPÉ LIMPO */}
       <footer className="border-t-2 border-[var(--border-col)] bg-[var(--surface)] py-5 px-6 text-center font-mono-tabular text-xs text-[var(--fg-muted)]">
-        QR PRO Studio · Motor Vetorial ISO 18004 & Estúdio de Cartões de Visita · Processamento 100%
-        Client-Side
+        QR PRO Studio · Vetor ISO/IEC 18004, Cartões 300 DPI & Escudo Local de Segurança · 100% no
+        Seu Navegador
       </footer>
     </div>
   );

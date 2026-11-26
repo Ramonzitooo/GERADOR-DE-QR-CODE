@@ -690,22 +690,87 @@ export function isValidLogoDataUrl(url: string | undefined | null): boolean {
   return typeof url === 'string' && SAFE_LOGO_DATA_URL_RE.test(url.trim());
 }
 
+const FORBIDDEN_SVG_TAGS = new Set([
+  'script',
+  'foreignobject',
+  'iframe',
+  'object',
+  'embed',
+  'audio',
+  'video',
+  'animate',
+  'animatemotion',
+  'animatetransform',
+  'set',
+  'style',
+  'a',
+  'form',
+  'input',
+  'button',
+  'textarea',
+  'link',
+  'meta',
+  'base',
+]);
+
+function isUnsafeInlineStyle(styleValue: string): boolean {
+  const norm = String(styleValue || '')
+    .replace(/[\u0000-\u0020\u007F]+/g, '')
+    .toLowerCase();
+  return (
+    norm.includes('\\') ||
+    norm.includes('url(') ||
+    norm.includes('@import') ||
+    norm.includes('expression(') ||
+    norm.includes('javascript:') ||
+    norm.includes('vbscript:') ||
+    norm.includes('data:') ||
+    norm.includes('-moz-binding') ||
+    norm.includes('behavior:')
+  );
+}
+
 export function sanitizeSvg(svg: string): string {
   if (!svg) return '';
   let cleaned = String(svg)
     .replace(
-      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*>[\s\S]*?<\/\1>/gi,
+      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a|form|input|button|textarea|link|meta|base)\b[^>]*>[\s\S]*?<\/\1>/gi,
       ''
     )
     .replace(
-      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*\/?>/gi,
+      /<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a|form|input|button|textarea|link|meta|base)\b[^>]*\/?>/gi,
       ''
     )
-    .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .replace(
-      /\s+(?:xlink:)?href\s*=\s*(?:"(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^"]*"|'(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^']*'|(?!(?:#|data:image\/))[^\s>]+)/gi,
+      /\s+(?:on[a-z0-9_-]+|formaction|action|srcdoc|xlink:actuate)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi,
       ''
     )
+    .replace(/\s+src\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(
+      /\s+style\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+      (fullMatch, dq?: string, sq?: string, bare?: string) => {
+        const val = dq ?? sq ?? bare ?? '';
+        return isUnsafeInlineStyle(val) ? '' : fullMatch;
+      }
+    )
+    .replace(/<([a-zA-Z0-9:_-]+)\b([^>]*?)(\/?)>/g, (tagMatch, rawTag: string, attrs: string, selfClose: string) => {
+      const lowerTag = rawTag.toLowerCase().split(':').pop() || '';
+      if (FORBIDDEN_SVG_TAGS.has(lowerTag)) return '';
+      const safeAttrs = attrs.replace(
+        /\s+(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
+        (attrMatch, dq?: string, sq?: string, bare?: string) => {
+          const val = (dq ?? sq ?? bare ?? '').trim();
+          if (lowerTag === 'use') {
+            return val.startsWith('#') ? attrMatch : '';
+          }
+          if (val.startsWith('#') || SAFE_LOGO_DATA_URL_RE.test(val)) {
+            return attrMatch;
+          }
+          return '';
+        }
+      );
+      return `<${rawTag}${safeAttrs}${selfClose}>`;
+    })
     .replace(/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/gi, '');
 
   if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
@@ -713,18 +778,25 @@ export function sanitizeSvg(svg: string): string {
       const parser = new DOMParser();
       const doc = parser.parseFromString(cleaned, 'image/svg+xml');
       if (doc.querySelector('parsererror')) return '';
-      const forbidden = doc.querySelectorAll(
-        'script, foreignObject, iframe, object, embed, audio, video, animate, animateMotion, animateTransform, set, style, a'
-      );
-      forbidden.forEach((el) => el.remove());
-      doc.querySelectorAll('*').forEach((el) => {
-        const tag = el.tagName.toLowerCase();
+
+      Array.from(doc.getElementsByTagName('*')).forEach((el) => {
+        const tag = (el.localName || el.tagName || '').toLowerCase();
+        if (FORBIDDEN_SVG_TAGS.has(tag)) {
+          el.remove();
+          return;
+        }
         Array.from(el.attributes).forEach((attr) => {
           const name = attr.name.toLowerCase();
           const val = attr.value.trim();
           const valNorm = val.replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
+
           if (
             name.startsWith('on') ||
+            name === 'formaction' ||
+            name === 'action' ||
+            name === 'srcdoc' ||
+            name === 'src' ||
+            name === 'xlink:actuate' ||
             valNorm.includes('javascript:') ||
             valNorm.includes('vbscript:') ||
             valNorm.includes('data:text/html')
@@ -732,6 +804,12 @@ export function sanitizeSvg(svg: string): string {
             el.removeAttribute(attr.name);
             return;
           }
+
+          if (name === 'style' && isUnsafeInlineStyle(val)) {
+            el.removeAttribute(attr.name);
+            return;
+          }
+
           if (name === 'href' || name === 'xlink:href') {
             if (tag === 'use') {
               if (!val.startsWith('#')) el.removeAttribute(attr.name);

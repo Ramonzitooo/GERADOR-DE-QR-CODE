@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: https://cdnjs.cloudflare.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; worker-src 'self' blob:; child-src 'self' blob:; connect-src 'self' blob: https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'none';">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Permissions-Policy" content="camera=(self), microphone=(), geolocation=(), payment=(), usb=()">
     <link rel="manifest" href="../manifest.webmanifest">
     <meta name="theme-color" content="#0C0C0C">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>QR PRO — Gerador & Scanner Universal de QR Codes v3.8 PRO</title>
-    <meta name="description" content="Gerador e Scanner profissional Neo-Brutalista de QR Codes: WhatsApp, URL, PIX, Wi-Fi, vCard, Evento, E-mail, SMS, Telefone, Local e Texto. 100% offline via Web Worker & PWA.">
+    <title>QR PRO — Gerador, Cartões 300 DPI & Scanner Seguro de QR Codes v4.0</title>
+    <meta name="description" content="Crie, personalize e escaneie QR Codes com proteção anti-golpe e conferência PIX CRC16: WhatsApp, URL, PIX, Wi-Fi, Contato vCard, Evento, Cartões 90x50mm a 300 DPI e Lote offline.">
 
     <!-- Bibliotecas externas protegidas com SRI (Subresource Integrity) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous"></script>
@@ -1561,10 +1561,10 @@
             /* Top Bar Enxuta sem sobreposições */
             .top-bar {
                 padding: 0.5rem 0.65rem;
-                gap: 0.5rem;
+                gap: 0.4rem;
             }
             .brand {
-                gap: 0.45rem;
+                gap: 0.4rem;
                 min-width: 0;
             }
             .brand-mark {
@@ -1573,23 +1573,25 @@
                 flex-shrink: 0;
             }
             .brand-name {
-                font-size: 1.05rem;
+                font-size: 1rem;
                 letter-spacing: -0.01em;
+                white-space: nowrap;
             }
             .brand-tag {
-                font-size: 0.52rem;
-                padding: 0.1rem 0.35rem;
+                display: none !important;
             }
             .brand-sub {
                 display: none !important;
             }
             .top-bar-actions {
-                gap: 0.35rem;
+                gap: 0.3rem;
                 flex-shrink: 0;
             }
             .top-bar-actions .btn-sm {
-                padding: 0.4rem 0.55rem;
+                padding: 0.4rem 0.5rem;
                 font-size: 0.68rem;
+                min-width: 44px;
+                min-height: 44px;
             }
             .btn-help-text {
                 display: none;
@@ -1651,23 +1653,36 @@
                 line-height: 1.4;
             }
 
-            /* Navegação de Modos: 4 Colunas Perfeitas */
+            /* Navegação de Modos Mobile: Grade Simétrica 3 + 2 (Zero Aba Órfã, Alvos >= 48px) */
             .mode-nav {
                 display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 0.25rem;
+                grid-template-columns: repeat(6, minmax(0, 1fr));
+                gap: 0.35rem;
                 margin: 0.35rem 0 1rem;
                 border-bottom: 2px solid var(--border-col);
-                padding-bottom: 0.35rem;
+                padding-bottom: 0.45rem;
                 overflow-x: visible;
+            }
+            .mode-nav .mode-tab:nth-child(1),
+            .mode-nav .mode-tab:nth-child(2),
+            .mode-nav .mode-tab:nth-child(3) {
+                grid-column: span 2;
+            }
+            .mode-nav .mode-tab:nth-child(4),
+            .mode-nav .mode-tab:nth-child(5) {
+                grid-column: span 3;
+                flex-direction: row;
+                gap: 0.35rem;
             }
             .mode-tab {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                padding: 0.45rem 0.15rem;
-                font-size: 0.6rem;
+                min-height: 48px;
+                min-width: 44px;
+                padding: 0.45rem 0.25rem;
+                font-size: 0.64rem;
                 gap: 0.15rem;
                 border: 2px solid var(--border-col);
                 box-shadow: 2px 2px 0 var(--shadow-col);
@@ -1681,17 +1696,17 @@
                 transform: translateY(-1px) !important;
             }
             .mode-tab .tab-idx {
-                font-size: 0.52rem;
-                opacity: 0.7;
+                font-size: 0.54rem;
+                opacity: 0.75;
             }
             .mode-tab-title {
-                font-size: 0.58rem;
+                font-size: 0.64rem;
                 font-weight: 800;
-                line-height: 1.1;
+                line-height: 1.15;
             }
             .mode-tab .nav-badge {
-                font-size: 0.52rem;
-                padding: 0.05rem 0.25rem;
+                font-size: 0.56rem;
+                padding: 0.08rem 0.35rem;
             }
 
             /* Abas de Tipos: Carrossel Horizontal Tátil com Snap */
@@ -1975,11 +1990,11 @@
 
         @media (max-width: 380px) {
             .mode-tab {
-                font-size: 0.52rem;
-                padding: 0.4rem 0.1rem;
+                font-size: 0.58rem;
+                padding: 0.4rem 0.2rem;
             }
             .mode-tab-title {
-                font-size: 0.52rem;
+                font-size: 0.58rem;
             }
             .brand-name {
                 font-size: 0.92rem;
@@ -1988,6 +2003,294 @@
                 grid-template-columns: repeat(2, 1fr);
             }
         }
+
+        /* ======================================================
+           CONFORMIDADE WCAG 2.5.8 TARGET SIZE (>= 44x44px)
+        ====================================================== */
+        .btn,
+        .btn-sm,
+        .mini-tab,
+        .style-tab,
+        .preset-btn,
+        .cta-pill-btn,
+        .format-tab,
+        .res-tab,
+        .type-tab,
+        .viewport-tab-btn,
+        .history-pill,
+        .card-contact-chip,
+        .card-theme-tile {
+            min-height: 44px;
+            min-width: 44px;
+        }
+        .cta-pill-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ======================================================
+           ESCUDO ANTI-PHISHING, INSPETOR PIX, IA & IMPRESSÃO
+        ====================================================== */
+        .privacy-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            background: #FEF3C7;
+            color: #0C0C0C;
+            border: var(--border-sm) solid var(--border-col);
+            box-shadow: 4px 4px 0 var(--shadow-col);
+            padding: 0.65rem 1rem;
+            margin-bottom: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.74rem;
+            font-weight: 700;
+        }
+        [data-theme="dark"] .privacy-banner {
+            background: #422006;
+            color: #FEF3C7;
+            border-color: #FACC15;
+        }
+        .privacy-banner.visible { display: flex; }
+
+        .ai-status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--fg-muted);
+            border: 1px solid var(--border-col);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .ai-status-dot.online {
+            background: var(--accent-green);
+        }
+
+        .security-shield-panel {
+            border: var(--border-sm) solid var(--border-col);
+            box-shadow: 4px 4px 0 var(--shadow-col);
+            padding: 1rem;
+            margin-bottom: 1rem;
+            background: var(--surface-2);
+        }
+        .security-shield-panel.risk-safe {
+            border-left: 6px solid var(--success);
+        }
+        .security-shield-panel.risk-caution {
+            border-left: 6px solid var(--warn);
+            background: #FFFBEB;
+            color: #0C0C0C;
+        }
+        [data-theme="dark"] .security-shield-panel.risk-caution {
+            background: #291D09;
+            color: #FEF3C7;
+        }
+        .security-shield-panel.risk-danger {
+            border-left: 6px solid var(--error);
+            background: #FEF2F2;
+            color: #0C0C0C;
+        }
+        [data-theme="dark"] .security-shield-panel.risk-danger {
+            background: #2D1215;
+            color: #FEE2E2;
+        }
+        .security-badge-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            padding: 0.25rem 0.6rem;
+            border: 1.5px solid var(--border-col);
+        }
+        .security-badge-pill.safe { background: var(--success); color: #FFFFFF; }
+        .security-badge-pill.caution { background: #FACC15; color: #0C0C0C; }
+        .security-badge-pill.danger { background: var(--error); color: #FFFFFF; }
+        [data-theme="dark"] .security-badge-pill.safe,
+        [data-theme="dark"] .security-badge-pill.danger { color: #0C0C0C; }
+
+        .security-signal-list {
+            list-style: none;
+            margin-top: 0.65rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .security-signal-item {
+            background: var(--surface);
+            color: var(--fg);
+            border: 1.5px solid var(--border-col);
+            padding: 0.55rem 0.75rem;
+            font-size: 0.82rem;
+            line-height: 1.4;
+        }
+
+        .pix-inspector-card {
+            border: var(--border-sm) solid var(--border-col);
+            background: var(--surface);
+            box-shadow: 4px 4px 0 var(--shadow-col);
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        .pix-inspector-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.65rem;
+            margin-top: 0.65rem;
+        }
+        .pix-inspector-field {
+            background: var(--bg);
+            border: 1px solid var(--border-col);
+            padding: 0.5rem 0.65rem;
+        }
+        .pix-inspector-label {
+            font-family: var(--font-mono);
+            font-size: 0.62rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--fg-muted);
+            display: block;
+            margin-bottom: 0.15rem;
+        }
+        .pix-inspector-val {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            font-weight: 800;
+            word-break: break-word;
+            color: var(--fg);
+        }
+
+        .ai-explanation-box {
+            border: var(--border-sm) solid var(--border-col);
+            background: var(--surface-2);
+            box-shadow: 3px 3px 0 var(--shadow-col);
+            padding: 0.9rem 1rem;
+            margin-bottom: 1rem;
+            font-size: 0.86rem;
+            line-height: 1.5;
+        }
+
+        .history-card.is-pinned {
+            border-left: 6px solid var(--accent-safety);
+        }
+        .history-tag.pinned-tag {
+            background: var(--accent-safety);
+            color: #0C0C0C;
+        }
+
+        /* Overlay & Folha de Impressão (Placa de Balcão & Folha A4 10 Cartões) */
+        .print-stage-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--overlay);
+            z-index: 250;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto;
+            padding: 1.25rem 1rem 3rem;
+        }
+        .print-stage-overlay.open { display: flex; }
+        .print-toolbar {
+            width: 100%;
+            max-width: 820px;
+            background: var(--surface);
+            color: var(--fg);
+            border: var(--border) solid var(--border-col);
+            box-shadow: 6px 6px 0 var(--shadow-col);
+            padding: 0.85rem 1.1rem;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+        .print-sheet-paper {
+            background: #FFFFFF;
+            color: #0C0C0C;
+            border: 3px solid #0C0C0C;
+            box-shadow: 10px 10px 0 #000000;
+            width: 100%;
+            max-width: 780px;
+            padding: 2rem;
+        }
+        .print-a4-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0;
+            width: 100%;
+            max-width: 680px;
+            margin: 0 auto;
+            border: 1px dashed #666666;
+        }
+        .print-a4-card-slot {
+            aspect-ratio: 90 / 50;
+            border: 0.5px dashed #888888;
+            overflow: hidden;
+            line-height: 0;
+            background: #FFFFFF;
+        }
+        .print-a4-card-slot svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+            html, body {
+                background: #FFFFFF !important;
+                color: #0C0C0C !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            body > *:not(#printStageOverlay) {
+                display: none !important;
+            }
+            #printStageOverlay {
+                display: block !important;
+                position: static !important;
+                background: #FFFFFF !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .print-toolbar {
+                display: none !important;
+            }
+            .print-sheet-paper {
+                border: none !important;
+                box-shadow: none !important;
+                max-width: none !important;
+                width: 100% !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .print-a4-cards-grid {
+                display: grid !important;
+                grid-template-columns: 90mm 90mm !important;
+                grid-auto-rows: 50mm !important;
+                width: 180mm !important;
+                max-width: 180mm !important;
+                margin: 8mm auto 0 auto !important;
+                border: 0.25mm dashed #777777 !important;
+            }
+            .print-a4-card-slot {
+                width: 90mm !important;
+                height: 50mm !important;
+                border: 0.2mm dashed #999999 !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+        }
+
         .sr-only {
             position: absolute;
             width: 1px;
@@ -2027,7 +2330,7 @@
 </noscript>
 
 <!-- ========================================================
-     TOP BAR INDUSTRIAL & TELEMETRIA EM TEMPO REAL
+     BARRA SUPERIOR PRINCIPAL & ACESSO RÁPIDO
 ======================================================== -->
 <header class="top-bar">
     <div class="brand">
@@ -2035,68 +2338,82 @@
         <div style="display:flex; flex-direction:column; min-width:0;">
             <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
                 <span class="brand-name">QR PRO</span>
-                <span class="brand-tag">v3.8 PRO INDUSTRIAL</span>
+                <span class="brand-tag">v4.0 OFFLINE SEGURO</span>
             </div>
-            <span class="brand-sub" style="font-family:var(--font-mono); font-size:0.6rem; color:var(--fg-muted); letter-spacing:0.04em;">NEO-BRUTALIST WORKSTATION</span>
+            <span class="brand-sub" style="font-family:var(--font-mono); font-size:0.6rem; color:var(--fg-muted); letter-spacing:0.04em;">GERADOR, CARTÕES 300 DPI &amp; ESCUDO ANTI-GOLPE</span>
         </div>
     </div>
 
     <div class="top-bar-actions">
         <div class="hardware-status-badge" style="display:none;" id="offlineStatusBadge">
             <span class="pulse-led"></span>
-            <span>[OFFLINE-READY // MEM: 14.2MB // ENGINE: V3.8-ASM]</span>
+            <span>PRONTO OFFLINE · 100% LOCAL</span>
         </div>
-        <button class="btn btn-secondary btn-sm" id="installPwaBtn" style="display:none;" title="Instalar aplicativo" aria-label="Instalar aplicativo QR PRO">
-            <span class="material-symbols-outlined">install_desktop</span> Instalar App
+        <button class="btn btn-secondary btn-sm" id="installPwaBtn" style="display:none;" title="Instalar aplicativo no dispositivo" aria-label="Instalar aplicativo QR PRO no dispositivo">
+            <span class="material-symbols-outlined">install_desktop</span> <span class="btn-help-text">Instalar App</span>
         </button>
-        <button class="btn btn-secondary btn-sm" id="helpF1Btn" title="Atalhos e Ajuda" aria-label="Atalhos do teclado e central de ajuda">
+        <button class="btn btn-secondary btn-sm" id="aiConfigBtn" title="Configurar Assistente de IA Opcional (Google Gemini)" aria-label="Configurar Assistente de IA Opcional Google Gemini">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            <span class="ai-status-dot" id="aiKeyStatusDot" aria-hidden="true"></span>
+            <span class="btn-help-text">IA Opcional</span>
+        </button>
+        <button class="btn btn-secondary btn-sm" id="helpF1Btn" title="Central de Ajuda e Atalhos (F1)" aria-label="Abrir central de ajuda e atalhos do teclado">
             <span class="material-symbols-outlined">help</span> <span class="btn-help-text">Ajuda [F1]</span>
         </button>
-        <button class="icon-btn" id="themeToggle" title="Alternar tema" aria-label="Alternar tema claro/escuro">
+        <button class="icon-btn" id="themeToggle" title="Alternar entre tema claro e escuro" aria-label="Alternar entre tema claro e escuro">
             <span class="material-symbols-outlined">dark_mode</span>
         </button>
     </div>
 </header>
 
-<!-- BARRA DE HARDWARE SUPERIOR (CONTROLES MECÂNICOS RÁPIDOS) -->
+<!-- BARRA DE AJUSTES TÉCNICOS RÁPIDOS -->
 <div class="top-hardware-strip" id="topHardwareStrip">
     <div class="hardware-group">
         <!-- Switch Grade Guia -->
         <div class="hardware-switch-box">
             <span class="hardware-switch-label">GRADE GUIA:</span>
-            <button type="button" class="hardware-btn active" id="btnGridOn" aria-label="Ativar grade guia de corte">ON</button>
-            <button type="button" class="hardware-btn" id="btnGridOff" aria-label="Desativar grade guia de corte">OFF</button>
+            <button type="button" class="hardware-btn active" id="btnGridOn" aria-label="Mostrar grade guia de alinhamento na prévia">ON</button>
+            <button type="button" class="hardware-btn" id="btnGridOff" aria-label="Ocultar grade guia de alinhamento na prévia">OFF</button>
         </div>
 
-        <!-- Seletor ECC (Redundância / Correção de Erros) -->
+        <!-- Seletor ECC (Proteção de Leitura / Correção de Erros) -->
         <div class="hardware-switch-box">
-            <span class="hardware-switch-label">ECC:</span>
-            <button type="button" class="hardware-btn" data-ecc="L" title="Baixo (7%)" aria-label="Correção de erro L (Baixo 7%)">L</button>
-            <button type="button" class="hardware-btn active" data-ecc="M" title="Médio (15%)" aria-label="Correção de erro M (Médio 15%)">M</button>
-            <button type="button" class="hardware-btn" data-ecc="Q" title="Alto (25%)" aria-label="Correção de erro Q (Alto 25%)">Q</button>
-            <button type="button" class="hardware-btn" data-ecc="H" title="Máximo (30%)" aria-label="Correção de erro H (Máximo 30%)">H</button>
+            <span class="hardware-switch-label" title="Nível de proteção contra manchas, dobras ou logotipo no centro">PROTEÇÃO (ECC):</span>
+            <button type="button" class="hardware-btn" data-ecc="L" title="Leve (7%) — código mais simples para links longos" aria-label="Proteção de leitura nível L (Leve 7% de recuperação)">L</button>
+            <button type="button" class="hardware-btn active" data-ecc="M" title="Padrão (15%) — equilíbrio ideal para o dia a dia" aria-label="Proteção de leitura nível M (Padrão 15% de recuperação)">M</button>
+            <button type="button" class="hardware-btn" data-ecc="Q" title="Alta (25%) — ótimo para embalagens e adesivos externos" aria-label="Proteção de leitura nível Q (Alta 25% de recuperação)">Q</button>
+            <button type="button" class="hardware-btn" data-ecc="H" title="Máxima (30%) — recomendada para uso com logotipo" aria-label="Proteção de leitura nível H (Máxima 30% de recuperação)">H</button>
         </div>
 
         <!-- Seletor Rápido DPI -->
         <div class="hardware-switch-box">
-            <span class="hardware-switch-label">DPI:</span>
-            <button type="button" class="hardware-btn" data-dpi="72" title="Tela (72 DPI)" aria-label="Resolução 72 DPI (Tela)">72</button>
-            <button type="button" class="hardware-btn active" data-dpi="300" title="Impressão Padrão (300 DPI)" aria-label="Resolução 300 DPI (Impressão Padrão)">300</button>
-            <button type="button" class="hardware-btn" data-dpi="600" title="Alta Gráfica (600 DPI)" aria-label="Resolução 600 DPI (Alta Gráfica)">600</button>
+            <span class="hardware-switch-label" title="Densidade de pontos para tela ou impressão gráfica">IMPRESSÃO:</span>
+            <button type="button" class="hardware-btn" data-dpi="72" title="Uso em telas e redes sociais (72 DPI)" aria-label="Nitidez 72 DPI para telas digitais">72</button>
+            <button type="button" class="hardware-btn active" data-dpi="300" title="Impressão gráfica profissional (300 DPI)" aria-label="Nitidez 300 DPI para impressão gráfica padrão">300</button>
+            <button type="button" class="hardware-btn" data-dpi="600" title="Gráfica de altíssima definição (600 DPI)" aria-label="Nitidez 600 DPI para gráfica de alta definição">600</button>
         </div>
     </div>
 
     <div class="hardware-group">
-        <div class="hardware-status-badge">
+        <div class="hardware-status-badge" id="privacyTopChip" title="Seus códigos e leituras ficam apenas no seu aparelho">
             <span class="pulse-led"></span>
-            <span>PWR: 100% [ISOLATED]</span>
+            <span id="privacyTopChipText">100% LOCAL · SEM NUVEM</span>
         </div>
     </div>
 </div>
 
 <main class="app">
-    <!-- NAVEGAÇÃO DE MODOS DO APLICATIVO (ESTAMPADA STITCH) -->
-    <nav class="mode-nav" role="tablist" aria-label="Modo de Operação">
+    <!-- AVISO DE MODO PRIVACIDADE QUANDO ATIVO -->
+    <div id="privacyActiveBanner" class="privacy-banner" role="status" aria-live="polite">
+        <div style="display:flex; align-items:center; gap:0.5rem;">
+            <span class="material-symbols-outlined">shield_lock</span>
+            <span>Modo Privacidade ativo: nenhum código gerado, leitura ou senha está sendo salvo no histórico deste navegador.</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="disablePrivacyBannerBtn">Desativar Modo Privacidade</button>
+    </div>
+
+    <!-- NAVEGAÇÃO DE MODOS DO APLICATIVO (5 ESTAÇÕES DE TRABALHO) -->
+    <nav class="mode-nav" role="tablist" aria-label="Estações de trabalho do QR PRO">
         <button type="button" class="mode-tab active" id="modeGeneratorBtn" role="tab" aria-selected="true" aria-controls="viewGenerator">
             <span class="tab-idx">[01]</span>
             <span class="material-symbols-outlined">qr_code_2</span>
@@ -2128,7 +2445,7 @@
     <!-- ==================== VISTA 1: GERADOR ==================== -->
     <div id="viewGenerator" class="view-section active">
         <h1 class="display-title">GERADOR<br>QR UNIVERSAL<span class="dot">.</span></h1>
-        <p class="tagline">CRIE QR CODES PROFISSIONAIS EM VETOR OU RASTER · INDIVIDUAL OU EM LOTE</p>
+        <p class="tagline">CRIE QR CODES NÍTIDOS PARA PIX, WHATSAPP, WI-FI, CONTATOS E IMPRESSÃO GRÁFICA — 100% NO SEU APARELHO</p>
 
         <!-- ABAS DE NAVEGAÇÃO DE TIPOS (11 TIPOS) -->
         <nav id="typeTabs" class="type-tabs" role="tablist" aria-label="Tipos de QR Code"></nav>
@@ -2239,6 +2556,14 @@
                         </label>
                         <div id="contrastBadge" class="contrast-badge" aria-live="polite"></div>
                     </div>
+                    <div class="btn-row" style="margin-top:0.65rem;">
+                        <button type="button" class="btn btn-secondary btn-sm" id="swapColorsQuickBtn" title="Trocar cor dos módulos com a cor de fundo">
+                            <span class="material-symbols-outlined">swap_horiz</span> Inverter Cores
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" id="resetStyleDefaultBtn" title="Voltar ao visual preto e branco clássico">
+                            <span class="material-symbols-outlined">restart_alt</span> Restaurar Estilo Padrão
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Moldura & Chamada para Ação (CTA) -->
@@ -2320,53 +2645,52 @@
 
                 <!-- Privacidade -->
                 <div class="form-group">
-                    <label class="form-label">Privacidade</label>
+                    <label class="form-label">Privacidade e Histórico</label>
                     <label class="form-checkbox">
                         <input type="checkbox" id="privacyToggle">
-                        <span>Modo Incógnito</span>
+                        <span>Modo Privacidade (Não salvar no histórico)</span>
                     </label>
-                    <p class="privacy-notice">Proteção ativa: dados digitados e senhas são apagados ao fechar esta página.</p>
+                    <p class="privacy-notice">Quando ativado, nenhum texto, chave PIX ou senha digitada fica gravado após fechar esta aba.</p>
                 </div>
                 </div> <!-- /#designCardBody -->
             </section>
         </div>
 
-        <!-- COLUNA DA DIREITA: VIEWPORT CAM_VIRTUAL_01 & MOCKUP DISPLAY -->
+        <!-- COLUNA DA DIREITA: PRÉVIA AO VIVO & MOCKUP DE BALCÃO -->
         <div class="workspace-right">
-            <!-- VIEWPORT CHASSIS INDUSTRIAL STITCH -->
             <section id="previewBlock" class="viewport-chassis preview-sticky">
                 <!-- Viewport Header Strip -->
                 <div class="viewport-header">
                     <div style="display:flex; align-items:center; gap:0.4rem;">
-                        <span style="width:8px; height:8px; background:var(--error); border:1px solid var(--border-col); display:inline-block;"></span>
-                        <span>VIEWPORT // CAM_VIRTUAL_01</span>
+                        <span style="width:8px; height:8px; background:var(--accent-green); border:1px solid var(--border-col); display:inline-block;"></span>
+                        <span>PRÉVIA AO VIVO DO QR CODE</span>
                     </div>
-                    <span id="vpDpiText" style="color:var(--fg-muted);">300 DPI · 120x120 MM</span>
+                    <span id="vpDpiText" style="color:var(--fg-muted);">300 DPI · ALTA NITIDEZ</span>
                 </div>
 
                 <!-- Viewport Mode Tabs: 2D Limpo vs. Mockup Acrílico -->
-                <div class="viewport-tabs-bar" role="tablist">
+                <div class="viewport-tabs-bar" role="tablist" aria-label="Modo de visualização da prévia">
                     <button type="button" class="viewport-tab-btn active" id="vpTab2D" role="tab" aria-selected="true">
-                        [VETOR LIMPO 2D]
+                        QR Code 2D
                     </button>
                     <button type="button" class="viewport-tab-btn" id="vpTabMockup" role="tab" aria-selected="false">
-                        [MOCKUP FÍSICO DISPLAY]
+                        Simulação em Placa
                     </button>
                 </div>
 
                 <div id="previewArea" class="tech-grid-stage">
                     <!-- Dimensional Crosshair Markers -->
-                    <span class="tech-crosshair tl">X: 0.00</span>
-                    <span class="tech-crosshair tr">X: +120MM</span>
-                    <span class="tech-crosshair bl">Y: +120MM</span>
+                    <span class="tech-crosshair tl">ZONA DE SILÊNCIO</span>
+                    <span class="tech-crosshair tr">ISO 18004</span>
+                    <span class="tech-crosshair bl">VETOR PURO</span>
 
                     <!-- Placeholder quando vazio -->
                     <div id="previewPlaceholder" class="preview-placeholder">
                         <span class="material-symbols-outlined" style="font-size:3rem; color:var(--fg-muted);">qr_code_2</span>
-                        <strong style="display:block; margin-top:0.5rem; font-size:0.95rem; font-family:var(--font-mono); text-transform:uppercase;">Viewport em Espera</strong>
-                        <span style="display:block; font-size:0.75rem; margin-top:0.25rem; color:var(--fg-muted);">Insira os parâmetros no módulo ao lado para calibrar o sinal em tempo real.</span>
+                        <strong style="display:block; margin-top:0.5rem; font-size:0.95rem; font-family:var(--font-mono); text-transform:uppercase;">Pronto para Gerar seu QR Code</strong>
+                        <span style="display:block; font-size:0.78rem; margin-top:0.25rem; color:var(--fg-muted); max-width:280px; text-transform:none; font-family:var(--font-body);">Preencha os dados ao lado para visualizar o código na hora, 100% offline.</span>
                         <button type="button" id="loadSamplePayloadBtn" class="btn btn-secondary btn-sm" style="margin-top:0.85rem;">
-                            <span class="material-symbols-outlined">science</span> Carregar Exemplo de Teste
+                            <span class="material-symbols-outlined">science</span> Testar com Exemplo Pronto
                         </button>
                     </div>
 
@@ -2388,9 +2712,9 @@
                             <div class="acrylic-brand-header">
                                 <span style="display:flex; align-items:center; gap:0.25rem;">
                                     <span style="width:6px; height:6px; background:var(--accent); display:inline-block;"></span>
-                                    <span>DISPLAY TÁTICO</span>
+                                    <span>PLACA DE BALCÃO</span>
                                 </span>
-                                <span>MOD_01 // SPEC</span>
+                                <span>PRONTO PARA IMPRIMIR</span>
                             </div>
 
                             <div class="acrylic-qr-housing" id="acrylicQrHousing">
@@ -2411,24 +2735,32 @@
                 <div style="padding: 0.85rem; background: var(--surface); border-top: 2px solid var(--border-col);">
                     <div class="preview-direct-actions">
                         <button type="button" id="copyQrImageBtn" class="btn btn-primary btn-full" title="Copiar imagem PNG para colar diretamente com Ctrl+V">
-                            <span class="material-symbols-outlined">content_copy</span> Copiar Imagem
+                            <span class="material-symbols-outlined">content_copy</span> Copiar Imagem do QR
                         </button>
                         <div class="preview-btn-row">
-                            <button type="button" id="downloadSvgQuickBtn" class="btn btn-secondary btn-half" title="Baixar vetor SVG">
+                            <button type="button" id="downloadSvgQuickBtn" class="btn btn-secondary btn-half" title="Baixar arquivo vetorial SVG para gráfica e edição">
                                 <span class="material-symbols-outlined">download</span> Baixar SVG
                             </button>
-                            <button type="button" id="downloadPngQuickBtn" class="btn btn-secondary btn-half" title="Baixar raster PNG">
+                            <button type="button" id="downloadPngQuickBtn" class="btn btn-secondary btn-half" title="Baixar imagem PNG em alta resolução">
                                 <span class="material-symbols-outlined">image</span> Baixar PNG
                             </button>
                         </div>
-                        <button type="button" id="verifyQrScanBtn" class="btn btn-ghost btn-full" style="margin-top:0.35rem; border:1.5px dashed var(--border-col); font-size:0.76rem;" title="Executa auto-diagnóstico óptico ISO 18004 e testa a leitura do QR Code">
+                        <div class="preview-btn-row">
+                            <button type="button" id="shareQrPreviewBtn" class="btn btn-secondary btn-half" title="Compartilhar QR Code por WhatsApp, e-mail ou apps do celular">
+                                <span class="material-symbols-outlined">share</span> Compartilhar
+                            </button>
+                            <button type="button" id="printCounterSignBtn" class="btn btn-outlined btn-half" title="Imprimir placa pronta de balcão (PIX, Wi-Fi ou Cardápio) em A4/A5">
+                                <span class="material-symbols-outlined">print</span> Imprimir Placa
+                            </button>
+                        </div>
+                        <button type="button" id="verifyQrScanBtn" class="btn btn-ghost btn-full" style="margin-top:0.2rem; border:1.5px dashed var(--border-col); font-size:0.76rem;" title="Confere o contraste e testa a leitura óptica real deste QR Code">
                             <span class="material-symbols-outlined">verified</span> Testar Leitura Óptica deste QR
                         </button>
                     </div>
 
                     <div id="pixPreviewBar" style="display:none; width:100%; margin-top:0.65rem;">
                         <button type="button" id="copyPixPreviewBtn" class="btn btn-secondary btn-full btn-pix-copy">
-                            <span class="material-symbols-outlined">payments</span> Copiar Chave Copia e Cola
+                            <span class="material-symbols-outlined">payments</span> Copiar Código PIX Copia e Cola
                         </button>
                     </div>
                 </div>
@@ -2467,7 +2799,7 @@
     ======================================================== -->
     <div id="viewCards" class="view-section">
         <h1 class="display-title">STUDIO<br>CARTÕES DE VISITA<span class="dot">.</span></h1>
-        <p class="tagline">CARTÕES EXECUTIVOS NEO-BRUTALISTAS 90×50MM · PADRÃO GRÁFICO 300 DPI COM SANGRIA E MARCAS DE CORTE</p>
+        <p class="tagline">CARTÕES EXECUTIVOS 90×50MM · PADRÃO GRÁFICO 300 DPI COM SANGRIA DE 3MM, MARCAS DE CORTE E FOLHA A4</p>
 
         <!-- Split-View Grid -->
         <div class="workspace-grid">
@@ -2475,23 +2807,30 @@
             <div class="workspace-left">
                 <!-- Bloco 01: Colaboradores & Lote -->
                 <section class="block">
-                    <div class="block-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div class="block-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                         <div style="display:flex; align-items:center; gap:0.5rem;">
                             <span class="block-number">01</span>
-                            <span class="block-name">Colaboradores & Lote</span>
+                            <span class="block-name">Equipe &amp; Colaboradores</span>
                         </div>
                         <div class="btn-row" style="margin:0; gap:0.35rem;">
-                            <button type="button" class="btn btn-secondary btn-sm" id="cardAddContactBtn" title="Adicionar novo cartão">
+                            <button type="button" class="btn btn-secondary btn-sm" id="cardAddContactBtn" title="Adicionar novo membro da equipe">
                                 <span class="material-symbols-outlined" style="font-size:16px;">person_add</span> Novo
                             </button>
-                            <button type="button" class="btn btn-ghost btn-sm" id="cardImportCsvBtn" title="Importar lista CSV">
-                                <span class="material-symbols-outlined" style="font-size:16px;">upload_file</span> CSV
+                            <button type="button" class="btn btn-secondary btn-sm" id="cardDuplicateContactBtn" title="Duplicar cartão atual mantendo empresa, site e tema">
+                                <span class="material-symbols-outlined" style="font-size:16px;">content_copy</span> Duplicar Contato
+                            </button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="cardDownloadCsvTemplateBtn" title="Baixar planilha modelo .CSV pronta para preencher">
+                                <span class="material-symbols-outlined" style="font-size:16px;">table_view</span> Baixar Modelo .CSV
+                            </button>
+                            <button type="button" class="btn btn-ghost btn-sm" id="cardImportCsvBtn" title="Importar lista de colaboradores via arquivo CSV ou TXT">
+                                <span class="material-symbols-outlined" style="font-size:16px;">upload_file</span> Importar CSV
                             </button>
                             <input type="file" id="cardCsvFileInput" class="hidden-input" accept=".csv,.txt">
                         </div>
                     </div>
                     <!-- Chips de Seleção de Contatos -->
-                    <div id="cardContactChips" style="display:flex; gap:0.4rem; overflow-x:auto; padding:0.5rem 0 0.25rem 0; margin-bottom:0.75rem;"></div>
+                    <div id="cardContactChips" style="display:flex; gap:0.4rem; overflow-x:auto; padding:0.5rem 0 0.25rem 0; margin-bottom:0.5rem;"></div>
+                    <p class="form-hint" style="margin:0;">Dica: use <strong>Duplicar Contato</strong> para criar cartões da mesma empresa trocando apenas nome, telefone e e-mail.</p>
                 </section>
 
                 <!-- Bloco 02: Identidade & Contato -->
@@ -2614,7 +2953,7 @@
 
                     <!-- Barra de Ações de Download -->
                     <div class="btn-row" style="margin-top:1.25rem; flex-direction:column; gap:0.6rem;">
-                        <div style="display:flex; gap:0.5rem; width:100%;">
+                        <div style="display:flex; gap:0.5rem; width:100%; flex-wrap:wrap;">
                             <button type="button" class="btn btn-primary" id="cardDownloadSvgBtn" style="flex:1;">
                                 <span class="material-symbols-outlined">download</span> Baixar SVG
                             </button>
@@ -2622,14 +2961,17 @@
                                 <span class="material-symbols-outlined">image</span> Baixar PNG (300 DPI)
                             </button>
                         </div>
-                        <div style="display:flex; gap:0.5rem; width:100%;">
+                        <div style="display:flex; gap:0.5rem; width:100%; flex-wrap:wrap;">
                             <button type="button" class="btn btn-ghost" id="cardCopyPngBtn" style="flex:1;">
                                 <span class="material-symbols-outlined">content_copy</span> Copiar Imagem
                             </button>
                             <button type="button" class="btn btn-outlined" id="cardDownloadZipBtn" style="flex:1; border-color:var(--accent);">
-                                <span class="material-symbols-outlined">archive</span> Baixar Lote ZIP (<span id="cardTeamCountLabel">1</span>)
+                                <span class="material-symbols-outlined">archive</span> Pacote Equipe ZIP (<span id="cardTeamCountLabel">1</span>)
                             </button>
                         </div>
+                        <button type="button" class="btn btn-secondary btn-full" id="cardPrintA4SheetBtn" title="Monta folha A4 pronta para corte com 10 cartões 90x50mm (grade 2x5)">
+                            <span class="material-symbols-outlined">print</span> Imprimir Folha A4 (10 Cartões 90×50mm)
+                        </button>
                     </div>
                 </section>
             </div>
@@ -2637,58 +2979,54 @@
     </div><!-- /#viewCards -->
 
     <!-- ========================================================
-         VISTA 2: SCANNER TÁTICO HUD (OPTICAL APERTURE & LEITOR OFFLINE)
+         VISTA 3: LEITOR ÓPTICO & ESCUDO ANTI-GOLPE (SCANNER)
     ======================================================== -->
     <div id="viewScanner" class="view-section">
-        <!-- Sub-Header: Faixa de Telemetria Tática -->
-        <div class="history-terminal-strip" style="margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+        <!-- Sub-Header: Status do Leitor e Captura Rápida -->
+        <div class="history-terminal-strip" style="margin-bottom:1rem; flex-wrap:wrap; gap:0.6rem;">
             <div style="display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;">
-                <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.25rem 0.6rem; display:flex; align-items:center; gap:0.4rem;">
+                <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.3rem 0.65rem; display:flex; align-items:center; gap:0.4rem;">
                     <span class="pulse-led"></span>
                     <span style="font-family:var(--font-mono); font-size:0.68rem; font-weight:700; text-transform:uppercase;">
-                        [OPTICAL SCANNER HUD // SENSOR: ACTIVE // FPS: <span id="telemetry-fps">60.0</span> // RES: 1080P]
+                        LEITOR ÓPTICO + ESCUDO ANTI-GOLPE · <span id="telemetry-fps">PRONTO</span>
                     </span>
                 </div>
-                <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--fg-muted); display:flex; gap:0.5rem;">
-                    <span>EXP: AUTO-1/120</span>
-                    <span>|</span>
-                    <span>GAIN: +3.2dB</span>
-                    <span>|</span>
-                    <span style="color:var(--accent-teal); font-weight:700;">DSP MATRIX: ONLINE</span>
-                </div>
+                <span style="font-family:var(--font-mono); font-size:0.66rem; color:var(--fg-muted);">
+                    Conferência automática de PIX (CRC16), domínios suspeitos e redes Wi-Fi
+                </span>
             </div>
 
-            <!-- Quick Hardware Toggles -->
+            <!-- Controles Rápidos -->
             <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
                 <button type="button" class="btn btn-secondary btn-sm" id="scannerSnapPhotoBtn" aria-label="Fotografar QR Code com a câmera nativa do dispositivo">
                     <span class="material-symbols-outlined" style="font-size:16px;">photo_camera</span>
-                    <span>FOTOGRAFAR (OFFLINE DRIVE)</span>
+                    <span>Tirar Foto do QR (Offline)</span>
                 </button>
                 <input type="file" id="scannerDirectPhotoInput" class="hidden-input" accept="image/*" capture="environment" aria-label="Selecionar ou capturar foto do QR Code">
                 
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-camera-flip-quick" title="Alternar câmera frontal/traseira" aria-label="Alternar entre câmera frontal e traseira">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-camera-flip-quick" title="Alternar entre câmera traseira e frontal" aria-label="Alternar entre câmera frontal e traseira">
                     <span class="material-symbols-outlined" style="font-size:16px;">flip_camera_ios</span>
-                    <span id="cam-facing-txt">CAM: TRASEIRA</span>
+                    <span id="cam-facing-txt">Câmera Traseira</span>
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-filter-otsu" title="Filtro Binário Otsu para alta legibilidade" aria-label="Alternar filtro binário Otsu para aumentar contraste">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-filter-otsu" title="Aumenta o contraste para ler códigos apagados ou sob pouca luz" aria-label="Alternar filtro de alto contraste 200%">
                     <span class="material-symbols-outlined" style="font-size:16px;">filter_b_and_w</span>
-                    <span>OTSU: <strong id="otsu-status">DESLIGADO</strong></span>
+                    <span>Contraste 200%: <strong id="otsu-status">OFF</strong></span>
                 </button>
             </div>
         </div>
 
         <div style="max-width: 760px; margin: 0 auto;">
             <!-- Abas de Fonte: Câmera ao Vivo vs Arquivo -->
-            <div class="scanner-tabs" role="tablist" aria-label="Fonte do Scanner" style="margin-bottom:0.75rem;">
+            <div class="scanner-tabs" role="tablist" aria-label="Modo de captura do QR Code" style="margin-bottom:0.75rem;">
                 <button type="button" class="btn btn-secondary active" id="scannerCameraTab" role="tab" aria-selected="true">
                     <span class="material-symbols-outlined">videocam</span> Câmera ao Vivo
                 </button>
                 <button type="button" class="btn btn-ghost" id="scannerFileTab" role="tab" aria-selected="false">
-                    <span class="material-symbols-outlined">upload_file</span> Carregar Imagem
+                    <span class="material-symbols-outlined">upload_file</span> Ler Imagem da Galeria
                 </button>
             </div>
 
-            <!-- CÂMERA AO VIVO COM VIEWPORT TÁTICO HUD -->
+            <!-- CÂMERA AO VIVO -->
             <div id="scannerCameraWrap">
                 <!-- CARD DE DIAGNÓSTICO E RESOLUÇÃO DA CÂMERA AO VIVO -->
                 <div id="scannerNoticeCard" class="scanner-notice-card" style="display:none;" role="region" aria-live="polite" aria-labelledby="scannerNoticeTitle">
@@ -2696,33 +3034,32 @@
                         <span class="material-symbols-outlined" id="scannerNoticeIcon" style="font-size:2rem; color:var(--warn); flex-shrink:0;">videocam_off</span>
                         <div style="flex:1;">
                             <div id="scannerNoticeTitle" style="font-weight:800; font-size:0.95rem; text-transform:uppercase; margin-bottom:0.35rem; color:inherit;">
-                                Vídeo ao Vivo Bloqueado pelo Navegador
+                                Câmera ao Vivo Indisponível Neste Modo de Abertura
                             </div>
                             <p id="scannerNoticeDesc" style="font-size:0.85rem; line-height:1.45; margin:0 0 0.85rem 0; color:inherit;">
-                                O Chrome no Android bloqueia vídeo contínuo em arquivos locais do Google Drive (<code>content://</code>) sem exibir o diálogo do sistema. Para ler agora sem complicação, use a câmera nativa do seu celular!
+                                Navegadores em arquivos locais ou Google Drive (<code>content://</code>) bloqueiam vídeo contínuo por segurança. Toque em <strong>Fotografar QR Code</strong> abaixo para usar a câmera do seu aparelho na hora, 100% offline!
                             </p>
                             <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">
                                 <button type="button" class="btn btn-primary" id="scannerNoticeActionBtn" style="font-size:0.85rem; padding:0.45rem 0.8rem; font-weight:800;">
                                     <span class="material-symbols-outlined" style="font-size:1.1rem;">photo_camera</span> <span id="scannerNoticeActionText">Fotografar QR Code</span>
                                 </button>
                                 <button type="button" class="btn btn-ghost" id="scannerNoticeHelpBtn" style="font-size:0.85rem; padding:0.45rem 0.8rem;">
-                                    <span class="material-symbols-outlined" style="font-size:1.1rem;">help_outline</span> Como Ativar Vídeo ao Vivo
+                                    <span class="material-symbols-outlined" style="font-size:1.1rem;">help_outline</span> Como Ativar Vídeo Contínuo
                                 </button>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- HUD CONTAINER -->
+                <!-- VISOR DA CÂMERA -->
                 <div class="scanner-hud-container" id="scannerHudContainer">
                     <div class="scanner-hud-strip">
                         <div style="display:flex; align-items:center; gap:0.5rem;">
-                            <span>// MOD_02-A : OPTICAL APERTURE</span>
-                            <span style="background:var(--accent-green); color:#0C0C0C; font-size:0.6rem; padding:0.1rem 0.35rem; font-weight:800;">STREAMING</span>
+                            <span>VISOR DE LEITURA ÓPTICA</span>
+                            <span style="background:var(--accent-green); color:#0C0C0C; font-size:0.6rem; padding:0.1rem 0.35rem; font-weight:800;">AO VIVO</span>
                         </div>
-                        <div style="display:flex; align-items:center; gap:0.6rem; color:#A3A3A3; font-size:0.62rem;">
-                            <span>LATENCY: 0.8ms</span>
-                            <span>ISO 18004</span>
+                        <div style="display:flex; align-items:center; gap:0.6rem; color:#D4D4D8; font-size:0.62rem;">
+                            <span>Aponte a 15–25 cm com boa luz</span>
                         </div>
                     </div>
 
@@ -2731,22 +3068,17 @@
                         <canvas id="scannerCanvas" style="display:none;"></canvas>
                         <div id="html5QrCodeReaderWrap" style="width:100%; display:none;"></div>
                         
-                        <!-- CRT Scanline Texture -->
                         <div class="scanner-crt-lines"></div>
 
-                        <!-- Telemetria HUD Flutuante -->
                         <div class="scanner-hud-telemetry top-left">
-                            <span>FOV: 84.2° H // 62.1° V</span><br>
-                            <span>OPTICAL ZOOM: 1.0X (LOCK)</span><br>
-                            <span>CALIBRATION: [0.998, 0.001, -0.012]</span>
+                            <span>VERIFICAÇÃO LOCAL ATIVA</span><br>
+                            <span>PIX CRC16 · URL · WI-FI</span>
                         </div>
                         <div class="scanner-hud-telemetry top-right">
-                            <span>DIST: 0.35M</span><br>
-                            <span>TILT: 1.2°</span><br>
-                            <span style="color:var(--accent-green); font-weight:700;">FOCUS: LOCKED (99.4%)</span>
+                            <span>CENTRALIZE O CÓDIGO</span><br>
+                            <span style="color:var(--accent-green); font-weight:700;">LEITURA AUTOMÁTICA</span>
                         </div>
 
-                        <!-- Mira Reticular Tática Central -->
                         <div class="scanner-reticle-overlay">
                             <div class="scanner-reticle-target" id="scannerReticleTarget">
                                 <div class="scanner-reticle-corner tl"></div>
@@ -2762,13 +3094,13 @@
                 <!-- Controles do Leitor -->
                 <div class="btn-row" style="justify-content:center; margin:1rem 0; flex-wrap:wrap; gap:0.5rem;">
                     <button type="button" class="btn btn-secondary" id="scannerFlipCamBtn">
-                        <span class="material-symbols-outlined">flip_camera_ios</span> Inverter Câmera
+                        <span class="material-symbols-outlined">flip_camera_ios</span> Trocar Câmera
                     </button>
-                    <button type="button" class="btn btn-secondary" id="scannerHighContrastBtn" title="Ativar filtro de alto contraste para leitura de códigos difíceis">
+                    <button type="button" class="btn btn-secondary" id="scannerHighContrastBtn" title="Realça o contraste para ler QR Codes desbotados ou impressos em papel escuro">
                         <span class="material-symbols-outlined">contrast</span> <span id="scannerContrastText">Alto Contraste</span>
                     </button>
                     <button type="button" class="btn btn-primary" id="scannerTogglePlayBtn">
-                        <span class="material-symbols-outlined" id="scannerPlayIcon">pause</span> <span id="scannerPlayText">Pausar Leitor</span>
+                        <span class="material-symbols-outlined" id="scannerPlayIcon">pause</span> <span id="scannerPlayText">Pausar Câmera</span>
                     </button>
                 </div>
             </div>
@@ -2777,34 +3109,55 @@
             <div id="scannerFileWrap" style="display:none;">
                 <div class="scanner-dropzone" id="scannerDropzone" tabindex="0" role="button" aria-label="Clique ou arraste uma imagem contendo QR Code">
                     <span class="material-symbols-outlined">document_scanner</span>
-                    <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Arraste a imagem ou clique para selecionar</div>
-                    <p class="form-hint" style="margin:0;">Formatos suportados: PNG, JPG, WEBP, SVG ou foto da câmera</p>
+                    <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Toque para escolher uma imagem ou arraste aqui</div>
+                    <p class="form-hint" style="margin:0;">Aceita capturas de tela (prints), fotos da galeria e arquivos PNG, JPG, WEBP ou SVG (até 2 MB)</p>
                     <input type="file" id="scannerFileInput" class="hidden-input" accept="image/*">
                 </div>
             </div>
 
-            <!-- RESULTADO DO SCANNER -->
-            <div id="scanResultCard" class="scan-result-card" style="display:none;">
+            <!-- RESULTADO DO SCANNER COM ESCUDO ANTI-GOLPE & INSPETOR PIX -->
+            <div id="scanResultCard" class="scan-result-card" style="display:none;" aria-live="polite">
                 <div class="scan-result-header">
                     <div style="display:flex; align-items:center; gap:0.5rem;">
-                        <span class="material-symbols-outlined" style="color:var(--accent-green);">check_circle</span>
-                        <strong style="font-size:0.95rem; text-transform:uppercase; letter-spacing:0.04em;">QR Code Detectado</strong>
+                        <span class="material-symbols-outlined" style="color:var(--accent-green);">verified_user</span>
+                        <strong style="font-size:0.95rem; text-transform:uppercase; letter-spacing:0.04em;">QR Code Lido e Analisado</strong>
                     </div>
                     <span id="scanResultBadge" class="scan-result-badge">TEXTO</span>
                 </div>
+
+                <!-- Painel de Diagnóstico Anti-Phishing -->
+                <div id="scanSecurityPanel" class="security-shield-panel risk-safe" style="display:none;"></div>
+
+                <!-- Card de Conferência PIX Antes de Pagar -->
+                <div id="scanPixInspectorCard" class="pix-inspector-card" style="display:none;"></div>
+
+                <!-- Ações Contextuais 1-Clique (PIX, Wi-Fi, vCard .VCF, Evento .ICS) -->
+                <div id="scanSmartActionsRow" class="btn-row" style="display:none; margin-top:0; margin-bottom:0.85rem;"></div>
+
+                <!-- Explicação Opcional da IA -->
+                <div id="scanAiExplanationBox" class="ai-explanation-box" style="display:none;"></div>
+
+                <label class="form-label" style="margin-bottom:0.35rem;">Conteúdo Bruto Decodificado</label>
                 <div id="scanPayloadBox" class="scan-payload-box"></div>
+
                 <div class="btn-row" style="flex-wrap:wrap; gap:0.5rem;">
                     <button type="button" class="btn btn-primary" id="copyScanResultBtn">
-                        <span class="material-symbols-outlined">content_copy</span> Copiar Conteúdo
+                        <span class="material-symbols-outlined">content_copy</span> Copiar Código
                     </button>
                     <a id="openScanLinkBtn" class="btn btn-secondary" target="_blank" rel="noopener noreferrer" style="display:none; text-decoration:none;">
-                        <span class="material-symbols-outlined">open_in_new</span> Abrir Link Seguro
+                        <span class="material-symbols-outlined">open_in_new</span> Abrir Link no Navegador
                     </a>
+                    <button type="button" class="btn btn-secondary" id="shareScanResultBtn" title="Compartilhar conteúdo lido">
+                        <span class="material-symbols-outlined">share</span> Compartilhar
+                    </button>
+                    <button type="button" class="btn btn-outlined" id="explainScanAiBtn" title="Pedir explicação em linguagem simples via Google Gemini (opcional)">
+                        <span class="material-symbols-outlined">auto_awesome</span> Explicar com IA
+                    </button>
                     <button type="button" class="btn btn-ghost" id="loadScanInGeneratorBtn">
-                        <span class="material-symbols-outlined">edit_square</span> Reabrir no Gerador
+                        <span class="material-symbols-outlined">edit_square</span> Editar no Gerador
                     </button>
                     <button type="button" class="btn btn-ghost" id="rescanBtn">
-                        <span class="material-symbols-outlined">restart_alt</span> Escanear Novamente
+                        <span class="material-symbols-outlined">restart_alt</span> Ler Outro Código
                     </button>
                 </div>
             </div>
@@ -2812,75 +3165,86 @@
     </div>
 
     <!-- ========================================================
-         VISTA 3: TERMINAL DE HISTÓRICO LOCAL SEGURO
+         VISTA 4: HISTÓRICO LOCAL DO NAVEGADOR
     ======================================================== -->
     <div id="viewHistory" class="view-section">
-        <!-- Sub-Header & Telemetria do Histórico -->
         <div class="history-terminal-strip">
             <div>
-                <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
-                    <span style="background:var(--border-col); color:var(--bg); font-family:var(--font-mono); font-size:0.6rem; font-weight:800; padding:0.15rem 0.4rem; text-transform:uppercase;">
-                        SUBSISTEMA // LOG-03
+                <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem; flex-wrap:wrap;">
+                    <span style="background:var(--border-col); color:var(--bg); font-family:var(--font-mono); font-size:0.62rem; font-weight:800; padding:0.15rem 0.45rem; text-transform:uppercase;">
+                        HISTÓRICO LOCAL
                     </span>
                     <span style="display:inline-flex; align-items:center; gap:0.35rem; font-family:var(--font-mono); font-size:0.68rem; font-weight:700;">
                         <span class="pulse-led"></span>
-                        LOCAL ENCLAVE: ENCRYPTED
+                        SALVO APENAS NESTE NAVEGADOR
                     </span>
                 </div>
-                <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--fg-muted); display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <span style="color:var(--accent-teal); font-weight:700;">[LOCAL ENCLAVE]</span>
-                    <span>//</span>
-                    <span><strong id="historyEnclaveCount">0</strong> REGISTROS SALVOS</span>
-                    <span>//</span>
-                    <span style="color:var(--accent-green); font-weight:700;">0 BYTES NA NUVEM</span>
-                    <span>//</span>
-                    <span style="background:var(--surface); border:1px solid var(--border-col); padding:0 0.3rem; font-weight:700;">100% PRIVACIDADE ZERO-KNOWLEDGE</span>
+                <div style="font-family:var(--font-mono); font-size:0.66rem; color:var(--fg-muted); display:flex; gap:0.5rem; flex-wrap:wrap;">
+                    <span><strong id="historyEnclaveCount">0</strong> código(s) guardado(s)</span>
+                    <span>·</span>
+                    <span>Fixe códigos frequentes no topo com ★</span>
+                    <span>·</span>
+                    <span style="color:var(--accent-green); font-weight:700;">Zero envio externo</span>
                 </div>
             </div>
 
-            <!-- Master Control Buttons -->
+            <!-- Botões de Exportação e Limpeza -->
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                <button type="button" class="btn btn-secondary btn-sm" id="exportHistoryBtn" title="Exportar histórico em formato JSON">
+                <button type="button" class="btn btn-secondary btn-sm" id="exportHistoryCsvBtn" title="Exportar histórico para planilha CSV compatível com Excel">
+                    <span class="material-symbols-outlined" style="font-size:16px;">table_view</span> Exportar CSV
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="exportHistoryBtn" title="Exportar backup completo do histórico em formato JSON">
                     <span class="material-symbols-outlined" style="font-size:16px;">download</span> Exportar JSON
                 </button>
-                <button type="button" class="btn btn-ghost btn-sm" id="clearHistoryBtn" title="Limpar todos os registros do histórico">
-                    <span class="material-symbols-outlined" style="font-size:16px;">delete_sweep</span> Limpar
+                <button type="button" class="btn btn-ghost btn-sm" id="clearHistoryBtn" title="Apagar todos os registros do histórico local">
+                    <span class="material-symbols-outlined" style="font-size:16px;">delete_sweep</span> Limpar Tudo
                 </button>
             </div>
         </div>
 
         <div class="history-container">
-            <!-- Terminal CLI Input -->
             <div class="history-cli-wrap">
                 <div class="history-cli-prompt">&gt;_</div>
-                <input type="text" id="historySearchInput" class="history-cli-input" placeholder="BUSCAR POR PAYLOAD, CHAVE PIX, TXID, SSID OU CANAL... [CTRL + K]" aria-label="Buscar no histórico">
+                <input type="text" id="historySearchInput" class="history-cli-input" placeholder="Buscar por texto, chave PIX, nome, Wi-Fi ou site... (Ctrl + K)" style="text-transform:none;" aria-label="Buscar no histórico">
             </div>
 
-            <!-- Brutalist Pills Matrix -->
-            <div class="history-pills-row" id="historyFilters" role="group" aria-label="Filtros por tipo">
+            <!-- Filtros Completos de Origem, Favoritos e Protocolos -->
+            <div class="history-pills-row" id="historyFilters" role="group" aria-label="Filtrar histórico por categoria">
                 <button type="button" class="history-pill active" data-filter="all">
-                    <span>TODOS</span>
+                    <span>Todos</span>
                     <span class="history-pill-badge" id="countFilterAll">0</span>
                 </button>
-                <button type="button" class="history-pill" data-filter="scan">
-                    <span>SCANS</span>
-                    <span class="history-pill-badge" id="countFilterScan">0</span>
+                <button type="button" class="history-pill" data-filter="pinned">
+                    <span>★ Fixados</span>
+                    <span class="history-pill-badge" id="countFilterPinned">0</span>
                 </button>
                 <button type="button" class="history-pill" data-filter="gen">
-                    <span>GERADOS</span>
+                    <span>Gerados</span>
                     <span class="history-pill-badge" id="countFilterGen">0</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="scan">
+                    <span>Lidos</span>
+                    <span class="history-pill-badge" id="countFilterScan">0</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="whatsapp">
+                    <span style="width:8px; height:8px; background:var(--accent-green); display:inline-block;"></span>
+                    <span>WhatsApp</span>
                 </button>
                 <button type="button" class="history-pill" data-filter="pix">
                     <span style="width:8px; height:8px; background:var(--accent-teal); display:inline-block;"></span>
                     <span>PIX</span>
                 </button>
-                <button type="button" class="history-pill" data-filter="whatsapp">
-                    <span style="width:8px; height:8px; background:var(--accent-green); display:inline-block;"></span>
-                    <span>WHATSAPP</span>
+                <button type="button" class="history-pill" data-filter="vcard">
+                    <span style="width:8px; height:8px; background:var(--accent-vcard); display:inline-block;"></span>
+                    <span>vCard</span>
                 </button>
                 <button type="button" class="history-pill" data-filter="wifi">
                     <span style="width:8px; height:8px; background:var(--accent-safety); display:inline-block;"></span>
-                    <span>WI-FI</span>
+                    <span>Wi-Fi</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="event">
+                    <span style="width:8px; height:8px; background:var(--accent-event); display:inline-block;"></span>
+                    <span>Evento</span>
                 </button>
                 <button type="button" class="history-pill" data-filter="url">
                     <span style="width:8px; height:8px; background:var(--accent-cyan); display:inline-block;"></span>
@@ -2894,79 +3258,110 @@
 
             <div id="historyEmptyState" class="form-hint" style="display:none; text-align:center; padding:3rem 1rem;">
                 <span class="material-symbols-outlined" style="font-size:42px; display:block; margin:0 auto 0.5rem; opacity:0.5;">history_toggle_off</span>
-                <div style="font-weight:800; font-size:1rem; text-transform:uppercase; margin-bottom:0.25rem;">Nenhum registro encontrado</div>
-                <p style="margin:0; font-size:0.8rem;">Os QR Codes gerados ou escaneados aparecerão aqui para acesso rápido offline.</p>
+                <div id="historyEmptyTitle" style="font-weight:800; font-size:1rem; text-transform:uppercase; margin-bottom:0.25rem;">Seu histórico está vazio</div>
+                <p id="historyEmptyDesc" style="margin:0; font-size:0.82rem;">Os QR Codes que você gerar ou ler com o Scanner ficam guardados aqui para reutilizar quando quiser.</p>
             </div>
         </div>
     </div>
 
     <!-- ========================================================
-         VISTA 4: BATCH PIPELINE WORKSPACE (GERAÇÃO EM MASSA CONCORRENTE)
+         VISTA 5: GERAÇÃO EM LOTE (ENTRADA RÁPIDA + IMPORTAÇÃO CSV)
     ======================================================== -->
     <div id="viewBatch" class="view-section">
-        <div class="history-terminal-strip">
-            <div>
-                <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
-                    <span style="background:var(--accent-safety); color:#0C0C0C; font-family:var(--font-mono); font-size:0.6rem; font-weight:800; padding:0.15rem 0.4rem; text-transform:uppercase;">
-                        SUBSISTEMA // BATCH-04
-                    </span>
-                    <span style="display:inline-flex; align-items:center; gap:0.35rem; font-family:var(--font-mono); font-size:0.68rem; font-weight:700;">
-                        <span class="pulse-led"></span>
-                        CONCURRENT WEB WORKERS PIPELINE
-                    </span>
-                </div>
-                <div style="font-family:var(--font-mono); font-size:0.65rem; color:var(--fg-muted); display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <span style="color:var(--accent-teal); font-weight:700;">[MULTI-THREADING]</span>
-                    <span>//</span>
-                    <span>IMPORTAÇÃO DIRETA CSV & TXT</span>
-                    <span>//</span>
-                    <span style="color:var(--accent-green); font-weight:700;">EXPORTAÇÃO ZIP COMPLETA</span>
-                </div>
-            </div>
-        </div>
+        <h1 class="display-title">GERAÇÃO<br>EM LOTE<span class="dot">.</span></h1>
+        <p class="tagline">COLE UMA LISTA OU IMPORTE UMA PLANILHA CSV/TXT PARA GERAR DEZENAS DE QR CODES DE UMA SÓ VEZ</p>
 
         <div style="max-width: 860px; margin: 0 auto;">
-            <!-- Dropzone para Importação de Arquivos em Lote -->
+            <!-- Bloco 01: Seletor de Protocolo & Modelo CSV -->
             <div class="block" style="margin-bottom:1.5rem;">
-                <div class="block-title">
-                    <span class="block-number">01</span>
-                    <span>Importar Lista em Lote (CSV ou TXT)</span>
+                <div class="block-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem;">
+                        <span class="block-number">01</span>
+                        <span>Escolha o Tipo de QR Code do Lote</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="batchDownloadSampleCsvBtn" title="Baixar arquivo CSV de exemplo para o tipo selecionado">
+                        <span class="material-symbols-outlined" style="font-size:16px;">download</span> Baixar Modelo .CSV
+                    </button>
                 </div>
-                <div class="scanner-dropzone" id="batchDropzone" tabindex="0" role="button" aria-label="Clique ou arraste um arquivo CSV ou TXT">
-                    <span class="material-symbols-outlined" style="font-size:38px;">upload_file</span>
-                    <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Arraste uma planilha CSV ou arquivo TXT</div>
-                    <p class="form-hint" style="margin:0;">Um item por linha ou delimitado por vírgula / ponto-e-vírgula (ex: links, números WhatsApp, e-mails)</p>
-                    <input type="file" id="batchFileInput" class="hidden-input" accept=".csv,.txt">
-                </div>
-                <div id="batchFeedback" style="display:none; margin-top:0.75rem; padding:0.75rem 1rem; background:var(--surface); border:var(--border-sm) solid var(--border-col); font-family:var(--font-mono); font-size:0.85rem; font-weight:700;"></div>
-            </div>
-
-            <!-- Opções Rápidas de Destino -->
-            <div class="block" style="margin-bottom:1.5rem;">
-                <div class="block-title">
-                    <span class="block-number">02</span>
-                    <span>Tipo Alvo para o Processamento em Lote</span>
-                </div>
-                <p class="form-hint" style="margin-top:0;">Selecione para qual protocolo os itens da lista serão importados:</p>
-                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <p class="form-hint" style="margin-top:0; margin-bottom:0.65rem;">Cada linha da sua lista será convertida automaticamente para o formato escolhido:</p>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap;" role="group" aria-label="Protocolo de destino para geração em lote">
                     <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn active" data-type="whatsapp">WhatsApp</button>
-                    <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="url">URL / Link</button>
-                    <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="text">Texto Puro</button>
+                    <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="url">URL / Site</button>
+                    <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="text">Texto / Patrimônio</button>
                     <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="email">E-mail</button>
                     <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="sms">SMS</button>
                     <button type="button" class="btn btn-secondary btn-sm batch-target-type-btn" data-type="tel">Telefone</button>
                 </div>
             </div>
 
-            <!-- Botões de Execução -->
-            <div class="actions" style="margin-bottom:1.5rem;">
-                <button type="button" id="batchExecuteBtn" class="btn btn-primary">
-                    <span class="material-symbols-outlined">bolt</span> Executar Lote no Studio
+            <!-- Bloco 02: Textarea de Entrada Rápida em Lote -->
+            <div class="block" style="margin-bottom:1.5rem;">
+                <div class="block-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                    <div style="display:flex; align-items:center; gap:0.5rem;">
+                        <span class="block-number">02</span>
+                        <span>Entrada Rápida (Cole ou Digite sua Lista)</span>
+                    </div>
+                    <span id="batchLiveValidCount" class="badge" style="background:var(--surface-2); color:var(--fg); border:1.5px solid var(--border-col); padding:0.2rem 0.6rem; font-family:var(--font-mono); font-size:0.7rem;">0 itens válidos</span>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="batchQuickTextarea">Um item por linha (até 5.000 itens únicos)</label>
+                    <textarea id="batchQuickTextarea" class="form-textarea" rows="6" placeholder="Ex:&#10;11999998888&#10;21988887777&#10;81977776666"></textarea>
+                    <p class="form-hint" id="batchQuickHint">Dica: itens repetidos são removidos automaticamente para evitar códigos duplicados no pacote ZIP.</p>
+                </div>
+                <div class="btn-row">
+                    <button type="button" class="btn btn-secondary btn-sm" id="batchFillSampleBtn">
+                        <span class="material-symbols-outlined">science</span> Preencher Exemplo de Lote
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="batchClearTextBtn">
+                        <span class="material-symbols-outlined">backspace</span> Limpar Lista
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bloco 03: Importar Planilha CSV ou TXT (Opcional) -->
+            <div class="block" style="margin-bottom:1.5rem;">
+                <div class="block-title">
+                    <span class="block-number">03</span>
+                    <span>Ou Importe um Arquivo .CSV / .TXT</span>
+                </div>
+                <div class="scanner-dropzone" id="batchDropzone" tabindex="0" role="button" aria-label="Clique ou arraste um arquivo CSV ou TXT">
+                    <span class="material-symbols-outlined" style="font-size:38px;">upload_file</span>
+                    <div style="font-weight:800; font-size:1rem; text-transform:uppercase;">Arraste sua planilha CSV/TXT ou clique para escolher</div>
+                    <p class="form-hint" style="margin:0;">O conteúdo importado aparecerá na caixa acima para você conferir antes de gerar (máx. 2 MB)</p>
+                    <input type="file" id="batchFileInput" class="hidden-input" accept=".csv,.txt">
+                </div>
+                <div id="batchFeedback" style="display:none; margin-top:0.75rem; padding:0.75rem 1rem; background:var(--surface); border:var(--border-sm) solid var(--border-col); font-family:var(--font-mono); font-size:0.82rem; font-weight:700;"></div>
+            </div>
+
+            <!-- Botão de Execução -->
+            <div class="actions" style="margin-bottom:1.5rem; grid-template-columns:1fr;">
+                <button type="button" id="batchExecuteBtn" class="btn btn-primary btn-full">
+                    <span class="material-symbols-outlined">bolt</span> <span id="batchExecuteBtnText">Gerar Lote de QR Codes Agora</span>
                 </button>
             </div>
         </div>
     </div>
 </main>
+
+<!-- OVERLAY DE IMPRESSÃO (PLACA DE BALCÃO A5/A4 & FOLHA A4 DE 10 CARTÕES 90x50mm) -->
+<div id="printStageOverlay" class="print-stage-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="printStageTitle">
+    <div class="print-toolbar">
+        <div>
+            <strong id="printStageTitle" style="font-family:var(--font-display); font-size:0.95rem; text-transform:uppercase; display:block;">Visualização de Impressão</strong>
+            <span id="printStageSubtitle" style="font-family:var(--font-mono); font-size:0.7rem; color:var(--fg-muted);">Pronto para impressora ou salvar como PDF em tamanho real (100%)</span>
+        </div>
+        <div id="printStageOptions" style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;"></div>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+            <button type="button" class="btn btn-primary btn-sm" id="printStageConfirmBtn">
+                <span class="material-symbols-outlined">print</span> Imprimir / Salvar PDF
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" id="printStageCloseBtn" aria-label="Fechar visualização de impressão">
+                <span class="material-symbols-outlined">close</span> Fechar
+            </button>
+        </div>
+    </div>
+    <div id="printStageSheet" class="print-sheet-paper"></div>
+</div>
 
 <!-- DIALOG MODAL ACESSÍVEL -->
 <div id="dialog" class="dialog-overlay" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="dialogTitle" aria-describedby="dialogBody">
@@ -2976,7 +3371,7 @@
                 <span id="dialogIcon" class="material-symbols-outlined" aria-hidden="true"></span>
                 <h2 id="dialogTitle" class="dialog-title"></h2>
             </div>
-            <button class="icon-btn" id="dialogCloseBtn" aria-label="Fechar dialog">
+            <button class="icon-btn" id="dialogCloseBtn" aria-label="Fechar janela">
                 <span class="material-symbols-outlined">close</span>
             </button>
         </header>
@@ -2990,9 +3385,9 @@
 
 <footer class="footer">
     &copy; <span id="currentYear"></span> QR PRO &nbsp;//&nbsp; RAMON CAVALCANTI<br>
-    <span style="display:block;margin-top:0.3rem">100% Client-Side · Geração em Web Worker Offline</span>
-    <button id="clearDataBtn" class="btn btn-ghost" style="margin-top:0.5rem;font-size:0.65rem;padding:0.3rem 0.6rem">
-        <span class="material-symbols-outlined" style="font-size:14px">delete_sweep</span> Limpar dados locais
+    <span style="display:block;margin-top:0.3rem">100% no seu navegador · Funciona offline · Zero rastreamento</span>
+    <button id="clearDataBtn" class="btn btn-ghost btn-sm" style="margin-top:0.65rem;">
+        <span class="material-symbols-outlined" style="font-size:16px">delete_sweep</span> Apagar dados salvos neste navegador
     </button>
 </footer>
 
@@ -4309,10 +4704,15 @@ function payloadInfo(payload, eclH) {
 function sanitizeSvg(svg) {
     if (!svg) return '';
     const SAFE_LOGO_RE = /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i;
+    const DANGEROUS_STYLE_RE = /url\s*\(|@import|expression\s*\(|-moz-binding|behavior\s*:|javascript\s*:|vbscript\s*:|data\s*:\s*text\/html/i;
     let cleaned = String(svg)
         .replace(/<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
         .replace(/<(script|foreignObject|iframe|object|embed|audio|video|animate|animateMotion|animateTransform|set|style|a)\b[^>]*\/?>/gi, '')
-        .replace(/\s+on[a-z0-9_-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+(?:on[a-z0-9_-]+|formaction)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s+style\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi, (full, dq, sq, bare) => {
+            const rawVal = (dq ?? sq ?? bare ?? '').replace(/[\u0000-\u0020\u007F\\]+/g, '');
+            return DANGEROUS_STYLE_RE.test(rawVal) ? '' : full;
+        })
         .replace(/\s+(?:xlink:)?href\s*=\s*(?:"(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^"]*"|'(?!#|data:image\/(?:png|jpeg|jpg|webp|svg\+xml);base64,)[^']*'|(?!(?:#|data:image\/))[^\s>]+)/gi, '')
         .replace(/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/gi, '');
 
@@ -4320,7 +4720,7 @@ function sanitizeSvg(svg) {
         cleaned = DOMPurify.sanitize(cleaned, {
             USE_PROFILES: { svg: true, svgFilters: false },
             FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'object', 'embed', 'audio', 'video', 'animate', 'animateMotion', 'animateTransform', 'set', 'style', 'a'],
-            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'xlink:href'],
+            FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover', 'onfocus', 'onblur', 'xlink:href', 'formaction'],
             ALLOW_DATA_ATTR: false
         });
     }
@@ -4336,10 +4736,22 @@ function sanitizeSvg(svg) {
                 Array.from(el.attributes).forEach(attr => {
                     const name = attr.name.toLowerCase();
                     const val = attr.value.trim();
-                    const valNorm = val.replace(/[\u0000-\u0020\u007F]+/g, '').toLowerCase();
-                    if (name.startsWith('on') || valNorm.includes('javascript:') || valNorm.includes('vbscript:') || valNorm.includes('data:text/html')) {
+                    const valNorm = val.replace(/[\u0000-\u0020\u007F\\]+/g, '').toLowerCase();
+                    if (
+                        name.startsWith('on') ||
+                        name === 'formaction' ||
+                        valNorm.includes('javascript:') ||
+                        valNorm.includes('vbscript:') ||
+                        valNorm.includes('data:text/html')
+                    ) {
                         el.removeAttribute(attr.name);
                         return;
+                    }
+                    if (name === 'style') {
+                        if (DANGEROUS_STYLE_RE.test(val) || DANGEROUS_STYLE_RE.test(valNorm)) {
+                            el.removeAttribute(attr.name);
+                            return;
+                        }
                     }
                     if (name === 'href' || name === 'xlink:href') {
                         if (tag === 'use') {
@@ -4356,6 +4768,439 @@ function sanitizeSvg(svg) {
         }
     }
     return cleaned;
+}
+
+/* ==========================================================
+   PROTEÇÃO CSV INJECTION, ESCUDO ANTI-PHISHING & INSPETOR PIX
+========================================================== */
+function sanitizeCsvCell(val) {
+    const str = String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+    const safeFormula = /^[\s\r\n]*[=+\-@]|^[\t\r\n]/.test(str) ? `'${str}` : str;
+    const escaped = safeFormula.replace(/"/g, '""');
+    return `"${escaped}"`;
+}
+
+function formatHistoryCsv(items) {
+    const header = ['ID', 'Data_Hora_ISO', 'Fixado', 'Origem', 'Protocolo', 'Rotulo', 'Payload']
+        .map(sanitizeCsvCell)
+        .join(';');
+    const rows = (items || []).map(item => {
+        const dt = new Date(Number(item.timestamp));
+        const isoDate = !isNaN(dt.getTime()) ? dt.toISOString() : '';
+        return [item.id, isoDate, item.pinned ? 'SIM' : 'NAO', item.source, item.type, item.label, item.payload]
+            .map(sanitizeCsvCell)
+            .join(';');
+    });
+    return '\uFEFF' + [header, ...rows].join('\r\n');
+}
+
+const DANGEROUS_URI_SCHEMES = new Set([
+    'javascript:', 'data:', 'vbscript:', 'file:', 'intent:',
+    'about:', 'blob:', 'filesystem:', 'jar:', 'ms-msdt:', 'search-ms:'
+]);
+
+const KNOWN_URL_SHORTENERS = new Set([
+    'bit.ly', 'bitly.com', 'tinyurl.com', 't.co', 'cutt.ly', 'is.gd',
+    'v.gd', 'rebrand.ly', 'shorturl.at', 'encurtador.com.br',
+    'rb.gy', 'ow.ly', 'tiny.cc', 'buff.ly'
+]);
+
+const DANGEROUS_DOWNLOAD_EXT_RE = /\.(apk|exe|msi|bat|scr|ps1|cmd|vbs|hta|com\.exe)$/i;
+
+function inspectPixPayload(raw) {
+    let i = 0;
+    let tlvClean = true;
+    let tag63Start = -1;
+    const rootTlv = {};
+
+    while (i < raw.length) {
+        if (i + 4 > raw.length) { tlvClean = false; break; }
+        const id = raw.slice(i, i + 2);
+        const lenStr = raw.slice(i + 2, i + 4);
+        if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(lenStr)) { tlvClean = false; break; }
+        const len = parseInt(lenStr, 10);
+        if (isNaN(len) || len < 0 || i + 4 + len > raw.length) { tlvClean = false; break; }
+        const val = raw.slice(i + 4, i + 4 + len);
+        rootTlv[id] = val;
+        if (id === '63') {
+            tag63Start = i;
+            if (len !== 4 || i + 8 !== raw.length) tlvClean = false;
+            i += 4 + len;
+            break;
+        }
+        i += 4 + len;
+    }
+
+    if (i !== raw.length || tag63Start === -1) tlvClean = false;
+
+    let maiRaw = rootTlv['26'] || '';
+    if (!maiRaw) {
+        for (let tagNum = 27; tagNum <= 51; tagNum++) {
+            const candidate = rootTlv[String(tagNum)];
+            if (candidate && candidate.toLowerCase().includes('br.gov.bcb.pix')) {
+                maiRaw = candidate;
+                break;
+            }
+        }
+    }
+
+    const tag26 = maiRaw ? parseEmvTlv(maiRaw) : {};
+    const gui = (tag26['00'] || '').trim();
+    const staticKey = (tag26['01'] || '').trim();
+    const dynamicUrl = (tag26['25'] || '').trim();
+    const isDynamic = Boolean(dynamicUrl);
+    const key = staticKey || dynamicUrl || '';
+
+    const tag62 = rootTlv['62'] ? parseEmvTlv(rootTlv['62']) : {};
+    const txid = (tag62['05'] || '').trim();
+
+    let crcProvided = '';
+    let crcExpected = '';
+
+    if (tag63Start >= 0 && tag63Start + 8 <= raw.length) {
+        const payloadUpTo6304 = raw.slice(0, tag63Start + 4);
+        crcProvided = raw.slice(tag63Start + 4, tag63Start + 8).toUpperCase();
+        crcExpected = crc16(payloadUpTo6304);
+    } else {
+        const tailMatch = raw.match(/6304([0-9A-Za-z]{4})$/);
+        if (tailMatch) {
+            crcProvided = tailMatch[1].toUpperCase();
+            crcExpected = crc16(raw.slice(0, -4));
+        } else {
+            crcProvided = String(rootTlv['63'] || '').toUpperCase();
+            crcExpected = crc16(raw + '6304');
+        }
+    }
+
+    const crcValid = Boolean(
+        tlvClean &&
+        /^[0-9A-F]{4}$/.test(crcProvided) &&
+        crcProvided.length === 4 &&
+        crcProvided === crcExpected
+    );
+
+    return {
+        gui,
+        key,
+        merchantName: (rootTlv['59'] || '').trim(),
+        merchantCity: (rootTlv['60'] || '').trim(),
+        amount: (rootTlv['54'] || '').trim(),
+        txid,
+        crcProvided,
+        crcExpected,
+        crcValid,
+        isDynamic
+    };
+}
+
+function isLiteralIpHostname(hostname) {
+    if (!hostname) return false;
+    if (hostname.startsWith('[') && hostname.endsWith(']')) return true;
+    if (hostname.includes(':')) return true;
+    if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname)) return true;
+    if (/^(?:0x[0-9a-f]+|\d{8,10})$/i.test(hostname)) return true;
+    return false;
+}
+
+function analyzePayloadSecurity(payload) {
+    const raw = String(payload ?? '').trim();
+    const signals = [];
+
+    if (!raw) {
+        return {
+            riskLevel: 'safe',
+            summary: 'Nenhum conteúdo informado para verificação de segurança.',
+            signals
+        };
+    }
+
+    const cleanedForScheme = raw.replace(/[\u0000-\u0020\u007F]+/g, '');
+    const schemeMatch = cleanedForScheme.match(/^([a-zA-Z][a-zA-Z0-9+.-]*):/);
+    const explicitScheme = schemeMatch ? schemeMatch[1].toLowerCase() + ':' : '';
+
+    if (explicitScheme && DANGEROUS_URI_SCHEMES.has(explicitScheme)) {
+        signals.push({
+            level: 'danger',
+            code: 'DANGEROUS_SCHEME',
+            title: `Protocolo bloqueado por segurança (${explicitScheme})`,
+            detail: 'Este código tenta acionar comandos internos ou abrir arquivos locais no aparelho. Não execute nem copie este endereço no navegador.'
+        });
+        return {
+            riskLevel: 'danger',
+            summary: 'Alerta de segurança: este código usa um protocolo potencialmente malicioso e foi bloqueado.',
+            signals
+        };
+    }
+
+    const isHttpLike = /^(?:https?:\/\/|www\.)/i.test(cleanedForScheme);
+    const type = detectPayloadType(raw);
+
+    // 1. Inspeção de PIX (BR Code / EMVCo Banco Central)
+    if (type === 'pix' && !isHttpLike) {
+        const pixInspection = inspectPixPayload(raw);
+        const guiValid = pixInspection.gui.toLowerCase() === 'br.gov.bcb.pix';
+
+        if (!pixInspection.crcValid) {
+            signals.push({
+                level: 'danger',
+                code: 'PIX_CRC_INVALID',
+                title: 'Código PIX adulterado ou corrompido — checksum CRC16 inválido',
+                detail: `O dígito verificador CRC16 do código (${pixInspection.crcProvided || 'ausente'}) diverge do cálculo oficial (${pixInspection.crcExpected || 'N/A'}). Não realize o pagamento.`
+            });
+        }
+
+        if (!guiValid) {
+            signals.push({
+                level: 'danger',
+                code: 'PIX_GUI_INVALID',
+                title: 'Código PIX adulterado ou corrompido — checksum CRC16 inválido',
+                detail: 'O identificador oficial do arranjo PIX do Banco Central (BR.GOV.BCB.PIX) está ausente ou foi modificado. Não realize o pagamento.'
+            });
+        }
+
+        if (pixInspection.isDynamic && pixInspection.key) {
+            const dynCandidate = /^https?:\/\//i.test(pixInspection.key) ? pixInspection.key : `https://${pixInspection.key}`;
+            try {
+                const dynUrl = new URL(dynCandidate);
+                const dynHost = dynUrl.hostname.toLowerCase().replace(/\.$/, '');
+                if (/(?:^|\.)xn--/i.test(dynHost) || dynUrl.username || dynUrl.password) {
+                    signals.push({
+                        level: 'danger',
+                        code: 'PIX_DYNAMIC_URL_SUSPICIOUS',
+                        title: 'URL de cobrança dinâmica PIX suspeita',
+                        detail: `O servidor de cobrança dinâmica ("${dynHost}") contém caracteres disfarçados ou credenciais embutidas.`
+                    });
+                }
+            } catch {
+                signals.push({
+                    level: 'warning',
+                    code: 'PIX_DYNAMIC_URL_MALFORMED',
+                    title: 'Endereço do PIX dinâmico fora do padrão',
+                    detail: 'Confirme os dados do beneficiário diretamente no aplicativo do seu banco.'
+                });
+            }
+        }
+
+        if (pixInspection.crcValid && guiValid) {
+            signals.push({
+                level: 'info',
+                code: 'PIX_CRC_VALID',
+                title: 'Integridade matemática CRC16-CCITT confirmada',
+                detail: pixInspection.isDynamic
+                    ? 'PIX Dinâmico íntegro. Confira o nome do beneficiário, CNPJ/CPF e valor final na tela do seu banco antes de confirmar.'
+                    : 'Estrutura EMVCo do Banco Central íntegra. Confira sempre o nome do recebedor e o valor no seu banco antes de pagar.'
+            });
+        }
+
+        const hasDanger = signals.some(s => s.level === 'danger');
+        const hasWarning = signals.some(s => s.level === 'warning');
+        const riskLevel = hasDanger ? 'danger' : (hasWarning ? 'caution' : 'safe');
+        const summary = hasDanger
+            ? 'Atenção máxima: este código PIX apresenta falha de integridade ou adulteração — não faça o pagamento.'
+            : (hasWarning
+                ? 'Atenção recomendada: verifique com cuidado os dados do recebedor no aplicativo do seu banco.'
+                : 'Código PIX com estrutura e checksum CRC16 íntegros — confira o recebedor e o valor antes de pagar.');
+
+        return { riskLevel, summary, signals, pixInspection };
+    }
+
+    // 2. Inspeção de URLs, Deep Links e Links de WhatsApp
+    if (type === 'url' || type === 'whatsapp' || isHttpLike) {
+        if (explicitScheme && explicitScheme !== 'http:' && explicitScheme !== 'https:' && /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(cleanedForScheme)) {
+            signals.push({
+                level: 'warning',
+                code: 'CUSTOM_APP_SCHEME',
+                title: `Link abre aplicativo específico (${explicitScheme})`,
+                detail: 'Este código aciona um aplicativo externo fora do navegador. Só continue se reconhecer o serviço.'
+            });
+        }
+
+        const normalizedForParse = /^(?:www\.|wa\.me\/|api\.whatsapp\.com\/)/i.test(raw) ? `https://${raw}` : raw;
+        let hostname = undefined;
+
+        try {
+            const urlObj = new URL(normalizedForParse);
+            hostname = urlObj.hostname.toLowerCase().replace(/\.$/, '') || undefined;
+
+            const authorityMatch = normalizedForParse.match(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\/([^/?#]+)/);
+            const hasAtInAuthority = Boolean(urlObj.username || urlObj.password || (authorityMatch && authorityMatch[1].includes('@')));
+
+            if (hasAtInAuthority) {
+                signals.push({
+                    level: 'danger',
+                    code: 'URL_CREDENTIAL_SPOOFING',
+                    title: 'Endereço disfarçado com "@" na URL',
+                    detail: `O link tenta parecer outro site antes do "@", mas leva na verdade para "${hostname || 'destino oculto'}". Técnica clássica de phishing.`
+                });
+            }
+
+            if (hostname && /(?:^|\.)xn--/i.test(hostname)) {
+                signals.push({
+                    level: 'danger',
+                    code: 'IDN_PUNYCODE_HOMOGRAPH',
+                    title: 'Domínio internacionalizado suspeito (Punycode xn--)',
+                    detail: `O domínio real "${hostname}" usa codificação especial que pode imitar letras de bancos ou marcas conhecidas. Não informe senhas.`
+                });
+            }
+
+            const isIp = hostname ? isLiteralIpHostname(hostname) : false;
+            if (hostname && isIp) {
+                signals.push({
+                    level: 'warning',
+                    code: 'URL_IP_LITERAL',
+                    title: 'Endereço numérico de IP em vez de domínio oficial',
+                    detail: `O link conecta diretamente ao servidor "${hostname}" sem um domínio registrado. Evite preencher logins ou dados pessoais.`
+                });
+            }
+
+            if (urlObj.protocol === 'http:') {
+                signals.push({
+                    level: 'warning',
+                    code: 'INSECURE_HTTP',
+                    title: 'Conexão HTTP sem criptografia (sem cadeado HTTPS)',
+                    detail: 'As informações enviadas neste site trafegam abertas na rede. Nunca digite senhas, CPF ou dados de cartão.'
+                });
+            }
+
+            if (hostname) {
+                const bareHost = hostname.replace(/^www\./, '');
+                if (KNOWN_URL_SHORTENERS.has(bareHost)) {
+                    signals.push({
+                        level: 'warning',
+                        code: 'URL_SHORTENER',
+                        title: 'Link encurtado — o site de destino final está oculto',
+                        detail: `Este QR Code usa o encurtador "${bareHost}". Ao abrir, confira para qual endereço completo o navegador foi redirecionado.`
+                    });
+                }
+
+                const hostLabels = hostname.split('.').filter(Boolean);
+                if (!isIp && hostLabels.length >= 5) {
+                    signals.push({
+                        level: 'warning',
+                        code: 'EXCESSIVE_SUBDOMAINS',
+                        title: 'Quantidade incomum de subdomínios no endereço',
+                        detail: `O endereço "${hostname}" possui ${hostLabels.length} níveis, recurso usado com frequência para esconder o domínio real no final.`
+                    });
+                }
+            }
+
+            const decodedPath = safeDecodeURIComponent(urlObj.pathname);
+            const execMatch = decodedPath.match(DANGEROUS_DOWNLOAD_EXT_RE);
+            if (execMatch) {
+                signals.push({
+                    level: 'danger',
+                    code: 'EXECUTABLE_DOWNLOAD',
+                    title: `Download direto de aplicativo ou script (.${execMatch[1].toLowerCase()})`,
+                    detail: 'Instalar aplicativos (.apk, .exe) fora das lojas oficiais via QR Code oferece alto risco de golpe e controle remoto do aparelho.'
+                });
+            }
+
+            if (signals.length === 0 && hostname) {
+                signals.push({
+                    level: 'info',
+                    code: 'HTTPS_DOMAIN_STANDARD',
+                    title: type === 'whatsapp' ? 'Link oficial de conversa no WhatsApp' : 'Conexão criptografada (HTTPS) com formato padrão',
+                    detail: `Destino identificado: "${hostname}". Ainda assim, confira sempre se o nome do site está escrito corretamente.`
+                });
+            }
+        } catch {
+            signals.push({
+                level: 'warning',
+                code: 'MALFORMED_URL',
+                title: 'Endereço web com formato incompleto ou inválido',
+                detail: 'Não foi possível validar o domínio deste link com segurança. Tenha cautela ao abrir.'
+            });
+        }
+
+        const hasDanger = signals.some(s => s.level === 'danger');
+        const hasWarning = signals.some(s => s.level === 'warning');
+        const riskLevel = hasDanger ? 'danger' : (hasWarning ? 'caution' : 'safe');
+        const summary = hasDanger
+            ? 'Alerta de risco elevado: este link apresenta sinais típicos de golpe ou arquivo perigoso — evite abrir.'
+            : (hasWarning
+                ? 'Atenção recomendada: confira os avisos sobre este link antes de acessar no navegador.'
+                : `Nenhum truque visual detectado para "${hostname || 'este link'}" — mantenha atenção ao domínio no navegador.`);
+
+        const out = { riskLevel, summary, signals };
+        if (hostname) out.hostname = hostname;
+        return out;
+    }
+
+    // 3. Inspeção de Rede Wi-Fi
+    if (type === 'wifi') {
+        const rawEncMatch = raw.match(/(?:^WIFI:|;)\s*T:((?:\\.|[^\\;])*)/i);
+        const rawPassMatch = raw.match(/(?:^WIFI:|;)\s*P:((?:\\.|[^\\;])*)/i);
+        const encRaw = (rawEncMatch ? rawEncMatch[1] : '').replace(/\\([;:,\\"])/g, '$1').trim();
+        const passRaw = (rawPassMatch ? rawPassMatch[1] : '').replace(/\\([;:,\\"])/g, '$1').trim();
+
+        if (/^nopass$/i.test(encRaw) || (!encRaw && !passRaw)) {
+            signals.push({
+                level: 'warning',
+                code: 'WIFI_OPEN_NETWORK',
+                title: 'Rede Wi-Fi aberta (sem senha e sem proteção)',
+                detail: 'Redes abertas permitem que terceiros na mesma área interceptem conexões não seguras. Evite acessar bancos nela.'
+            });
+        } else if (/^wep$/i.test(encRaw)) {
+            signals.push({
+                level: 'warning',
+                code: 'WIFI_WEAK_WEP',
+                title: 'Padrão Wi-Fi WEP antigo e vulnerável',
+                detail: 'A criptografia WEP é obsoleta e não oferece proteção adequada. Prefira redes com segurança WPA2 ou WPA3.'
+            });
+        } else {
+            signals.push({
+                level: 'info',
+                code: 'WIFI_WPA_PROTECTED',
+                title: 'Configuração de Wi-Fi com criptografia WPA',
+                detail: 'Conecte-se apenas se você reconhecer o nome da rede (SSID) do local onde está.'
+            });
+        }
+
+        const hasWarning = signals.some(s => s.level === 'warning');
+        return {
+            riskLevel: hasWarning ? 'caution' : 'safe',
+            summary: hasWarning
+                ? 'Atenção recomendada: esta rede Wi-Fi possui nível de proteção reduzido ou aberto.'
+                : 'Configuração de rede Wi-Fi protegida por senha — confirme apenas se confiar no local.',
+            signals
+        };
+    }
+
+    // 4. Outros protocolos estruturados (vCard, Evento, E-mail, SMS, Telefone, Geo, Texto)
+    if (type === 'vcard') {
+        const parsedVc = parseScannedPayloadToFields(raw);
+        if (parsedVc.fields.f_vc_url && !isSafeUrlScheme(parsedVc.fields.f_vc_url)) {
+            signals.push({
+                level: 'danger',
+                code: 'VCARD_UNSAFE_URL',
+                title: 'Site inseguro embutido no cartão de contato',
+                detail: 'O campo de site deste contato contém um protocolo bloqueado por segurança.'
+            });
+        }
+    }
+
+    if (signals.length === 0) {
+        signals.push({
+            level: 'info',
+            code: 'STRUCTURED_CONTENT_SAFE',
+            title: 'Conteúdo estático verificado localmente',
+            detail: 'Nenhum script, executável ou redirecionamento oculto foi detectado neste código.'
+        });
+    }
+
+    const hasDanger = signals.some(s => s.level === 'danger');
+    const hasWarning = signals.some(s => s.level === 'warning');
+    const riskLevel = hasDanger ? 'danger' : (hasWarning ? 'caution' : 'safe');
+
+    return {
+        riskLevel,
+        summary: hasDanger
+            ? 'Alerta de segurança: este código contém dados bloqueados por risco ao dispositivo.'
+            : (hasWarning
+                ? 'Atenção recomendada: revise os dados abaixo antes de utilizar este código.'
+                : 'Verificação local concluída sem sinais suspeitos detectados neste código.'),
+        signals
+    };
 }
 
 function showToast(message, type = 'info', options = {}) {
@@ -4409,7 +5254,10 @@ const Types = {
                 <input type="file" id="f_csvInput" class="hidden-input" accept=".csv,.txt">
             </div>
             <div class="form-group">
-                <button type="button" id="f_suggest" class="btn btn-outlined btn-full"><span class="material-symbols-outlined">auto_awesome</span> Sugerir Mensagem Pronta</button>
+                <div class="btn-row" style="margin-top:0;">
+                    <button type="button" id="f_suggest" class="btn btn-secondary" style="flex:1;"><span class="material-symbols-outlined">chat_bubble</span> Frases Prontas</button>
+                    <button type="button" id="f_suggest_ai" class="btn btn-outlined" style="flex:1;"><span class="material-symbols-outlined">auto_awesome</span> Sugerir com IA</button>
+                </div>
             </div>
             <div class="form-group">
                 <label class="form-label" for="f_message">Mensagem Inicial (opcional)</label>
@@ -4425,6 +5273,7 @@ const Types = {
             $('f_csvInput').addEventListener('change', e => handleBatchFileImport(e.target?.files?.[0], 'whatsapp'));
             $('f_clear').addEventListener('click', () => handleClearWithUndo('whatsapp'));
             $('f_suggest').addEventListener('click', openWhatsappSuggestions);
+            $('f_suggest_ai')?.addEventListener('click', openAiWhatsappSuggestionsModal);
             updateBatchCounter('whatsapp');
         },
         previewPayload() {
@@ -4605,16 +5454,30 @@ const Types = {
             </div>
             <div class="form-group"><label class="form-label" for="f_vc_url">Website</label><input type="url" id="f_vc_url" class="form-input" placeholder="https://"></div>
             <div class="form-group" style="margin-top:0.75rem;">
-                <button type="button" id="f_vc_goToCards" class="btn btn-full" style="background:var(--accent); color:#0C0C0C; font-weight:800;">
-                    <span class="material-symbols-outlined">badge</span>
-                    Montar Cartão de Visita 90×50mm com este Contato
-                </button>
+                <div class="btn-row" style="margin-top:0;">
+                    <button type="button" id="f_vc_downloadVcf" class="btn btn-secondary" style="flex:1;">
+                        <span class="material-symbols-outlined">contact_phone</span> Salvar Contato (.VCF)
+                    </button>
+                    <button type="button" id="f_vc_goToCards" class="btn" style="flex:1.3; background:var(--accent); color:#0C0C0C; font-weight:800;">
+                        <span class="material-symbols-outlined">badge</span> Montar Cartão 90×50mm
+                    </button>
+                </div>
             </div>`,
         initForm(state) {
             ['firstName','lastName','phone','email','org','title','url'].forEach(f => {
                 const id = 'f_vc_' + f, key = 'vc_' + f;
                 if (state[key]) $(id).value = state[key];
                 $(id).addEventListener('input', () => { saveState(key, $(id).value); triggerPreview(); });
+            });
+            $('f_vc_downloadVcf')?.addEventListener('click', () => {
+                const p = this.previewPayload();
+                if (!p) {
+                    showToast('Preencha ao menos o Nome, Telefone ou E-mail antes de salvar o arquivo .VCF.', 'warning');
+                    return;
+                }
+                const d = this._data();
+                const slug = (`${d.firstName}_${d.lastName}`).trim().replace(/\s+/g,'_').replace(/\W/g,'') || 'contato';
+                downloadVcfFile(p, slug);
             });
             $('f_vc_goToCards')?.addEventListener('click', () => {
                 const d = this._data();
@@ -4676,6 +5539,11 @@ const Types = {
             <div class="form-group">
                 <label class="form-label" for="f_ev_desc">Descrição / Pauta</label>
                 <textarea id="f_ev_desc" class="form-textarea" rows="3" placeholder="Informações adicionais para a agenda..."></textarea>
+            </div>
+            <div class="form-group">
+                <button type="button" id="f_ev_downloadIcs" class="btn btn-secondary btn-full">
+                    <span class="material-symbols-outlined">event_available</span> Salvar Evento na Agenda (.ICS)
+                </button>
             </div>`,
         initForm(state) {
             ['title', 'start', 'end', 'loc', 'desc'].forEach(f => {
@@ -4687,6 +5555,16 @@ const Types = {
             $('f_ev_allday').addEventListener('change', () => {
                 saveState('ev_allday', $('f_ev_allday').checked.toString());
                 triggerPreview();
+            });
+            $('f_ev_downloadIcs')?.addEventListener('click', () => {
+                const p = this.previewPayload();
+                if (!p) {
+                    showToast('Informe o título do evento antes de salvar o arquivo .ICS para a agenda.', 'warning');
+                    return;
+                }
+                const d = this._data();
+                const slug = d.title.replace(/\s+/g, '_').replace(/\W/g, '').slice(0, 25) || 'evento';
+                downloadIcsFile(p, slug);
             });
             if (!$('f_ev_start').value) {
                 const toLocalIso = d => {
@@ -4964,16 +5842,22 @@ function switchType(typeKey) {
         <div class="block-title" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
             <div style="display:flex; align-items:center; gap:0.5rem;">
                 <span class="block-number">01</span>
-                <span>Dados :: ${esc(type.label)}</span>
-                ${type.batch ? '<span class="block-badge">Suporta lote</span>' : ''}
+                <span>Dados · ${esc(type.label)}</span>
+                ${type.batch ? '<span class="block-badge">Aceita lista em lote</span>' : ''}
             </div>
-            <button type="button" id="fillSampleBtn" class="btn btn-ghost btn-sm" style="padding:0.25rem 0.55rem; font-size:0.72rem;" title="Preencher com exemplo funcional para testar a geração imediatamente">
-                <span class="material-symbols-outlined" style="font-size:15px;">science</span> Preencher Exemplo
-            </button>
+            <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                <button type="button" id="fillSampleBtn" class="btn btn-ghost btn-sm" title="Preencher com exemplo realista para testar na hora">
+                    <span class="material-symbols-outlined" style="font-size:15px;">science</span> Preencher Exemplo
+                </button>
+                <button type="button" id="clearFormFieldsBtn" class="btn btn-ghost btn-sm" title="Limpar todos os campos deste formulário">
+                    <span class="material-symbols-outlined" style="font-size:15px;">ink_eraser</span> Limpar Campos
+                </button>
+            </div>
         </div>`;
     $('formCard').insertAdjacentHTML('beforeend', type.renderForm());
     type.initForm(loadAllState());
     $('fillSampleBtn')?.addEventListener('click', fillSampleForCurrentType);
+    $('clearFormFieldsBtn')?.addEventListener('click', clearCurrentFormFields);
 
     $('qrOutput').innerHTML = '';
     $('errorsArea').classList.remove('visible'); $('errorsArea').innerHTML = '';
@@ -4981,6 +5865,19 @@ function switchType(typeKey) {
     $('downloadAllBtn').disabled = true;
     generatedQrCodesData = [];
     triggerPreview();
+}
+
+function clearCurrentFormFields() {
+    const form = $('formCard');
+    if (!form) return;
+    form.querySelectorAll('input:not([type="file"]):not([type="checkbox"]), textarea').forEach(el => {
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    if (typeof updateBatchCounter === 'function') updateBatchCounter(currentType);
+    triggerPreview();
+    showToast(`Campos de ${Types[currentType]?.label || 'formulário'} limpos.`, 'info');
 }
 
 function fillSampleForCurrentType() {
@@ -5061,24 +5958,29 @@ function updatePreview() {
             $('copyPixPreviewBtn').onclick = async () => {
                 try {
                     await navigator.clipboard.writeText(payload);
-                    showToast('Código Copia-e-Cola PIX copiado com sucesso!', 'success');
-                } catch { showToast('Erro ao copiar código PIX.', 'error'); }
+                    showToast('Código PIX Copia e Cola copiado para a área de transferência!', 'success');
+                } catch { showToast('Não foi possível copiar o código PIX automaticamente.', 'error'); }
             };
         } else {
             $('pixPreviewBar').style.display = 'none';
         }
 
-        // Informações de densidade de dados + Validação Óptica ISO 18004
+        // Indicador humano de densidade, capacidade e integridade óptica ISO/IEC 18004
         const info = payloadInfo(payload, isValidLogoDataUrl(logoDataUrl));
         const inverted = isInvertedContrast();
         let el = $('previewArea').querySelector('.density-info'); if (el) el.remove();
         el = document.createElement('div');
         const statusLevel = (!integrity.valid || info.level === 'danger') ? 'danger' : (inverted || info.level === 'warn') ? 'warn' : 'ok';
         el.className = `density-info ${statusLevel} visible`;
+        const densityHuman = info.percent <= 40
+            ? 'Baixa densidade — leitura ultra-rápida'
+            : (info.percent < 80
+                ? 'Densidade moderada — leitura segura'
+                : 'Alta densidade — prefira imprimir maior (mín. 3,5 cm)');
         const isoBadge = integrity.valid
-            ? `<span style="color:var(--accent-green); font-weight:800;">✓ ISO 18004 OK</span> · v${integrity.version} (${integrity.size}×${integrity.size})`
+            ? `<span style="color:var(--accent-green); font-weight:800;">✓ ${densityHuman}</span>`
             : `<span style="color:var(--error); font-weight:800;">⚠️ ${esc(integrity.reason)}</span>`;
-        el.innerHTML = `${isoBadge} · <strong>${info.bytes}B</strong> · ECL ${info.ecl} (${info.percent}%)${inverted ? '<br>⚠️ Cores invertidas: prefira módulos escuros sobre fundo claro.' : ''}${info.level==='danger'?'<br>⚠️ Payload próximo do limite máximo!':''}`;
+        el.innerHTML = `${isoBadge}<br><span style="opacity:0.85;">Matriz v${integrity.version} (${integrity.size}×${integrity.size}) · Proteção ${info.ecl} · Capacidade usada: <strong>${info.percent}%</strong> (${info.bytes} bytes)</span>${inverted ? '<br>⚠️ Cores invertidas: use módulos escuros sobre fundo claro para leitura universal.' : ''}${info.level==='danger'?'<br>⚠️ Conteúdo próximo do limite máximo: reduza o texto para facilitar a leitura.':''}`;
         $('previewArea').appendChild(el);
     } catch(e) {
         console.error('Erro na prévia:', e);
@@ -5434,6 +6336,426 @@ async function verifyCurrentQrReadability() {
     }
 }
 
+function downloadVcfFile(vcardContent, slug = 'contato') {
+    if (!vcardContent) return;
+    const safeSlug = String(slug || 'contato').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'contato';
+    const blob = new Blob([vcardContent], { type: 'text/vcard;charset=utf-8' });
+    downloadBlob(blob, `${safeSlug}.vcf`);
+    showToast('Arquivo de contato (.VCF) salvo! Abra-o para adicionar à agenda.', 'success');
+}
+
+function downloadIcsFile(icalContent, slug = 'evento') {
+    if (!icalContent) return;
+    const safeSlug = String(slug || 'evento').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'evento';
+    const blob = new Blob([icalContent], { type: 'text/calendar;charset=utf-8' });
+    downloadBlob(blob, `${safeSlug}.ics`);
+    showToast('Arquivo de evento (.ICS) salvo! Abra-o para adicionar ao calendário.', 'success');
+}
+
+async function shareQrOrPayload({ payload, svgString = null, title = 'QR Code — QR PRO' }) {
+    if (!payload) {
+        showToast('Preencha ou escaneie um código antes de compartilhar.', 'warning');
+        return;
+    }
+    try {
+        if (navigator.share) {
+            if (svgString && typeof navigator.canShare === 'function' && typeof File !== 'undefined') {
+                try {
+                    const pngBlob = await svgToPngBlob(svgString, pngRes || 800, $('qrBgColor')?.value || '#FFFFFF', false);
+                    const file = new File([pngBlob], `qrcode-${currentType || 'pro'}.png`, { type: 'image/png' });
+                    if (navigator.canShare({ files: [file] })) {
+                        await navigator.share({
+                            title,
+                            text: isSafeUrlScheme(payload) ? payload : 'QR Code gerado no QR PRO',
+                            files: [file]
+                        });
+                        showToast('QR Code compartilhado com sucesso!', 'success');
+                        return;
+                    }
+                } catch (fileShareErr) {
+                    if (fileShareErr && fileShareErr.name === 'AbortError') return;
+                }
+            }
+            const shareData = { title, text: payload };
+            if (/^https?:\/\//i.test(payload) && isSafeUrlScheme(payload)) {
+                shareData.url = payload;
+            }
+            await navigator.share(shareData);
+            showToast('Conteúdo compartilhado com sucesso!', 'success');
+            return;
+        }
+    } catch (err) {
+        if (err && err.name === 'AbortError') return;
+    }
+
+    if (svgString) {
+        await copyCurrentPreviewToClipboard();
+    } else {
+        try {
+            await navigator.clipboard.writeText(payload);
+            showToast('Compartilhamento nativo indisponível neste dispositivo. Código copiado para a área de transferência!', 'info');
+        } catch {
+            showToast('Não foi possível compartilhar automaticamente.', 'warning');
+        }
+    }
+}
+
+let printPreviousFocus = null;
+function openPrintStage({ title, subtitle, optionsHtml = '', sheetHtml = '' }) {
+    const overlay = $('printStageOverlay');
+    if (!overlay) return;
+    printPreviousFocus = document.activeElement;
+    if ($('printStageTitle')) $('printStageTitle').textContent = title || 'Visualização de Impressão';
+    if ($('printStageSubtitle')) $('printStageSubtitle').textContent = subtitle || 'Pronto para imprimir ou salvar como PDF em escala 100%';
+    if ($('printStageOptions')) $('printStageOptions').innerHTML = optionsHtml;
+    if ($('printStageSheet')) $('printStageSheet').innerHTML = sheetHtml;
+    overlay.classList.add('open');
+    overlay.setAttribute('aria-hidden', 'false');
+    setTimeout(() => $('printStageConfirmBtn')?.focus(), 60);
+}
+
+function closePrintStage() {
+    const overlay = $('printStageOverlay');
+    if (!overlay || !overlay.classList.contains('open')) return;
+    overlay.classList.remove('open');
+    overlay.setAttribute('aria-hidden', 'true');
+    if (printPreviousFocus && typeof printPreviousFocus.focus === 'function') {
+        printPreviousFocus.focus();
+        printPreviousFocus = null;
+    }
+}
+
+function printCounterSign() {
+    const payload = Types[currentType].previewPayload();
+    if (!payload) {
+        showToast('Preencha os dados do QR Code primeiro para montar a placa de balcão.', 'warning');
+        return;
+    }
+
+    const svgStr = sanitizeSvg(generateLocalSvg(payload, {
+        width: 420,
+        margin: 3,
+        color: isInvertedContrast() ? '#0C0C0C' : $('qrColor').value,
+        background: '#FFFFFF',
+        transparentBg: false,
+        moduleStyle: moduleStyle,
+        eyeStyle: eyeStyle,
+        logoDataUrl: isValidLogoDataUrl(logoDataUrl) ? logoDataUrl : null,
+        frameStyle: 'none'
+    }));
+
+    let signHeadline = (frameStyle !== 'none' && frameText.trim()) ? frameText.trim() : '';
+    let detailsHtml = '';
+    let stepsHtml = '';
+
+    if (currentType === 'pix') {
+        if (!signHeadline) signHeadline = 'PAGUE AQUI COM PIX';
+        const name = ($('f_pix_name')?.value || 'Beneficiário').trim();
+        const city = ($('f_pix_city')?.value || '').trim();
+        const key = ($('f_pix_key')?.value || '').trim();
+        const amtVal = parsePixAmount($('f_pix_amount')?.value);
+        const amtFormatted = amtVal > 0 ? amtVal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : 'Valor livre (digite no app do banco)';
+        detailsHtml = `
+            <div style="margin-top:1.25rem; border:2px solid #0C0C0C; padding:0.9rem 1.1rem; text-align:left; font-family:'JetBrains Mono', monospace; font-size:0.84rem; background:#F8FAFC;">
+                <div style="margin-bottom:0.3rem;"><strong>RECEBEDOR:</strong> ${esc(name)}${city ? ' · ' + esc(city) : ''}</div>
+                <div style="margin-bottom:0.3rem;"><strong>VALOR:</strong> ${esc(amtFormatted)}</div>
+                ${key ? `<div><strong>CHAVE PIX:</strong> ${esc(key)}</div>` : ''}
+            </div>`;
+        stepsHtml = '1. Abra o aplicativo do seu banco · 2. Toque em Pix &gt; Ler QR Code · 3. Confira o nome do recebedor e confirme';
+    } else if (currentType === 'wifi') {
+        if (!signHeadline) signHeadline = 'CONECTE-SE AO WI-FI';
+        const ssid = ($('f_wifi_ssid')?.value || '').trim();
+        const enc = Types.wifi._enc === 'nopass' ? 'Rede Aberta (Sem senha)' : (Types.wifi._enc || 'WPA2');
+        const pw = ($('f_wifi_pw')?.value || '').trim();
+        detailsHtml = `
+            <div style="margin-top:1.25rem; border:2px solid #0C0C0C; padding:0.9rem 1.1rem; text-align:left; font-family:'JetBrains Mono', monospace; font-size:0.86rem; background:#F8FAFC;">
+                <div style="margin-bottom:0.3rem;"><strong>REDE (SSID):</strong> ${esc(ssid)}</div>
+                <div style="margin-bottom:0.3rem;"><strong>SEGURANÇA:</strong> ${esc(enc)}</div>
+                ${Types.wifi._enc !== 'nopass' && pw ? `<div id="printWifiPwRow"><strong>SENHA:</strong> ${esc(pw)}</div>` : ''}
+            </div>`;
+        stepsHtml = 'Aponte a câmera do seu celular para o código acima para conectar automaticamente à rede Wi-Fi';
+    } else {
+        const defaultTitles = {
+            whatsapp: 'FALE CONOSCO NO WHATSAPP',
+            url: 'ACESSE PELO CELULAR',
+            vcard: 'SALVE NOSSO CONTATO',
+            event: 'ADICIONE À SUA AGENDA',
+            email: 'ENVIE UM E-MAIL',
+            sms: 'ENVIE UM SMS',
+            tel: 'LIGUE AGORA',
+            geo: 'VEJA NOSSA LOCALIZAÇÃO',
+            text: 'ESCANEIE O QR CODE'
+        };
+        if (!signHeadline) signHeadline = defaultTitles[currentType] || 'ESCANEIE AQUI';
+        const previewShort = payload.length > 90 ? payload.slice(0, 87) + '…' : payload;
+        detailsHtml = `
+            <div style="margin-top:1.1rem; font-family:'JetBrains Mono', monospace; font-size:0.78rem; color:#3A3A3A; word-break:break-all;">
+                ${esc(previewShort)}
+            </div>`;
+        stepsHtml = 'Abra a câmera do seu celular e aponte para o código acima';
+    }
+
+    const sheetHtml = `
+        <div style="max-width:520px; margin:0 auto; border:4px solid #0C0C0C; padding:2rem 1.75rem; text-align:center; background:#FFFFFF; color:#0C0C0C;">
+            <div style="background:#0C0C0C; color:#FFFFFF; font-family:'Archivo Black', sans-serif; font-size:1.55rem; letter-spacing:0.03em; text-transform:uppercase; padding:0.75rem 1rem; margin-bottom:1.5rem;">
+                ${esc(signHeadline)}
+            </div>
+            <div style="display:inline-block; padding:1rem; border:3px solid #0C0C0C; background:#FFFFFF;">
+                <div style="width:280px; max-width:100%; margin:0 auto;">${svgStr}</div>
+            </div>
+            ${detailsHtml}
+            <div style="margin-top:1.35rem; padding-top:0.9rem; border-top:2px dashed #0C0C0C; font-family:'Space Grotesk', sans-serif; font-weight:700; font-size:0.86rem; color:#1E293B;">
+                ${stepsHtml}
+            </div>
+        </div>
+    `;
+
+    const wifiOptionHtml = (currentType === 'wifi' && Types.wifi._enc !== 'nopass' && ($('f_wifi_pw')?.value || '').trim())
+        ? `<label class="form-checkbox" style="min-height:44px; font-size:0.7rem;"><input type="checkbox" id="togglePrintWifiPw" checked><span>Exibir senha escrita na placa</span></label>`
+        : '';
+
+    openPrintStage({
+        title: 'Placa de Balcão Pronta para Imprimir (A4 / A5)',
+        subtitle: 'Ideal para recepção, caixa, mesas e displays de acrílico',
+        optionsHtml: wifiOptionHtml,
+        sheetHtml
+    });
+
+    $('togglePrintWifiPw')?.addEventListener('change', e => {
+        const row = $('printWifiPwRow');
+        if (row) row.style.display = e.target.checked ? 'block' : 'none';
+    });
+}
+
+function resetStyleToDefault() {
+    resetLogo();
+    window.frameStyle = frameStyle = 'none';
+    window.frameText = frameText = 'ESCANEIE AQUI';
+    saveState('frameStyle', 'none');
+    saveState('frameText', 'ESCANEIE AQUI');
+    if ($('frameTextInput')) $('frameTextInput').value = 'ESCANEIE AQUI';
+    document.querySelectorAll('#frameStyleTabs .style-tab').forEach(b => {
+        const active = b.dataset.frame === 'none';
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    if ($('frameDetailsWrap')) $('frameDetailsWrap').style.display = 'none';
+    applyStylePreset('classic');
+    showToast('Visual restaurado para o padrão clássico de alta leitura.', 'success');
+}
+
+/* ==========================================================
+   INTEGRAÇÃO COMPLETA DA IA OPCIONAL (window.QR_AI — Gemini)
+========================================================== */
+function updateAiStatusUI() {
+    const dot = $('aiKeyStatusDot');
+    const hasKey = Boolean(window.QR_AI && typeof window.QR_AI.hasApiKey === 'function' && window.QR_AI.hasApiKey());
+    if (dot) {
+        dot.classList.toggle('online', hasKey);
+        dot.title = hasKey ? 'Chave Gemini configurada' : 'Chave Gemini não configurada';
+    }
+}
+
+function openAiConfigModal(onSavedCallback = null) {
+    if (!window.QR_AI) {
+        showDialog({
+            title: 'Módulo de IA Indisponível Offline',
+            content: 'O arquivo auxiliar ai-helper.js não pôde ser carregado neste modo de abertura. Todos os geradores, cartões e leitores continuam 100% ativos offline.',
+            type: 'warning'
+        });
+        return;
+    }
+
+    const incognitoActive = isIncognito();
+    const currentKey = window.QR_AI.getApiKey ? window.QR_AI.getApiKey() : '';
+    const currentMode = window.QR_AI.getStorageMode ? window.QR_AI.getStorageMode() : 'session';
+
+    showDialog({
+        title: 'Assistente de IA Opcional (Google Gemini)',
+        type: 'info',
+        isHtml: true,
+        content: `
+            <div style="font-size:0.86rem; line-height:1.5;">
+                <p style="margin:0 0 0.75rem 0;">
+                    O QR PRO funciona <strong>100% sem chave de IA</strong>. Se desejar, conecte sua própria chave gratuita do <strong>Google Gemini</strong> para explicar códigos escaneados e criar sugestões personalizadas de mensagens para WhatsApp.
+                </p>
+                <div style="background:var(--surface-2); border:1.5px solid var(--border-col); padding:0.65rem 0.8rem; margin-bottom:0.85rem; font-size:0.8rem;">
+                    <strong>🔒 Proteção de Privacidade:</strong> Senhas de redes Wi-Fi (<code>P:...</code>) e tokens secretos em links são <strong>mascarados automaticamente</strong> no seu navegador antes de qualquer consulta à API.
+                </div>
+                ${incognitoActive ? `
+                <div style="background:#FEF3C7; color:#0C0C0C; border:2px solid #0C0C0C; padding:0.7rem 0.85rem; margin-bottom:0.85rem; font-size:0.8rem; font-weight:700;">
+                    ⚠️ Modo Privacidade Ativo: por segurança, novas chaves não são gravadas enquanto o Modo Privacidade estiver ligado. Desative-o no Gerador caso queira configurar a IA.
+                </div>` : ''}
+                <div class="form-group">
+                    <label class="form-label" for="aiModalKeyInput">Sua Chave da API Google Gemini</label>
+                    <div style="display:flex; gap:0.4rem;">
+                        <input type="password" id="aiModalKeyInput" class="form-input" placeholder="Cole sua chave AIza..." value="${esc(currentKey)}" ${incognitoActive ? 'disabled' : ''}>
+                        <button type="button" class="btn-icon" id="aiModalToggleVisibilityBtn" aria-label="Mostrar ou ocultar chave da API" ${incognitoActive ? 'disabled' : ''}>
+                            <span class="material-symbols-outlined">visibility_off</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group" style="margin-bottom:0.5rem;">
+                    <label class="form-label">Onde guardar sua chave</label>
+                    <label class="form-checkbox" style="display:flex; min-height:44px;">
+                        <input type="radio" name="aiStorageModeRadio" value="session" ${currentMode !== 'local' ? 'checked' : ''} ${incognitoActive ? 'disabled' : ''}>
+                        <span>Apenas nesta sessão — apaga ao fechar a aba (Recomendado)</span>
+                    </label>
+                    <label class="form-checkbox" style="display:flex; min-height:44px;">
+                        <input type="radio" name="aiStorageModeRadio" value="local" ${currentMode === 'local' ? 'checked' : ''} ${incognitoActive ? 'disabled' : ''}>
+                        <span>Lembrar neste navegador (localStorage)</span>
+                    </label>
+                </div>
+            </div>
+        `
+    });
+
+    const actions = $('dialogActions');
+    if (actions) {
+        actions.innerHTML = '';
+        if (currentKey) {
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-ghost';
+            removeBtn.style.color = 'var(--error)';
+            removeBtn.textContent = 'Remover Chave';
+            removeBtn.onclick = () => {
+                if (window.QR_AI.clearApiKey) window.QR_AI.clearApiKey();
+                else window.QR_AI.setApiKey('');
+                updateAiStatusUI();
+                closeDialog(true);
+                showToast('Chave da API Gemini removida deste navegador.', 'info');
+            };
+            actions.appendChild(removeBtn);
+        }
+
+        const cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-ghost';
+        cancelBtn.textContent = 'Fechar';
+        cancelBtn.onclick = () => closeDialog(false);
+        actions.appendChild(cancelBtn);
+
+        if (!incognitoActive) {
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'button';
+            saveBtn.className = 'btn btn-primary';
+            saveBtn.textContent = 'Salvar Chave';
+            saveBtn.onclick = () => {
+                const val = ($('aiModalKeyInput')?.value || '').trim();
+                if (!val) {
+                    showToast('Cole uma chave válida da API Gemini ou clique em Remover Chave.', 'warning');
+                    return;
+                }
+                const selectedRadio = document.querySelector('input[name="aiStorageModeRadio"]:checked');
+                const mode = selectedRadio && selectedRadio.value === 'local' ? 'local' : 'session';
+                window.QR_AI.setApiKey(val, mode);
+                updateAiStatusUI();
+                closeDialog(true);
+                showToast(mode === 'session' ? 'Chave Gemini ativa apenas para esta sessão!' : 'Chave Gemini salva neste navegador!', 'success');
+                if (typeof onSavedCallback === 'function') onSavedCallback();
+            };
+            actions.appendChild(saveBtn);
+        }
+    }
+
+    $('aiModalToggleVisibilityBtn')?.addEventListener('click', function() {
+        const inp = $('aiModalKeyInput');
+        const ic = this.querySelector('.material-symbols-outlined');
+        if (!inp) return;
+        const hidden = inp.type === 'password';
+        inp.type = hidden ? 'text' : 'password';
+        if (ic) ic.textContent = hidden ? 'visibility' : 'visibility_off';
+    });
+}
+
+function openAiWhatsappSuggestionsModal() {
+    if (isIncognito()) {
+        showToast('Desative o Modo Privacidade caso queira consultar sugestões externas com IA.', 'warning');
+        return;
+    }
+    if (!window.QR_AI) {
+        showToast('Módulo opcional de IA indisponível offline. Use "Frases Prontas" ao lado!', 'warning');
+        return;
+    }
+    if (!window.QR_AI.hasApiKey()) {
+        openAiConfigModal(() => openAiWhatsappSuggestionsModal());
+        return;
+    }
+
+    showDialog({
+        title: 'Sugerir Mensagens de WhatsApp com IA',
+        type: 'info',
+        isHtml: true,
+        content: `
+            <div>
+                <div class="form-group">
+                    <label class="form-label" for="aiWaContextInput">Qual é o objetivo deste QR Code?</label>
+                    <input type="text" id="aiWaContextInput" class="form-input" placeholder="Ex: Agendamento de consulta, cardápio de hamburgueria, suporte técnico..." value="${esc(($('f_message')?.value || '').slice(0, 80))}">
+                    <p class="form-hint">A IA criará 4 opções curtas e naturais em português para você escolher com 1 clique.</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-full" id="aiWaGenerateBtn">
+                    <span class="material-symbols-outlined">auto_awesome</span> Gerar 4 Sugestões Agora
+                </button>
+                <div id="aiWaResultsArea" style="margin-top:0.9rem;"></div>
+            </div>
+        `
+    });
+
+    const actions = $('dialogActions');
+    if (actions) {
+        actions.innerHTML = '';
+        const cfgBtn = document.createElement('button');
+        cfgBtn.type = 'button';
+        cfgBtn.className = 'btn btn-ghost btn-sm';
+        cfgBtn.textContent = 'Configurar Chave IA';
+        cfgBtn.onclick = () => { closeDialog(false); openAiConfigModal(); };
+        actions.appendChild(cfgBtn);
+
+        const closeB = document.createElement('button');
+        closeB.type = 'button';
+        closeB.className = 'btn btn-secondary btn-sm';
+        closeB.textContent = 'Fechar';
+        closeB.onclick = () => closeDialog(false);
+        actions.appendChild(closeB);
+    }
+
+    $('aiWaGenerateBtn')?.addEventListener('click', async () => {
+        const btn = $('aiWaGenerateBtn');
+        const area = $('aiWaResultsArea');
+        const ctx = ($('aiWaContextInput')?.value || '').trim() || 'Atendimento comercial cordial e rápido';
+        if (!btn || !area) return;
+        const orig = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="material-symbols-outlined animate-spin">sync</span> Criando sugestões...';
+        area.innerHTML = '';
+        try {
+            const list = await window.QR_AI.suggestWhatsappMessages(ctx);
+            area.innerHTML = '';
+            list.forEach(msg => {
+                const sb = document.createElement('button');
+                sb.type = 'button';
+                sb.className = 'suggestion-btn';
+                sb.textContent = msg;
+                sb.onclick = () => {
+                    if ($('f_message')) $('f_message').value = msg;
+                    saveState('wa_message', msg);
+                    closeDialog(true);
+                    triggerPreview();
+                    showToast('Mensagem aplicada ao QR Code do WhatsApp!', 'success');
+                };
+                area.appendChild(sb);
+            });
+        } catch (err) {
+            const errMsg = err instanceof Error ? err.message : 'Não foi possível consultar a IA no momento.';
+            area.innerHTML = `<div class="feedback-card error"><span class="material-symbols-outlined">error</span><div>${esc(errMsg)}</div></div>`;
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = orig;
+        }
+    });
+}
+
 function setupPreviewActions() {
     const copyBtn = $('copyQrImageBtn');
     if (copyBtn) copyBtn.addEventListener('click', copyCurrentPreviewToClipboard);
@@ -5444,11 +6766,40 @@ function setupPreviewActions() {
     const pngBtn = $('downloadPngQuickBtn');
     if (pngBtn) pngBtn.addEventListener('click', downloadCurrentPreviewPng);
 
+    const shareBtn = $('shareQrPreviewBtn');
+    if (shareBtn) {
+        shareBtn.addEventListener('click', () => {
+            const payload = Types[currentType].previewPayload();
+            if (!payload) {
+                showToast('Preencha os dados primeiro para compartilhar o QR Code.', 'warning');
+                return;
+            }
+            const svgStr = generateLocalSvg(payload, {
+                width: pngRes || 800, margin: 2,
+                color: $('qrColor').value,
+                background: $('qrBgColor').value,
+                transparentBg: false,
+                moduleStyle: moduleStyle,
+                eyeStyle: eyeStyle,
+                logoDataUrl: logoDataUrl,
+                frameStyle: frameStyle,
+                frameText: frameText
+            });
+            shareQrOrPayload({ payload, svgString: svgStr, title: `QR Code ${Types[currentType]?.label || ''}` });
+        });
+    }
+
+    const printSignBtn = $('printCounterSignBtn');
+    if (printSignBtn) printSignBtn.addEventListener('click', printCounterSign);
+
     const verifyBtn = $('verifyQrScanBtn');
     if (verifyBtn) verifyBtn.addEventListener('click', verifyCurrentQrReadability);
 
     const sampleBtn = $('loadSamplePayloadBtn');
     if (sampleBtn) sampleBtn.addEventListener('click', fillSampleForCurrentType);
+
+    $('swapColorsQuickBtn')?.addEventListener('click', swapQrColors);
+    $('resetStyleDefaultBtn')?.addEventListener('click', resetStyleToDefault);
 }
 
 /* ==========================================================
@@ -5796,10 +7147,17 @@ function handleBatchFileImport(file, typeKey = currentType) {
             }
             saveState(cfg.key, newVal);
 
+            const bQuick = $('batchQuickTextarea');
+            if (bQuick && currentAppMode === 'batch') {
+                const prevQuick = bQuick.value.trim();
+                bQuick.value = prevQuick ? prevQuick + '\n' + extracted.join('\n') : extracted.join('\n');
+                bQuick.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+
             const batchFb = $('batchFeedback');
             if (batchFb) {
                 batchFb.style.display = 'block';
-                batchFb.innerHTML = `<span style="color:var(--accent-green); font-weight:800;">✓ ${extracted.length} registro(s) lido(s) e preparado(s) para ${esc(Types[typeKey]?.label || typeKey)}.</span><br><span style="font-size:0.78rem; color:var(--fg-muted);">Dados salvos em memória. Clique em <strong>Executar Lote no Studio</strong> abaixo para gerar.</span>`;
+                batchFb.innerHTML = `<span style="color:var(--accent-green); font-weight:800;">✓ ${extracted.length} registro(s) lido(s) e preparado(s) para ${esc(Types[typeKey]?.label || typeKey)}.</span><br><span style="font-size:0.78rem; color:var(--fg-muted);">Dados prontos na caixa rápida. Clique em <strong>Gerar Todos os QR Codes Agora</strong> abaixo.</span>`;
             }
 
             showToast(`✓ ${extracted.length} item(ns) importado(s) com sucesso para ${Types[typeKey]?.label}!`, 'success');
@@ -6925,6 +8283,89 @@ function renderCardPngBlob(contact, includeCropMarks) {
     });
 }
 
+function duplicateActiveCardContact() {
+    const src = getActiveCardContact();
+    const copyName = ((src.fullName || 'Colaborador').replace(/\s*\(Cópia(?:\s+\d+)?\)$/i, '').trim() || 'Colaborador') + ' (Cópia)';
+    cardContacts.push({
+        fullName: copyName,
+        jobTitle: src.jobTitle || '',
+        company: src.company || '',
+        phone: src.phone || '',
+        email: src.email || '',
+        website: src.website || '',
+        cardTheme: src.cardTheme || 'brutalist-light',
+        qrTarget: src.qrTarget || 'vcard'
+    });
+    activeCardIndex = cardContacts.length - 1;
+    syncCardFormWithActiveContact();
+    renderCardContactChips();
+    updateCardPreview();
+    $('card_fullName')?.focus();
+    showToast('Cartão duplicado! Edite apenas os dados do novo integrante.', 'success');
+}
+
+function downloadCardCsvTemplate() {
+    const header = ['Nome Completo', 'Cargo', 'Empresa', 'Telefone', 'Email', 'Website'].map(sanitizeCsvCell).join(';');
+    const row1 = ['Ana Beatriz Souza', 'Gerente Comercial', 'QR PRO Studio', '5511998887766', 'ana@qrpro.studio', 'https://qrpro.studio'].map(sanitizeCsvCell).join(';');
+    const row2 = ['Carlos Eduardo Lima', 'Arquiteto de Software', 'QR PRO Studio', '5511988776655', 'carlos@qrpro.studio', 'https://qrpro.studio'].map(sanitizeCsvCell).join(';');
+    const csv = '\uFEFF' + [header, row1, row2].join('\r\n');
+    downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), 'modelo_equipe_cartoes.csv');
+    showToast('Modelo CSV da equipe baixado! Preencha no Excel ou Planilhas e importe.', 'success');
+}
+
+function openCardsA4PrintSheet(mode = 'single') {
+    const active = getActiveCardContact();
+    const useTeam = mode === 'team' && cardContacts.length > 1;
+    const slots = [];
+    for (let i = 0; i < 10; i++) {
+        const contact = useTeam ? cardContacts[i % cardContacts.length] : active;
+        const qrPayload = generateCardQrPayload(contact);
+        const qrSvg = generateLocalSvg(qrPayload, {
+            width: 370,
+            margin: 1,
+            color: '#0C0C0C',
+            background: '#FFFFFF',
+            moduleStyle: moduleStyle || 'square',
+            eyeStyle: eyeStyle || 'square',
+            logoDataUrl: isValidLogoDataUrl(logoDataUrl) ? logoDataUrl : null
+        });
+        let cardSvg = renderBusinessCardSvg(contact, qrSvg, false);
+        cardSvg = cardSvg
+            .replace(/id="card-left-clip"/g, `id="card-left-clip-${i}"`)
+            .replace(/url\(#card-left-clip\)/g, `url(#card-left-clip-${i})`);
+        const safeSvg = typeof DOMPurify !== 'undefined'
+            ? DOMPurify.sanitize(cardSvg, { USE_PROFILES: { svg: true, svgFilters: true } })
+            : sanitizeSvg(cardSvg);
+        slots.push(`<div class="print-a4-card-slot">${safeSvg}</div>`);
+    }
+
+    const sheetHtml = `
+        <div>
+            <div class="print-hide-on-paper" style="text-align:center; margin-bottom:0.75rem; font-family:var(--font-mono); font-size:0.74rem; color:#334155;">
+                Dica de impressão: selecione <strong>Papel A4</strong>, orientação <strong>Retrato</strong> e <strong>Escala 100% (Tamanho Real)</strong> para obter exatamente 90×50mm em cada cartão.
+            </div>
+            <div class="print-a4-cards-grid">${slots.join('')}</div>
+        </div>
+    `;
+
+    const modeSelectorHtml = cardContacts.length > 1 ? `
+        <div style="display:inline-flex; gap:0.35rem; align-items:center;">
+            <button type="button" class="btn btn-sm ${!useTeam ? 'btn-primary' : 'btn-secondary'}" id="a4ModeSingleBtn">10× Cartão Atual</button>
+            <button type="button" class="btn btn-sm ${useTeam ? 'btn-primary' : 'btn-secondary'}" id="a4ModeTeamBtn">Distribuir Equipe (${cardContacts.length})</button>
+        </div>
+    ` : '';
+
+    openPrintStage({
+        title: 'Folha A4 para Corte — 10 Cartões (90×50mm)',
+        subtitle: useTeam ? `Distribuindo ${cardContacts.length} integrantes da equipe na folha A4` : `10 unidades de ${active.fullName || 'Cartão Atual'} prontas para impressão em escala 100%`,
+        optionsHtml: modeSelectorHtml,
+        sheetHtml
+    });
+
+    $('a4ModeSingleBtn')?.addEventListener('click', () => openCardsA4PrintSheet('single'));
+    $('a4ModeTeamBtn')?.addEventListener('click', () => openCardsA4PrintSheet('team'));
+}
+
 function initBusinessCardsStudio() {
     if (cardStudioInitialized) {
         updateCardPreview();
@@ -7005,8 +8446,18 @@ function initBusinessCardsStudio() {
         syncCardFormWithActiveContact();
         renderCardContactChips();
         updateCardPreview();
+        $('card_fullName')?.focus();
         showToast('Novo cartão adicionado à equipe!', 'info');
     });
+
+    // Duplicar Contato Atual
+    $('cardDuplicateContactBtn')?.addEventListener('click', duplicateActiveCardContact);
+
+    // Baixar Modelo CSV da Equipe
+    $('cardDownloadCsvTemplateBtn')?.addEventListener('click', downloadCardCsvTemplate);
+
+    // Imprimir Folha A4 com 10 Cartões (90×50mm)
+    $('cardPrintA4SheetBtn')?.addEventListener('click', () => openCardsA4PrintSheet('single'));
 
     // Excluir Contato
     $('cardDeleteContactBtn')?.addEventListener('click', () => {
@@ -7251,45 +8702,46 @@ function hideScannerNotice() {
 
 function openHelpModal() {
     showDialog({
-        title: 'Central de Ajuda & Atalhos do QR PRO',
+        title: 'Central de Ajuda & Guia Rápido — QR PRO v4.0',
         type: 'info',
         isHtml: true,
         content: `
-            <div style="font-size:0.88rem; line-height:1.55; color:var(--fg);">
-                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.85rem 1rem; margin-bottom:1rem; box-shadow:3px 3px 0 var(--shadow-col);">
-                    <div style="font-weight:800; text-transform:uppercase; font-size:0.85rem; margin-bottom:0.5rem; color:var(--accent);">
-                        ⌨️ Atalhos de Teclado Rápido
+            <div style="font-size:0.86rem; line-height:1.55; color:var(--fg);">
+                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; margin-bottom:0.85rem; box-shadow:3px 3px 0 var(--shadow-col);">
+                    <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.45rem; color:var(--accent);">
+                        ⌨️ Atalhos de Teclado
                     </div>
-                    <ul style="margin:0; padding-left:1.2rem; font-family:var(--font-mono); font-size:0.8rem;">
-                        <li><strong>Ctrl + Enter</strong>: Gerar QR Code</li>
-                        <li><strong>Alt + G</strong>: Modo Gerador</li>
-                        <li><strong>Alt + C</strong>: Modo Studio de Cartões (90×50mm @ 300 DPI)</li>
-                        <li><strong>Alt + S</strong>: Modo Scanner (Leitor de QR)</li>
-                        <li><strong>Alt + H</strong>: Modo Histórico</li>
-                        <li><strong>Alt + B</strong>: Modo Geração em Lote</li>
-                        <li><strong>Ctrl + K</strong>: Buscar no Histórico</li>
-                        <li><strong>F1</strong>: Central de Ajuda</li>
+                    <ul style="margin:0; padding-left:1.2rem; font-family:var(--font-mono); font-size:0.78rem;">
+                        <li><strong>Ctrl + Enter</strong>: Gerar QR Code ou Lote</li>
+                        <li><strong>Alt + G / C / S / H / B</strong>: Alternar entre Gerador, Cartões, Scanner, Histórico e Lote</li>
+                        <li><strong>Ctrl + K</strong>: Buscar no Histórico · <strong>Esc</strong>: Fechar janelas · <strong>F1</strong>: Ajuda</li>
                     </ul>
                 </div>
 
-                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.85rem 1rem; margin-bottom:1rem; box-shadow:3px 3px 0 var(--shadow-col);">
-                    <div style="font-weight:800; text-transform:uppercase; font-size:0.85rem; margin-bottom:0.5rem; color:var(--accent);">
-                        📷 Câmera no Google Drive & Offline
+                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; margin-bottom:0.85rem; box-shadow:3px 3px 0 var(--shadow-col);">
+                    <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
+                        🛡️ Escudo Anti-Golpe &amp; Conferência PIX Transparente
                     </div>
-                    <p style="margin:0 0 0.5rem 0;">
-                        O Android bloqueia transmissão de vídeo ao vivo em arquivos locais do Drive (<code>content://</code>).
-                    </p>
                     <p style="margin:0;">
-                        <strong>Como ler rápido:</strong> Clique no botão <span style="background:var(--surface); border:1px solid var(--fg); padding:2px 6px; font-weight:700;">FOTOGRAFAR (OFFLINE DRIVE)</span>. O app aciona a câmera nativa do celular e lê o QR Code na hora, 100% offline.
+                        Todo QR Code escaneado passa por inspeção local imediata: detectamos domínios falsos (punycode <code>xn--</code>), links com <code>@</code> enganoso, downloads executáveis (<code>.apk</code>/<code>.exe</code>), redes Wi-Fi abertas e recalculamos a assinatura <strong>CRC16-CCITT</strong> do PIX exibindo Recebedor, Cidade e Valor antes de você pagar.
                     </p>
                 </div>
 
-                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.85rem 1rem; box-shadow:3px 3px 0 var(--shadow-col);">
-                    <div style="font-weight:800; text-transform:uppercase; font-size:0.85rem; margin-bottom:0.3rem; color:var(--accent);">
-                        🔒 Privacidade & Segurança 100% Client-Side
+                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; margin-bottom:0.85rem; box-shadow:3px 3px 0 var(--shadow-col);">
+                    <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
+                        🖨️ Placas de Balcão &amp; Folha A4 com 10 Cartões (90×50mm)
                     </div>
                     <p style="margin:0;">
-                        Todas as suas chaves PIX, senhas de Wi-Fi, vCards e históricos são gerados e mantidos no seu próprio dispositivo. Nenhum dado é enviado para servidores externos.
+                        No Gerador, clique em <strong>Imprimir Placa</strong> para montar placas prontas de PIX, Wi-Fi ou Cardápio. Em <strong>[02] Cartões</strong>, exporte em 300 DPI com sangria gráfica ou imprima uma <strong>Folha A4 com 10 cartões</strong> alinhados para corte.
+                    </p>
+                </div>
+
+                <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; box-shadow:3px 3px 0 var(--shadow-col);">
+                    <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
+                        📷 Câmera Offline &amp; Assistente IA Privado
+                    </div>
+                    <p style="margin:0;">
+                        Se abrir este arquivo pelo Google Drive (<code>content://</code>), use o botão <strong>Fotografar QR Code</strong> para ler offline com a câmera nativa. A chave opcional do Gemini fica apenas na sessão atual por padrão e mascara senhas automaticamente.
                     </p>
                 </div>
             </div>
@@ -7655,6 +9107,68 @@ function getSafeOpenHref(payload, pType) {
     return null;
 }
 
+let lastScannedPayload = '';
+let lastScanSecurityReport = null;
+
+async function explainScannedPayloadWithAi() {
+    const payload = lastScannedPayload || ($('scanPayloadBox')?.textContent || '').trim();
+    if (!payload) {
+        showToast('Escaneie um QR Code antes de pedir explicação à IA.', 'warning');
+        return;
+    }
+    if (isIncognito()) {
+        showToast('Modo Privacidade ativo: desative-o caso queira consultar a IA externa.', 'warning');
+        return;
+    }
+    if (!window.QR_AI) {
+        showToast('Módulo opcional de IA (ai-helper.js) indisponível neste modo offline.', 'warning');
+        return;
+    }
+    if (!window.QR_AI.hasApiKey()) {
+        openAiConfigModal(() => explainScannedPayloadWithAi());
+        return;
+    }
+
+    const aiBtn = $('explainScanAiBtn');
+    const aiBox = $('scanAiExplanationBox');
+    if (!aiBox) return;
+
+    const origBtnHtml = aiBtn ? aiBtn.innerHTML : '';
+    if (aiBtn) {
+        aiBtn.disabled = true;
+        aiBtn.innerHTML = '<span class="material-symbols-outlined animate-spin" style="font-size:18px;">sync</span> Analisando...';
+    }
+
+    const redactInfo = window.QR_AI.redactSensitivePayload
+        ? window.QR_AI.redactSensitivePayload(payload)
+        : { redacted: payload, hadSecrets: false };
+
+    aiBox.style.display = 'block';
+    aiBox.innerHTML = `<div style="display:flex; align-items:center; gap:0.5rem; font-weight:700;"><span class="material-symbols-outlined animate-spin">sync</span> Consultando o Gemini 2.5 Flash com proteção de dados sensíveis...</div>`;
+
+    try {
+        const explanation = await window.QR_AI.explainPayload(payload);
+        aiBox.innerHTML = `
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; margin-bottom:0.35rem; font-weight:800; font-size:0.78rem; text-transform:uppercase; color:var(--accent);">
+                <span><span class="material-symbols-outlined" style="font-size:16px; vertical-align:text-bottom;">auto_awesome</span> Explicação Contextual (Gemini IA)</span>
+                ${redactInfo.hadSecrets ? '<span style="font-size:0.68rem; background:var(--surface); border:1px solid var(--border-col); padding:1px 6px; color:var(--fg);">Segredos mascarados antes do envio</span>' : ''}
+            </div>
+            <div style="font-size:0.84rem; line-height:1.5;">${esc(explanation)}</div>
+        `;
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Não foi possível obter resposta da IA agora.';
+        aiBox.innerHTML = `
+            <div style="font-weight:800; color:var(--error); margin-bottom:0.25rem;">Não foi possível consultar a IA</div>
+            <div style="font-size:0.82rem;">${esc(msg)}</div>
+        `;
+    } finally {
+        if (aiBtn) {
+            aiBtn.disabled = false;
+            aiBtn.innerHTML = origBtnHtml;
+        }
+    }
+}
+
 function handleScanSuccess(decodedText, source = 'scanner') {
     if (!decodedText) return;
     scannerIsPaused = true;
@@ -7667,19 +9181,191 @@ function handleScanSuccess(decodedText, source = 'scanner') {
     const playText = $('scannerPlayText');
     if (playIcon) playIcon.textContent = 'play_arrow';
     if (playText) playText.textContent = 'Retomar Leitura';
+    if ($('telemetry-fps')) $('telemetry-fps').textContent = 'PAUSADO';
 
-    const pType = detectPayloadType(decodedText);
+    const report = analyzePayloadSecurity(decodedText);
+    const pType = report.protocol || detectPayloadType(decodedText);
+    lastScannedPayload = decodedText;
+    lastScanSecurityReport = report;
+
     const card = $('scanResultCard');
     const badge = $('scanResultBadge');
     const box = $('scanPayloadBox');
     const openLinkBtn = $('openScanLinkBtn');
+    const secPanel = $('scanSecurityPanel');
+    const pixCard = $('scanPixInspectorCard');
+    const smartRow = $('scanSmartActionsRow');
+    const aiBox = $('scanAiExplanationBox');
 
-    if (badge) badge.textContent = pType.toUpperCase();
+    const friendlyLabels = {
+        whatsapp: 'WHATSAPP', url: 'SITE / LINK', pix: 'PIX BANCO CENTRAL',
+        wifi: 'REDE WI-FI', vcard: 'CONTATO (VCARD)', event: 'EVENTO (AGENDA)',
+        email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE', geo: 'LOCALIZAÇÃO GPS', text: 'TEXTO LIVRE'
+    };
+    if (badge) badge.textContent = friendlyLabels[pType] || pType.toUpperCase();
     if (box) box.textContent = decodedText;
+    if (aiBox) {
+        aiBox.style.display = 'none';
+        aiBox.innerHTML = '';
+    }
 
+    // 1. Escudo Anti-Phishing & Verificação Local
+    if (secPanel) {
+        secPanel.className = `security-shield-panel risk-${report.riskLevel}`;
+        const shieldTitle = report.riskLevel === 'danger'
+            ? 'Alerta de Risco / Possível Golpe'
+            : report.riskLevel === 'caution'
+                ? 'Atenção Recomendada Antes de Prosseguir'
+                : 'Verificado Localmente · Sem Alertas Críticos';
+        const shieldIcon = report.riskLevel === 'danger' ? 'gpp_bad' : report.riskLevel === 'caution' ? 'shield_with_heart' : 'verified_user';
+
+        const signalsHtml = (report.signals || []).map(sig => `
+            <div class="security-signal-item">
+                <div class="security-signal-title">${sig.level === 'danger' ? '⛔ ' : sig.level === 'warning' ? '⚠️ ' : 'ℹ️ '}${esc(sig.title)}</div>
+                <div>${esc(sig.detail)}</div>
+            </div>
+        `).join('');
+
+        secPanel.innerHTML = `
+            <div class="security-shield-header">
+                <span class="material-symbols-outlined" aria-hidden="true">${shieldIcon}</span>
+                <span>${esc(shieldTitle)}</span>
+                ${report.hostname ? `<span style="margin-left:auto; font-family:var(--font-mono); font-size:0.72rem; background:rgba(255,255,255,0.65); padding:2px 6px; border:1px solid #0C0C0C;">Domínio: ${esc(report.hostname)}</span>` : ''}
+            </div>
+            <div style="font-size:0.82rem; font-weight:600;">${esc(report.summary)}</div>
+            ${signalsHtml ? `<div class="security-signal-list">${signalsHtml}</div>` : ''}
+        `;
+        secPanel.style.display = 'block';
+    }
+
+    // 2. Inspetor PIX Transparente com CRC16-CCITT
+    if (pixCard) {
+        if (report.pixInspection) {
+            const px = report.pixInspection;
+            const amountFormatted = px.amount
+                ? Number(px.amount).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+                : 'Valor livre (definido no pagamento)';
+            const keyOrUrlLabel = px.isDynamic ? 'Cobrança Dinâmica (URL)' : 'Chave PIX';
+            const keyOrUrlValue = px.key || 'Não informada';
+            const crcBadgeHtml = px.crcValid
+                ? `<span class="pix-crc-badge valid"><span class="material-symbols-outlined" style="font-size:15px;">check_circle</span> CRC16 Válido ✓ (${esc(px.crcProvided || px.crcExpected)})</span>`
+                : `<span class="pix-crc-badge invalid"><span class="material-symbols-outlined" style="font-size:15px;">dangerous</span> CRC16 Adulterado ✗ (Lido: ${esc(px.crcProvided || 'ausente')} · Esperado: ${esc(px.crcExpected || '----')})</span>`;
+
+            pixCard.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.45rem; border-bottom:1.5px solid var(--border-col); padding-bottom:0.55rem;">
+                    <span style="font-weight:800; font-size:0.8rem; text-transform:uppercase; display:inline-flex; align-items:center; gap:0.35rem;">
+                        <span class="material-symbols-outlined" style="font-size:18px; color:var(--accent-pix);">payments</span>
+                        Conferência Transparente do PIX
+                    </span>
+                    ${crcBadgeHtml}
+                </div>
+                <div class="pix-inspector-grid">
+                    <div class="pix-inspector-field">
+                        <span class="pix-inspector-label">Recebedor</span>
+                        <span class="pix-inspector-val">${esc(px.merchantName || 'Não informado')}</span>
+                    </div>
+                    <div class="pix-inspector-field">
+                        <span class="pix-inspector-label">Cidade</span>
+                        <span class="pix-inspector-val">${esc(px.merchantCity || 'Não informada')}</span>
+                    </div>
+                    <div class="pix-inspector-field">
+                        <span class="pix-inspector-label">Valor da Cobrança</span>
+                        <span class="pix-inspector-val">${esc(amountFormatted)}</span>
+                    </div>
+                    <div class="pix-inspector-field">
+                        <span class="pix-inspector-label">Identificador (TxID)</span>
+                        <span class="pix-inspector-val">${esc(px.txid || '***')}</span>
+                    </div>
+                    <div class="pix-inspector-field" style="grid-column: 1 / -1;">
+                        <span class="pix-inspector-label">${esc(keyOrUrlLabel)}</span>
+                        <span class="pix-inspector-val">${esc(keyOrUrlValue)}</span>
+                    </div>
+                </div>
+            `;
+            pixCard.style.display = 'block';
+        } else {
+            pixCard.style.display = 'none';
+            pixCard.innerHTML = '';
+        }
+    }
+
+    // 3. Ações Inteligentes de 1 Clique Pós-Scan (.VCF, .ICS, Senha Wi-Fi, PIX Copia e Cola)
+    if (smartRow) {
+        smartRow.innerHTML = '';
+        smartRow.style.display = 'none';
+
+        if (pType === 'vcard') {
+            const parsedVc = parseScannedPayloadToFields(decodedText);
+            const slug = sanitizeCardSlug((parsedVc.fields?.f_vc_firstName || 'contato') + '_' + (parsedVc.fields?.f_vc_lastName || ''));
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-primary btn-sm';
+            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;">person_add</span> Salvar Contato (.VCF)';
+            btn.onclick = () => downloadVcfFile(decodedText, slug);
+            smartRow.appendChild(btn);
+            smartRow.style.display = 'flex';
+        } else if (pType === 'event') {
+            const parsedEv = parseScannedPayloadToFields(decodedText);
+            const slug = sanitizeCardSlug(parsedEv.fields?.f_ev_title || 'evento_agenda');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn btn-primary btn-sm';
+            btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;">event_available</span> Salvar Evento (.ICS)';
+            btn.onclick = () => downloadIcsFile(decodedText, slug);
+            smartRow.appendChild(btn);
+            smartRow.style.display = 'flex';
+        } else if (pType === 'wifi') {
+            const parsedWifi = parseScannedPayloadToFields(decodedText);
+            const ssid = parsedWifi.fields?.f_wifi_ssid || 'Rede Wi-Fi';
+            const pw = parsedWifi.fields?.f_wifi_pw || '';
+            const enc = parsedWifi.wifiEnc === 'nopass' ? 'Aberta (Sem senha)' : (parsedWifi.wifiEnc || 'WPA2');
+
+            const infoChip = document.createElement('div');
+            infoChip.style.cssText = 'width:100%; background:var(--surface-2); border:1.5px solid var(--border-col); padding:0.55rem 0.75rem; font-family:var(--font-mono); font-size:0.78rem;';
+            infoChip.innerHTML = `<strong>Rede Wi-Fi:</strong> ${esc(ssid)} · <strong>Segurança:</strong> ${esc(enc)}`;
+            smartRow.appendChild(infoChip);
+
+            if (pw) {
+                const btnPw = document.createElement('button');
+                btnPw.type = 'button';
+                btnPw.className = 'btn btn-primary btn-sm';
+                btnPw.innerHTML = '<span class="material-symbols-outlined" style="font-size:18px;">key</span> Copiar Senha Wi-Fi';
+                btnPw.onclick = () => {
+                    navigator.clipboard.writeText(pw)
+                        .then(() => showToast(`Senha da rede "${ssid}" copiada!`, 'success'))
+                        .catch(() => showToast('Não foi possível copiar a senha.', 'error'));
+                };
+                smartRow.appendChild(btnPw);
+            }
+            smartRow.style.display = 'flex';
+        } else if (pType === 'pix') {
+            const btnPix = document.createElement('button');
+            btnPix.type = 'button';
+            const isPixTampered = report.pixInspection && !report.pixInspection.crcValid;
+            btnPix.className = isPixTampered ? 'btn btn-secondary btn-sm' : 'btn btn-primary btn-sm';
+            btnPix.innerHTML = `<span class="material-symbols-outlined" style="font-size:18px;">payments</span> ${isPixTampered ? 'PIX Adulterado (Verificar Antes)' : 'Copiar PIX Copia e Cola'}`;
+            btnPix.onclick = () => {
+                if (isPixTampered) {
+                    showDialog({
+                        title: 'Atenção: Assinatura CRC16 Inválida',
+                        content: 'O código de verificação CRC16 deste PIX não confere com os dados da cobrança (possível adulteração ou leitura incompleta). Recomendamos NÃO realizar o pagamento sem confirmar diretamente com o recebedor.',
+                        type: 'warning'
+                    });
+                    return;
+                }
+                navigator.clipboard.writeText(decodedText)
+                    .then(() => showToast('Código PIX Copia e Cola copiado! Confira o recebedor no app do banco.', 'success'))
+                    .catch(() => showToast('Não foi possível copiar o código PIX.', 'error'));
+            };
+            smartRow.appendChild(btnPix);
+            smartRow.style.display = 'flex';
+        }
+    }
+
+    // 4. Botão Abrir Link (protegido contra phishing de alto risco)
     if (openLinkBtn) {
         const safeHref = getSafeOpenHref(decodedText, pType);
-        if (safeHref) {
+        if (safeHref && report.riskLevel !== 'danger') {
             openLinkBtn.href = safeHref;
             openLinkBtn.style.display = 'inline-flex';
         } else {
@@ -7697,13 +9383,21 @@ function handleScanSuccess(decodedText, source = 'scanner') {
         saveHistoryItem({
             type: pType,
             source: 'scan',
-            label: pType === 'url' ? decodedText.slice(0, 35) : `Leitura ${pType.toUpperCase()}`,
+            label: pType === 'pix' && report.pixInspection?.merchantName
+                ? `PIX · ${report.pixInspection.merchantName}`
+                : pType === 'url'
+                    ? decodedText.slice(0, 40)
+                    : `Leitura ${friendlyLabels[pType] || pType.toUpperCase()}`,
             payload: decodedText,
             timestamp: Date.now()
         });
     }
 
-    showToast('QR Code escaneado com sucesso!', 'success');
+    if (report.riskLevel === 'danger') {
+        showToast('Atenção: o Escudo Anti-Golpe encontrou sinais críticos neste código!', 'warning', 4500);
+    } else {
+        showToast('QR Code lido e inspecionado com sucesso!', 'success');
+    }
 }
 
 function parseEmvTlv(str) {
@@ -8001,12 +9695,20 @@ function fillPayloadIntoForm(type, payload) {
     }, 60);
 }
 
+function sortHistoryItems(list) {
+    return [...list].sort((a, b) => {
+        const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+        if (pinDiff !== 0) return pinDiff;
+        return Number(b.timestamp || 0) - Number(a.timestamp || 0);
+    });
+}
+
 function loadHistory() {
     try {
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? sortHistoryItems(parsed) : [];
     } catch(e) {
         console.warn('Erro ao carregar histórico local:', e);
         return [];
@@ -8016,24 +9718,45 @@ function loadHistory() {
 function saveHistoryItem({ type, source = 'gen', label = '', payload = '', timestamp = Date.now() }) {
     if (isIncognito()) return;
     if (!payload || !payload.trim()) return;
+    const cleanPayload = payload.trim();
 
     try {
-        const list = loadHistory();
-        if (list.length > 0 && list[0].payload === payload && list[0].source === source) {
-            return;
+        let list = loadHistory();
+        const existingIdx = list.findIndex(x => x.payload === cleanPayload && x.source === source);
+        if (existingIdx === 0) return;
+
+        let preservedPin = false;
+        if (existingIdx > 0) {
+            preservedPin = Boolean(list[existingIdx].pinned);
+            list.splice(existingIdx, 1);
         }
 
         const item = {
             id: 'h_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-            type: type || detectPayloadType(payload),
+            type: type || detectPayloadType(cleanPayload),
             source: source,
             label: label || (source === 'scan' ? 'Leitura QR' : 'QR Gerado'),
-            payload: payload.trim(),
-            timestamp: timestamp
+            payload: cleanPayload,
+            timestamp: timestamp,
+            pinned: preservedPin
         };
 
         list.unshift(item);
-        if (list.length > HISTORY_MAX_ITEMS) list.length = HISTORY_MAX_ITEMS;
+
+        // Respeita o teto HISTORY_MAX_ITEMS preservando itens fixados (pinned)
+        while (list.length > HISTORY_MAX_ITEMS) {
+            let removeIdx = -1;
+            for (let i = list.length - 1; i >= 0; i--) {
+                if (!list[i].pinned) {
+                    removeIdx = i;
+                    break;
+                }
+            }
+            if (removeIdx >= 0) list.splice(removeIdx, 1);
+            else list.pop();
+        }
+
+        list = sortHistoryItems(list);
         localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
 
         updateHistoryBadge();
@@ -8042,6 +9765,45 @@ function saveHistoryItem({ type, source = 'gen', label = '', payload = '', times
         }
     } catch(e) {
         console.warn('Falha ao salvar no histórico local:', e);
+    }
+}
+
+function togglePinHistoryItem(id) {
+    try {
+        let list = loadHistory();
+        const target = list.find(item => item.id === id);
+        if (!target) return;
+        target.pinned = !target.pinned;
+        list = sortHistoryItems(list);
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list));
+        updateHistoryBadge();
+        renderHistory();
+        showToast(target.pinned ? 'Item fixado no topo do histórico!' : 'Item desafixado do topo.', 'info', 1800);
+    } catch(e){}
+}
+
+async function downloadHistoryItemPng(id) {
+    const list = loadHistory();
+    const item = list.find(x => x.id === id);
+    if (!item || !item.payload) return;
+    try {
+        const svgStr = generateLocalSvg(item.payload, {
+            width: 1200,
+            margin: 2,
+            color: '#0C0C0C',
+            background: '#FFFFFF',
+            transparentBg: false,
+            moduleStyle: moduleStyle || 'square',
+            eyeStyle: eyeStyle || 'square',
+            logoDataUrl: isValidLogoDataUrl(logoDataUrl) ? logoDataUrl : null,
+            frameStyle: 'none'
+        });
+        const blob = await svgToPngBlob(svgStr, 1200, '#FFFFFF', false);
+        const slug = sanitizeCardSlug(item.label || item.type || 'qrcode');
+        downloadBlob(blob, `qr_${slug}_1200px.png`);
+        showToast('Imagem PNG (1200px) baixada com sucesso!', 'success');
+    } catch (err) {
+        showToast('Não foi possível exportar o PNG deste item.', 'error');
     }
 }
 
@@ -8057,16 +9819,28 @@ function deleteHistoryItem(id) {
 }
 
 function clearHistory() {
+    const list = loadHistory();
+    const pinnedCount = list.filter(x => x.pinned).length;
     showDialog({
-        title: 'Limpar todo o histórico de QR Codes?',
-        content: 'Todos os registros de leituras e códigos gerados serão excluídos permanentemente deste navegador.',
+        title: 'Limpar histórico deste navegador?',
+        isHtml: true,
+        content: pinnedCount > 0
+            ? `Todos os registros comuns serão apagados deste navegador.<br><br><label class="form-checkbox" style="display:flex; min-height:44px;"><input type="checkbox" id="keepPinnedOnClearChk" checked><span>Manter meus ${pinnedCount} item(ns) fixado(s) com estrela</span></label>`
+            : 'Todos os registros de códigos lidos e gerados serão excluídos permanentemente deste navegador.',
         type: 'warning',
         onConfirm: () => {
             try {
-                localStorage.removeItem(HISTORY_STORAGE_KEY);
+                const keepPinned = Boolean($('keepPinnedOnClearChk')?.checked);
+                if (keepPinned && pinnedCount > 0) {
+                    const remaining = list.filter(x => x.pinned);
+                    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(remaining));
+                    showToast(`Histórico limpo (${remaining.length} item(ns) fixado(s) mantido(s)).`, 'success');
+                } else {
+                    localStorage.removeItem(HISTORY_STORAGE_KEY);
+                    showToast('Histórico limpo com sucesso.', 'success');
+                }
                 updateHistoryBadge();
                 renderHistory();
-                showToast('Histórico limpo com sucesso.', 'success');
             } catch(e){}
         }
     });
@@ -8086,11 +9860,26 @@ function updateHistoryBadge() {
     const countAll = $('countFilterAll');
     if (countAll) countAll.textContent = count;
 
+    const countPinned = $('countFilterPinned');
+    if (countPinned) countPinned.textContent = list.filter(x => x.pinned).length;
+
     const countScan = $('countFilterScan');
     if (countScan) countScan.textContent = list.filter(x => x.source === 'scan').length;
 
     const countGen = $('countFilterGen');
     if (countGen) countGen.textContent = list.filter(x => x.source === 'gen').length;
+}
+
+function exportHistoryCsv() {
+    const list = loadHistory();
+    if (!list.length) {
+        showToast('Nenhum registro no histórico para exportar em CSV.', 'warning');
+        return;
+    }
+    const csvContent = formatHistoryCsv(list);
+    const now = new Date().toISOString().slice(0, 10);
+    downloadBlob(new Blob([csvContent], { type: 'text/csv;charset=utf-8' }), `qrpro_historico_${now}.csv`);
+    showToast('Planilha CSV exportada com proteção contra fórmulas maliciosas!', 'success');
 }
 
 function exportHistoryJson() {
@@ -8102,7 +9891,7 @@ function exportHistoryJson() {
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(list, null, 2));
     const now = new Date().toISOString().slice(0, 10);
     triggerDownload(dataStr, `qrpro_historico_${now}.json`);
-    showToast('Histórico exportado com sucesso!', 'success');
+    showToast('Backup JSON do histórico exportado com sucesso!', 'success');
 }
 
 function reopenHistoryItem(id) {
@@ -8124,22 +9913,26 @@ function copyHistoryPayload(id) {
     navigator.clipboard.writeText(item.payload).then(() => {
         showToast('Conteúdo copiado para a área de transferência!', 'success');
     }).catch(() => {
-        showToast('Falha ao copiar conteúdo.', 'error');
+        showToast('Não foi possível copiar o conteúdo.', 'error');
     });
 }
 
 function renderHistory() {
     const container = $('historyListContainer');
     const emptyState = $('historyEmptyState');
+    const emptyDesc = $('historyEmptyDesc');
     if (!container) return;
 
     const list = loadHistory();
     const query = ($('historySearchInput')?.value || '').trim().toLowerCase();
 
     let filtered = list;
-    if (currentHistoryFilter === 'scan') filtered = filtered.filter(x => x.source === 'scan');
+    if (currentHistoryFilter === 'pinned') filtered = filtered.filter(x => Boolean(x.pinned));
+    else if (currentHistoryFilter === 'scan') filtered = filtered.filter(x => x.source === 'scan');
     else if (currentHistoryFilter === 'gen') filtered = filtered.filter(x => x.source === 'gen');
-    else if (['url', 'pix', 'wifi', 'whatsapp'].includes(currentHistoryFilter)) filtered = filtered.filter(x => x.type === currentHistoryFilter);
+    else if (['url', 'pix', 'wifi', 'whatsapp', 'vcard', 'event'].includes(currentHistoryFilter)) {
+        filtered = filtered.filter(x => x.type === currentHistoryFilter);
+    }
 
     if (query) {
         filtered = filtered.filter(x =>
@@ -8151,37 +9944,60 @@ function renderHistory() {
 
     if (!filtered.length) {
         container.innerHTML = '';
+        if (emptyDesc) {
+            if (isIncognito() && !list.length) {
+                emptyDesc.textContent = 'O Modo Privacidade está ativo: novos códigos não são gravados no histórico enquanto ele estiver ligado.';
+            } else if (list.length > 0) {
+                emptyDesc.textContent = 'Nenhum item corresponde ao filtro ou à busca atual. Tente clicar em "Todos" ou limpar o campo de busca.';
+            } else {
+                emptyDesc.textContent = 'Os códigos que você gerar ou escanear aparecerão salvos aqui no seu navegador (exceto quando o Modo Privacidade estiver ativado).';
+            }
+        }
         if (emptyState) emptyState.style.display = 'block';
         return;
     }
 
     if (emptyState) emptyState.style.display = 'none';
 
+    const typeNames = {
+        whatsapp: 'WHATSAPP', pix: 'PIX', wifi: 'WI-FI', vcard: 'CONTATO',
+        event: 'EVENTO', url: 'LINK', email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE', geo: 'GPS', text: 'TEXTO'
+    };
+
     container.innerHTML = filtered.map(item => {
         const dt = new Date(Number(item.timestamp));
         const timeStr = !isNaN(dt.getTime()) ? dt.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
-        const sourceLabel = item.source === 'scan' ? 'SCAN' : 'GERADO';
+        const sourceLabel = item.source === 'scan' ? 'LIDO' : 'GERADO';
         const sourceClass = item.source === 'scan' ? 'source-scanned' : 'source-generated';
-        const typeLabel = esc((item.type || 'TEXTO').toUpperCase());
+        const typeLabel = esc(typeNames[item.type] || (item.type || 'TEXTO').toUpperCase());
         const safePayload = esc(item.payload);
         const safeId = esc(item.id);
         const safeLabel = esc(item.label || item.type || 'QR Code');
+        const isPinned = Boolean(item.pinned);
 
         return `
-            <div class="history-card" data-id="${safeId}">
+            <div class="history-card ${isPinned ? 'is-pinned' : ''}" data-id="${safeId}">
                 <div class="history-card-info">
                     <div class="history-card-meta">
+                        ${isPinned ? '<span class="history-tag tag-pinned">★ FIXADO</span>' : ''}
                         <span class="history-tag ${sourceClass}">${sourceLabel}</span>
                         <span class="history-tag">${typeLabel}</span>
                         <span class="history-time">${esc(timeStr)}</span>
                     </div>
+                    <div style="font-weight:700; font-size:0.84rem; margin-bottom:0.2rem;">${safeLabel}</div>
                     <div class="history-payload" title="${safePayload}">${safePayload}</div>
                 </div>
                 <div class="history-actions">
+                    <button type="button" class="btn ${isPinned ? 'btn-primary' : 'btn-ghost'} btn-sm" data-history-action="pin" data-history-id="${safeId}" title="${isPinned ? 'Desafixar do topo' : 'Fixar no topo'}" aria-label="${isPinned ? 'Desafixar' : 'Fixar'} ${safeLabel}" aria-pressed="${isPinned ? 'true' : 'false'}">
+                        <span class="material-symbols-outlined icon-sm" aria-hidden="true">${isPinned ? 'keep' : 'push_pin'}</span>
+                    </button>
                     <button type="button" class="btn btn-secondary btn-sm" data-history-action="copy" data-history-id="${safeId}" title="Copiar conteúdo" aria-label="Copiar conteúdo de ${safeLabel}">
                         <span class="material-symbols-outlined icon-sm" aria-hidden="true">content_copy</span>
                     </button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-history-action="reopen" data-history-id="${safeId}" title="Reabrir no Gerador" aria-label="Reabrir ${safeLabel} no Gerador">
+                    <button type="button" class="btn btn-ghost btn-sm" data-history-action="png" data-history-id="${safeId}" title="Baixar imagem PNG (1200px)" aria-label="Baixar imagem PNG de ${safeLabel}">
+                        <span class="material-symbols-outlined icon-sm" aria-hidden="true">download</span>
+                    </button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-history-action="reopen" data-history-id="${safeId}" title="Editar no Gerador" aria-label="Editar ${safeLabel} no Gerador">
                         <span class="material-symbols-outlined icon-sm" aria-hidden="true">edit_square</span>
                     </button>
                     <button type="button" class="btn btn-ghost btn-sm" data-history-action="delete" data-history-id="${safeId}" title="Excluir item" aria-label="Excluir ${safeLabel} do histórico">
@@ -8281,15 +10097,21 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Correção de Erro ECC (L, M, Q, H)
+    const eccHumanHints = {
+        L: 'Proteção L (7%) ativada — código mais leve para links longos.',
+        M: 'Proteção M (15%) ativada — equilíbrio recomendado para o dia a dia.',
+        Q: 'Proteção Q (25%) ativada — alta resistência para balcões e adesivos.',
+        H: 'Proteção H (30%) ativada — máxima proteção para logotipos centrais.'
+    };
     document.querySelectorAll('button[data-ecc]').forEach(btn => {
         btn.addEventListener('click', () => {
             document.querySelectorAll('button[data-ecc]').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             currentEcl = btn.dataset.ecc;
             const eccTxt = $('vpEccText');
-            if (eccTxt) eccTxt.textContent = `ECL: ${currentEcl}`;
+            if (eccTxt) eccTxt.textContent = `Proteção: ${currentEcl}`;
             triggerPreview();
-            showToast(`Correção de Erro ECC: Nível ${currentEcl}`, 'info', 1500);
+            showToast(eccHumanHints[currentEcl] || `Proteção de leitura: Nível ${currentEcl}`, 'info', 2000);
         });
     });
 
@@ -8300,8 +10122,8 @@ document.addEventListener('DOMContentLoaded', () => {
             btn.classList.add('active');
             currentDpi = parseInt(btn.dataset.dpi);
             const dpiTxt = $('vpDpiText');
-            if (dpiTxt) dpiTxt.textContent = `DPI: ${currentDpi}`;
-            showToast(`Resolução Técnica: ${currentDpi} DPI`, 'info', 1500);
+            if (dpiTxt) dpiTxt.textContent = `Impressão: ${currentDpi} DPI`;
+            showToast(`Densidade ajustada para ${currentDpi} DPI`, 'info', 1600);
         });
     });
 
@@ -8318,7 +10140,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('btn-camera-flip-quick')?.addEventListener('click', () => {
         toggleCameraFacing();
         const txt = $('cam-facing-txt');
-        if (txt) txt.textContent = scannerFacingMode === 'user' ? 'CAM: FRONTAL' : 'CAM: TRASEIRA';
+        if (txt) txt.textContent = scannerFacingMode === 'user' ? 'Câmera Frontal' : 'Câmera Traseira';
     });
 
     setScannerHighContrast(false, false);
@@ -8330,12 +10152,12 @@ document.addEventListener('DOMContentLoaded', () => {
         setScannerHighContrast(!scannerHighContrast, true);
     });
 
-    // Telemetria de FPS realista em tempo real (apenas quando a câmera estiver ativa)
+    // Indicador de estado do leitor ao vivo
     setInterval(() => {
         const fpsEl = $('telemetry-fps');
         if (!fpsEl || currentAppMode !== 'scanner') return;
         const isStreaming = !scannerIsPaused && (!!scannerMediaStream || !!scannerHtml5Qrcode);
-        fpsEl.textContent = isStreaming ? (59.2 + Math.random() * 1.6).toFixed(1) : '0.0';
+        fpsEl.textContent = isStreaming ? 'ATIVO' : 'PAUSADO';
     }, 1200);
 
     $('scannerCameraTab')?.addEventListener('click', () => {
@@ -8372,7 +10194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('scannerFlipCamBtn')?.addEventListener('click', () => {
         toggleCameraFacing();
         const txt = $('cam-facing-txt');
-        if (txt) txt.textContent = scannerFacingMode === 'user' ? 'CAM: FRONTAL' : 'CAM: TRASEIRA';
+        if (txt) txt.textContent = scannerFacingMode === 'user' ? 'Câmera Frontal' : 'Câmera Traseira';
     });
 
     const dropzone = $('scannerDropzone');
@@ -8405,9 +10227,16 @@ document.addEventListener('DOMContentLoaded', () => {
     $('copyScanResultBtn')?.addEventListener('click', () => {
         const text = $('scanPayloadBox')?.textContent;
         if (text) {
-            navigator.clipboard.writeText(text).then(() => showToast('Conteúdo copiado!', 'success')).catch(() => showToast('Falha ao copiar', 'error'));
+            navigator.clipboard.writeText(text).then(() => showToast('Conteúdo copiado para a área de transferência!', 'success')).catch(() => showToast('Não foi possível copiar automaticamente.', 'error'));
         }
     });
+
+    $('shareScanResultBtn')?.addEventListener('click', () => {
+        const text = ($('scanPayloadBox')?.textContent || '').trim();
+        if (text) shareQrOrPayload({ payload: text, title: 'Conteúdo QR Code — QR PRO' });
+    });
+
+    $('explainScanAiBtn')?.addEventListener('click', explainScannedPayloadWithAi);
 
     $('loadScanInGeneratorBtn')?.addEventListener('click', () => {
         const text = $('scanPayloadBox')?.textContent;
@@ -8425,14 +10254,16 @@ document.addEventListener('DOMContentLoaded', () => {
         if (currentScannerTab === 'camera') startScannerCamera();
     });
 
-    /* --- Histórico Eventos & Brutalist Pills Matrix --- */
+    /* --- Histórico Eventos & Filtros Completos --- */
     $('historyListContainer')?.addEventListener('click', e => {
         const btn = e.target.closest('button[data-history-action]');
         if (!btn) return;
         const action = btn.dataset.historyAction;
         const id = btn.dataset.historyId;
         if (!id) return;
-        if (action === 'copy') copyHistoryPayload(id);
+        if (action === 'pin') togglePinHistoryItem(id);
+        else if (action === 'copy') copyHistoryPayload(id);
+        else if (action === 'png') downloadHistoryItemPng(id);
         else if (action === 'reopen') reopenHistoryItem(id);
         else if (action === 'delete') deleteHistoryItem(id);
     });
@@ -8445,18 +10276,82 @@ document.addEventListener('DOMContentLoaded', () => {
             renderHistory();
         });
     });
+    $('exportHistoryCsvBtn')?.addEventListener('click', exportHistoryCsv);
     $('exportHistoryBtn')?.addEventListener('click', exportHistoryJson);
     $('clearHistoryBtn')?.addEventListener('click', clearHistory);
     updateHistoryBadge();
 
-    /* --- Batch Pipeline Workspace --- */
+    /* --- Modo [05] Lote com Caixa Rápida, Modelo CSV e Contador ao Vivo --- */
     let selectedBatchTargetType = 'whatsapp';
+    const batchSamplesByType = {
+        whatsapp: '5511999998888\n5521988887777\n5531977776666',
+        url: 'https://qrpro.studio\nhttps://exemplo.com.br/cardapio\nhttps://exemplo.com.br/contato',
+        email: 'contato@qrpro.studio\nsuporte@qrpro.studio\ncomercial@qrpro.studio',
+        sms: '5511999998888\n5521988887777',
+        tel: '551133334444\n5511999998888',
+        text: 'PATRIMONIO-0001\nPATRIMONIO-0002\nPATRIMONIO-0003'
+    };
+    const batchPlaceholdersByType = {
+        whatsapp: 'Ex:\n5511999998888\n5521988887777\n5531977776666',
+        url: 'Ex:\nhttps://suaempresa.com.br/mesa-01\nhttps://suaempresa.com.br/mesa-02',
+        email: 'Ex:\nfinanceiro@empresa.com.br\nsuporte@empresa.com.br',
+        sms: 'Ex:\n5511999998888\n5521988887777',
+        tel: 'Ex:\n551133334444\n5511999998888',
+        text: 'Ex:\nSERIE-2026-001\nSERIE-2026-002\nSERIE-2026-003'
+    };
+    const batchFieldCfg = {
+        whatsapp: { id: 'f_numbers', key: 'wa_numbers' },
+        url:      { id: 'f_urls',    key: 'url_list' },
+        text:     { id: 'f_text',    key: 'text_content' },
+        email:    { id: 'f_emails',  key: 'email_list' },
+        sms:      { id: 'f_sms_numbers', key: 'sms_numbers' },
+        tel:      { id: 'f_tel_numbers', key: 'tel_numbers' }
+    };
+
+    const refreshBatchQuickCounter = () => {
+        const ta = $('batchQuickTextarea');
+        const badge = $('batchLiveValidCount');
+        if (!ta || !badge) return;
+        const parsed = parseBatchItemsFromText(ta.value || '', selectedBatchTargetType);
+        badge.textContent = parsed.length === 1 ? '1 item válido pronto' : `${parsed.length} itens válidos prontos`;
+        badge.style.background = parsed.length > 0 ? 'var(--accent)' : 'var(--surface-2)';
+        badge.style.color = parsed.length > 0 ? 'var(--accent-fg)' : 'var(--fg)';
+    };
+
     document.querySelectorAll('.batch-target-type-btn').forEach(btn => {
         btn.addEventListener('click', () => {
             document.querySelectorAll('.batch-target-type-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
             selectedBatchTargetType = btn.dataset.type;
+            const ta = $('batchQuickTextarea');
+            if (ta) ta.placeholder = batchPlaceholdersByType[selectedBatchTargetType] || batchPlaceholdersByType.text;
+            refreshBatchQuickCounter();
         });
+    });
+
+    $('batchQuickTextarea')?.addEventListener('input', refreshBatchQuickCounter);
+
+    $('batchFillSampleBtn')?.addEventListener('click', () => {
+        const ta = $('batchQuickTextarea');
+        if (!ta) return;
+        ta.value = batchSamplesByType[selectedBatchTargetType] || batchSamplesByType.text;
+        refreshBatchQuickCounter();
+        showToast(`Exemplo de lote para ${Types[selectedBatchTargetType]?.label || selectedBatchTargetType} preenchido!`, 'info');
+    });
+
+    $('batchClearTextBtn')?.addEventListener('click', () => {
+        const ta = $('batchQuickTextarea');
+        if (ta) ta.value = '';
+        if ($('batchFeedback')) $('batchFeedback').style.display = 'none';
+        refreshBatchQuickCounter();
+    });
+
+    $('batchDownloadSampleCsvBtn')?.addEventListener('click', () => {
+        const headerLabel = Types[selectedBatchTargetType]?.label || 'Itens';
+        const rows = (batchSamplesByType[selectedBatchTargetType] || batchSamplesByType.text).split('\n');
+        const csv = '\uFEFF' + [sanitizeCsvCell(headerLabel), ...rows.map(sanitizeCsvCell)].join('\r\n');
+        downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `modelo_lote_${selectedBatchTargetType}.csv`);
+        showToast(`Modelo CSV para ${headerLabel} baixado!`, 'success');
     });
 
     const bDrop = $('batchDropzone');
@@ -8487,6 +10382,33 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     $('batchExecuteBtn')?.addEventListener('click', () => {
+        const cfg = batchFieldCfg[selectedBatchTargetType];
+        const quickRaw = ($('batchQuickTextarea')?.value || '').trim();
+        if (quickRaw && cfg) {
+            const validItems = parseBatchItemsFromText(quickRaw, selectedBatchTargetType);
+            if (!validItems.length) {
+                showToast(`Nenhum item válido para ${Types[selectedBatchTargetType]?.label || selectedBatchTargetType}. Confira o formato da lista.`, 'warning');
+                return;
+            }
+            const joined = validItems.join('\n');
+            saveState(cfg.key, joined);
+            switchAppMode('generator');
+            switchType(selectedBatchTargetType);
+            if ($(cfg.id)) {
+                $(cfg.id).value = joined;
+                triggerPreview();
+                updateBatchCounter(selectedBatchTargetType);
+            }
+            handleGenerate();
+            return;
+        }
+
+        const existingVal = cfg ? (($(cfg.id)?.value || loadState(cfg.key) || '').trim()) : '';
+        if (!existingVal) {
+            showToast('Cole sua lista na caixa de Entrada Rápida ou importe um arquivo CSV/TXT antes de gerar.', 'warning');
+            $('batchQuickTextarea')?.focus();
+            return;
+        }
         switchAppMode('generator');
         switchType(selectedBatchTargetType);
         handleGenerate();
@@ -8539,17 +10461,47 @@ document.addEventListener('DOMContentLoaded', () => {
     /* --- Logo Upload --- */
     setupLogoUpload();
 
-    /* --- Privacidade (Modo Incógnito) --- */
+    /* --- Assistente de IA Opcional & Palco de Impressão --- */
+    updateAiStatusUI();
+    $('aiConfigBtn')?.addEventListener('click', () => openAiConfigModal());
+    $('printStageConfirmBtn')?.addEventListener('click', () => window.print());
+    $('printStageCloseBtn')?.addEventListener('click', closePrintStage);
+    $('printStageOverlay')?.addEventListener('click', e => {
+        if (e.target === $('printStageOverlay')) closePrintStage();
+    });
+
+    /* --- Privacidade (Modo Incógnito) + Banner Visível --- */
+    const syncPrivacyBannerUi = () => {
+        const active = isIncognito();
+        const banner = $('privacyActiveBanner');
+        const chipTxt = $('privacyTopChipText');
+        if (banner) banner.classList.toggle('visible', active);
+        if (chipTxt) chipTxt.textContent = active ? 'Privacidade Ativa (Sem Histórico)' : 'Processamento 100% Local';
+    };
+
     if (loadState('incognito') === 'true') $('privacyToggle').checked = true;
+    syncPrivacyBannerUi();
+
     $('privacyToggle').addEventListener('change', e => {
         if (e.target.checked) {
             clearQrProStorage(true);
             saveState('incognito', 'true');
             updateHistoryBadge();
             if (currentAppMode === 'history') renderHistory();
+            showToast('Modo Privacidade ativado: nenhum código será salvo no histórico.', 'info');
         } else {
             delete memoryState.incognito;
             try { localStorage.removeItem(STATE_PREFIX + 'incognito'); } catch(e){}
+            showToast('Modo Privacidade desativado: histórico local reativado.', 'success');
+        }
+        syncPrivacyBannerUi();
+    });
+
+    $('disablePrivacyBannerBtn')?.addEventListener('click', () => {
+        const chk = $('privacyToggle');
+        if (chk) {
+            chk.checked = false;
+            chk.dispatchEvent(new Event('change', { bubbles: true }));
         }
     });
 
@@ -8577,16 +10529,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setupDialogA11y();
     setupDragAndDrop();
 
-    /* --- Atalhos de Teclado Globais ---
-       Ctrl+Enter: Gerar QR Code
-       Ctrl+K: Buscar no Histórico
-       Alt+G: Modo Gerador
-       Alt+S: Modo Scanner
-       Alt+H: Modo Histórico
-       Alt+B: Modo Lote
-       F1: Central de Ajuda
-    --- */
+    /* --- Atalhos de Teclado Globais --- */
     document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && $('printStageOverlay')?.classList.contains('open')) {
+            e.preventDefault();
+            closePrintStage();
+            return;
+        }
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
             if (!$('generateBtn').disabled) $('generateBtn').click();
@@ -8655,16 +10604,34 @@ document.addEventListener('DOMContentLoaded', () => {
     window.fillPayloadIntoForm = fillPayloadIntoForm;
     window.loadHistory = loadHistory;
     window.saveHistoryItem = saveHistoryItem;
+    window.togglePinHistoryItem = togglePinHistoryItem;
+    window.downloadHistoryItemPng = downloadHistoryItemPng;
     window.deleteHistoryItem = deleteHistoryItem;
     window.clearHistory = clearHistory;
     window.exportHistoryJson = exportHistoryJson;
+    window.exportHistoryCsv = exportHistoryCsv;
     window.reopenHistoryItem = reopenHistoryItem;
     window.copyHistoryPayload = copyHistoryPayload;
     window.renderHistory = renderHistory;
     window.updateHistoryBadge = updateHistoryBadge;
     window.isIncognito = isIncognito;
 
-    // Cartões de Visita & Novos Utilitários
+    // Segurança, Cartões de Visita, Impressão, IA & Novos Utilitários v4.0
+    window.sanitizeSvg = sanitizeSvg;
+    window.sanitizeCsvCell = sanitizeCsvCell;
+    window.formatHistoryCsv = formatHistoryCsv;
+    window.inspectPixPayload = inspectPixPayload;
+    window.analyzePayloadSecurity = analyzePayloadSecurity;
+    window.openAiConfigModal = openAiConfigModal;
+    window.openAiWhatsappSuggestionsModal = openAiWhatsappSuggestionsModal;
+    window.explainScannedPayloadWithAi = explainScannedPayloadWithAi;
+    window.downloadVcfFile = downloadVcfFile;
+    window.downloadIcsFile = downloadIcsFile;
+    window.shareQrOrPayload = shareQrOrPayload;
+    window.printCounterSign = printCounterSign;
+    window.openCardsA4PrintSheet = openCardsA4PrintSheet;
+    window.duplicateActiveCardContact = duplicateActiveCardContact;
+    window.downloadCardCsvTemplate = downloadCardCsvTemplate;
     window.parseEmvTlv = parseEmvTlv;
     window.parseScannedPayloadToFields = parseScannedPayloadToFields;
     window.renderBusinessCardSvg = renderBusinessCardSvg;

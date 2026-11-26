@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Upload, Trash2 } from 'lucide-react';
+import { Upload, Trash2, RotateCcw, ArrowLeftRight } from 'lucide-react';
 import {
   ErrorCorrectionLevel,
   ModuleStyle,
@@ -18,19 +18,48 @@ export interface StylePreset {
 
 export const STYLE_PRESETS: StylePreset[] = [
   { id: 'classic', name: 'Clássico', fg: '#000000', bg: '#FFFFFF', moduleStyle: 'square', eyeStyle: 'square' },
-  { id: 'whatsapp', name: 'Zap Verde', fg: '#075E54', bg: '#FFFFFF', moduleStyle: 'rounded', eyeStyle: 'rounded' },
-  { id: 'pix', name: 'PIX Ciano', fg: '#1B6B63', bg: '#FFFFFF', moduleStyle: 'dots', eyeStyle: 'circle' },
+  { id: 'whatsapp', name: 'Verde Zap', fg: '#075E54', bg: '#FFFFFF', moduleStyle: 'rounded', eyeStyle: 'rounded' },
+  { id: 'pix', name: 'PIX Turquesa', fg: '#1B6B63', bg: '#FFFFFF', moduleStyle: 'dots', eyeStyle: 'circle' },
   { id: 'cyber', name: 'Violeta', fg: '#3B0764', bg: '#F3E8FF', moduleStyle: 'dots', eyeStyle: 'circle' },
   { id: 'industrial', name: 'Industrial', fg: '#0C0C0C', bg: '#FACC15', moduleStyle: 'square', eyeStyle: 'square' },
   { id: 'minimal', name: 'Grafite', fg: '#1E293B', bg: '#F8FAFC', moduleStyle: 'rounded', eyeStyle: 'square' },
 ];
 
-const ECC_LABELS: Record<ErrorCorrectionLevel, string> = {
-  L: 'Nível de correção de erro L (Baixo, ~7%)',
-  M: 'Nível de correção de erro M (Médio, ~15%)',
-  Q: 'Nível de correção de erro Q (Quartil, ~25%)',
-  H: 'Nível de correção de erro H (Alto, ~30%)',
-};
+const PROTECTION_OPTIONS: {
+  id: ErrorCorrectionLevel;
+  shortLabel: string;
+  ariaLabel: string;
+  description: string;
+}[] = [
+  {
+    id: 'L',
+    shortLabel: 'L · 7%',
+    ariaLabel: 'Proteção de leitura leve L (recupera até 7%)',
+    description:
+      'Leve (7%): gera quadrados maiores e menos densos. Indicado para links longos exibidos em telas limpas.',
+  },
+  {
+    id: 'M',
+    shortLabel: 'M · 15%',
+    ariaLabel: 'Proteção de leitura padrão M (recupera até 15%)',
+    description:
+      'Padrão recomendado (15%): ótimo equilíbrio entre velocidade de foco na câmera e resistência no papel.',
+  },
+  {
+    id: 'Q',
+    shortLabel: 'Q · 25%',
+    ariaLabel: 'Proteção de leitura reforçada Q (recupera até 25%)',
+    description:
+      'Reforçada (25%): recomendada para cardápios de mesa, crachás e adesivos sujeitos a reflexo ou dobra leve.',
+  },
+  {
+    id: 'H',
+    shortLabel: 'H · 30%',
+    ariaLabel: 'Proteção de leitura máxima H (recupera até 30%, ideal para logotipos)',
+    description:
+      'Máxima (30%): suporta logotipo central e resiste a riscos ou desgaste em embalagens e placas externas.',
+  },
+];
 
 export interface StyleCustomizerProps {
   fgColor: string;
@@ -57,6 +86,8 @@ export interface StyleCustomizerProps {
   setPngRes: (v: number) => void;
   contrastRatio: number;
   isInvertedLightOnDark: boolean;
+  onResetStyle: () => void;
+  onInvertColors: () => void;
 }
 
 export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
@@ -84,27 +115,41 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
   setPngRes,
   contrastRatio,
   isInvertedLightOnDark,
+  onResetStyle,
+  onInvertColors,
 }) => {
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const activeEcl = logoDataUrl ? 'H' : ecl;
+  const activeProtectionInfo =
+    PROTECTION_OPTIONS.find((item) => item.id === activeEcl) || PROTECTION_OPTIONS[1];
 
   return (
     <section className="brutal-card p-5 sm:p-6 space-y-5">
-      <div className="flex items-center justify-between border-b-2 border-[var(--border-col)] pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-col)] pb-3">
         <div className="flex items-center gap-2.5">
           <span className="px-2 py-0.5 bg-[var(--accent)] text-[#0C0C0C] font-mono-tabular text-xs font-extrabold border border-[var(--border-col)]">
             02
           </span>
           <h2 className="font-display text-base uppercase">
-            Estilo Visual, Cores & Moldura CTA
+            Aparência, Cores & Moldura
           </h2>
         </div>
+
+        <button
+          type="button"
+          onClick={onResetStyle}
+          aria-label="Restaurar estilo visual padrão do QR Code"
+          className="brutal-btn min-h-[44px] px-3 py-1.5 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          Restaurar Padrão
+        </button>
       </div>
 
-      {/* Presets Rápidos */}
+      {/* Combinações Prontas */}
       <div>
         <span className="block font-mono-tabular text-xs font-bold uppercase mb-2">
-          Presets de Estilo (1 Clique)
+          Estilos Prontos (1 Clique)
         </span>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
           {STYLE_PRESETS.map((p) => (
@@ -134,14 +179,14 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-            Geometria dos Módulos
+            Formato dos Quadrados Internos
           </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Geometria dos Módulos">
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Formato dos quadrados internos">
             {(
               [
                 { id: 'square', label: 'Quadrado' },
-                { id: 'rounded', label: 'Suave' },
-                { id: 'dots', label: 'Pontos' },
+                { id: 'rounded', label: 'Arredondado' },
+                { id: 'dots', label: 'Círculos' },
               ] as const
             ).map((m) => (
               <button
@@ -149,7 +194,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
                 type="button"
                 aria-pressed={moduleStyle === m.id}
                 onClick={() => setModuleStyle(m.id)}
-                className={`brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase ${
+                className={`brutal-btn min-h-[44px] py-2 px-1.5 text-xs font-bold uppercase ${
                   moduleStyle === m.id
                     ? 'bg-[var(--accent)] text-[#0C0C0C]'
                     : 'bg-[var(--surface)]'
@@ -163,14 +208,14 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
 
         <div>
           <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-            Marcadores de Canto (Olhos)
+            Cantos de Alinhamento (Olhos)
           </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Marcadores de Canto">
+          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Cantos de alinhamento do QR Code">
             {(
               [
-                { id: 'square', label: 'Quadrado' },
+                { id: 'square', label: 'Reto' },
                 { id: 'rounded', label: 'Curvo' },
-                { id: 'circle', label: 'Circular' },
+                { id: 'circle', label: 'Redondo' },
               ] as const
             ).map((e) => (
               <button
@@ -178,7 +223,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
                 type="button"
                 aria-pressed={eyeStyle === e.id}
                 onClick={() => setEyeStyle(e.id)}
-                className={`brutal-btn min-h-[44px] py-2 text-xs font-bold uppercase ${
+                className={`brutal-btn min-h-[44px] py-2 px-1.5 text-xs font-bold uppercase ${
                   eyeStyle === e.id
                     ? 'bg-[var(--accent)] text-[#0C0C0C]'
                     : 'bg-[var(--surface)]'
@@ -191,7 +236,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
         </div>
       </div>
 
-      {/* Cores + Verificador WCAG & Alerta de Polaridade Invertida */}
+      {/* Cores + Inverter Cores + Verificador WCAG */}
       <div className="space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="brutal-input p-2.5 flex items-center gap-3">
@@ -200,12 +245,12 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               type="color"
               value={fgColor}
               onChange={(e) => setFgColor(e.target.value)}
-              aria-label="Cor dos módulos"
-              className="w-9 h-9 border border-[var(--border-col)] cursor-pointer bg-transparent"
+              aria-label="Cor do código (quadrados)"
+              className="w-10 h-10 border border-[var(--border-col)] cursor-pointer bg-transparent shrink-0"
             />
             <label htmlFor="qr_fg_color" className="text-xs font-mono-tabular cursor-pointer">
               <div className="font-bold uppercase">{fgColor.toUpperCase()}</div>
-              <div className="text-[var(--fg-muted)]">Cor dos Módulos</div>
+              <div className="text-[var(--fg-muted)]">Cor do Código</div>
             </label>
           </div>
 
@@ -219,32 +264,44 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               type="color"
               value={bgColor}
               onChange={(e) => setBgColor(e.target.value)}
-              aria-label="Cor de fundo"
-              className="w-9 h-9 border border-[var(--border-col)] cursor-pointer bg-transparent"
+              aria-label="Cor do fundo do QR Code"
+              className="w-10 h-10 border border-[var(--border-col)] cursor-pointer bg-transparent shrink-0"
             />
             <label htmlFor="qr_bg_color" className="text-xs font-mono-tabular cursor-pointer">
               <div className="font-bold uppercase">{bgColor.toUpperCase()}</div>
-              <div className="text-[var(--fg-muted)]">Cor de Fundo</div>
+              <div className="text-[var(--fg-muted)]">Cor do Fundo</div>
             </label>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <label
-            htmlFor="qr_transparent_bg"
-            className="flex items-center gap-2 cursor-pointer min-h-[44px]"
-          >
-            <input
-              id="qr_transparent_bg"
-              type="checkbox"
-              checked={transparentBg}
-              onChange={(e) => setTransparentBg(e.target.checked)}
-              className="w-4 h-4 accent-[#25D366]"
-            />
-            <span className="font-mono-tabular text-xs font-bold uppercase">
-              Fundo Transparente
-            </span>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={onInvertColors}
+              aria-label="Inverter cor do código com a cor de fundo"
+              className="brutal-btn min-h-[44px] px-3 py-1.5 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              Inverter Cores
+            </button>
+
+            <label
+              htmlFor="qr_transparent_bg"
+              className="flex items-center gap-2 cursor-pointer min-h-[44px]"
+            >
+              <input
+                id="qr_transparent_bg"
+                type="checkbox"
+                checked={transparentBg}
+                onChange={(e) => setTransparentBg(e.target.checked)}
+                className="w-4 h-4 accent-[#25D366]"
+              />
+              <span className="font-mono-tabular text-xs font-bold uppercase">
+                Fundo Transparente
+              </span>
+            </label>
+          </div>
 
           <div className="flex items-center gap-2 font-mono-tabular text-xs">
             <span>Contraste: {contrastRatio.toFixed(1)}:1</span>
@@ -261,8 +318,8 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               {contrastRatio >= 4.5
                 ? 'Leitura Ideal'
                 : contrastRatio >= 3
-                ? 'Aceitável'
-                : 'Baixo Contraste'}
+                ? 'Atenção no Papel'
+                : 'Contraste Fraco'}
             </span>
           </div>
         </div>
@@ -270,27 +327,28 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
         {isInvertedLightOnDark && (
           <div
             role="status"
-            className="p-2.5 bg-amber-100 dark:bg-amber-950/60 border border-[var(--border-col)] text-xs font-mono-tabular"
+            className="p-3 bg-amber-100 dark:bg-amber-950/60 border border-[var(--border-col)] text-xs leading-relaxed"
           >
-            Atenção: módulos claros sobre fundo escuro (QR invertido) podem não ser lidos por alguns
-            leitores bancários. Prefira módulos escuros sobre fundo claro.
+            <strong>Cores invertidas (código claro em fundo escuro):</strong> câmeras modernas leem
+            normalmente, mas alguns leitores bancários de PIX exigem código escuro sobre fundo
+            claro. Clique em <strong>Inverter Cores</strong> se quiser compatibilidade universal.
           </div>
         )}
       </div>
 
-      {/* Moldura & CTA */}
+      {/* Moldura & Chamada para Ação */}
       <div className="space-y-3 pt-2 border-t border-[var(--border-col)]/20">
         <span className="block font-mono-tabular text-xs font-bold uppercase">
-          Moldura com Chamada (CTA)
+          Moldura com Frase de Chamada
         </span>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5" role="group" aria-label="Moldura CTA">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5" role="group" aria-label="Estilo da moldura">
           {(
             [
               { id: 'none', label: 'Sem Moldura' },
-              { id: 'badge-bottom', label: 'Faixa Base' },
-              { id: 'badge-top', label: 'Faixa Topo' },
-              { id: 'brutalist-card', label: 'Card Brutal' },
-              { id: 'minimal-card', label: 'Card Minimal' },
+              { id: 'badge-bottom', label: 'Faixa Inferior' },
+              { id: 'badge-top', label: 'Faixa Superior' },
+              { id: 'brutalist-card', label: 'Placa Sólida' },
+              { id: 'minimal-card', label: 'Placa Suave' },
             ] as const
           ).map((f) => (
             <button
@@ -315,7 +373,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               htmlFor="qr_frame_text"
               className="block font-mono-tabular text-xs font-bold uppercase"
             >
-              Texto da Moldura (Máx 32 caracteres)
+              Frase da Moldura (Até 32 caracteres)
             </label>
             <input
               id="qr_frame_text"
@@ -324,7 +382,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               value={frameText}
               onChange={(e) => setFrameText(e.target.value)}
               placeholder="ESCANEIE AQUI"
-              aria-label="Texto da moldura CTA"
+              aria-label="Frase de chamada da moldura"
               className="brutal-input w-full min-h-[44px] px-3 py-2 text-xs font-mono-tabular uppercase"
             />
             <div className="flex flex-wrap gap-1.5">
@@ -333,6 +391,7 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
                 'PAGUE COM PIX',
                 'CHAME NO WHATSAPP',
                 'CONECTE AO WI-FI',
+                'ACESSE O CARDÁPIO',
                 'SALVE MEU CONTATO',
               ].map((cta) => (
                 <button
@@ -349,96 +408,113 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
         )}
       </div>
 
-      {/* Logo Central + Redundância ECC + Resolução */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border-col)]/20">
-        <div>
-          <label
-            htmlFor="qr_logo_upload_input"
-            className="block font-mono-tabular text-xs font-bold uppercase mb-1.5"
-          >
-            Logotipo Central (Força ECC H 30% · Máx 2 MB)
-          </label>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => logoInputRef.current?.click()}
-              className="brutal-btn min-h-[44px] px-3 py-2 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5"
+      {/* Logo Central + Proteção de Leitura + Resolução */}
+      <div className="space-y-4 pt-2 border-t border-[var(--border-col)]/20">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="qr_logo_upload_input"
+              className="block font-mono-tabular text-xs font-bold uppercase mb-1.5"
             >
-              <Upload className="w-3.5 h-3.5" />
-              Carregar Logo
-            </button>
-            {logoDataUrl && (
+              Marca / Logotipo no Centro (Opcional · Máx 2 MB)
+            </label>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={onRemoveLogo}
-                aria-label="Remover logotipo central"
-                title="Remover logotipo central"
-                className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--error)] flex items-center justify-center"
+                onClick={() => logoInputRef.current?.click()}
+                className="brutal-btn min-h-[44px] px-3 py-2 bg-[var(--surface)] text-xs font-bold uppercase flex items-center gap-1.5 shrink-0"
               >
-                <Trash2 className="w-4 h-4" />
+                <Upload className="w-3.5 h-3.5" />
+                Enviar Marca
               </button>
-            )}
-            <span className="text-xs font-mono-tabular text-[var(--fg-muted)] truncate">
-              {logoFileName || 'Sem logo'}
-            </span>
+              {logoDataUrl && (
+                <button
+                  type="button"
+                  onClick={onRemoveLogo}
+                  aria-label="Remover logotipo central"
+                  title="Remover logotipo central"
+                  className="brutal-btn min-w-[44px] min-h-[44px] p-2.5 bg-[var(--surface)] text-[var(--error)] flex items-center justify-center shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              )}
+              <span className="text-xs font-mono-tabular text-[var(--fg-muted)] truncate">
+                {logoFileName || 'Nenhuma imagem'}
+              </span>
+            </div>
+            <input
+              id="qr_logo_upload_input"
+              ref={logoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/svg+xml,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUploadLogoFile(file);
+                e.target.value = '';
+              }}
+            />
           </div>
-          <input
-            id="qr_logo_upload_input"
-            ref={logoInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/svg+xml,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) onUploadLogoFile(file);
-              e.target.value = '';
-            }}
-          />
+
+          <div>
+            <label
+              htmlFor="qr_png_res_select"
+              className="block font-mono-tabular text-xs font-bold uppercase mb-1.5"
+            >
+              Qualidade da Imagem PNG
+            </label>
+            <select
+              id="qr_png_res_select"
+              value={pngRes}
+              onChange={(e) => setPngRes(Number(e.target.value))}
+              aria-label="Qualidade e tamanho da imagem PNG exportada"
+              className="brutal-input w-full min-h-[44px] px-3 py-2 text-xs font-mono-tabular font-bold"
+            >
+              <option value={400}>400 px · Sites e Mensagens Rápidas</option>
+              <option value={800}>800 px · Redes Sociais e Slides</option>
+              <option value={1200}>1200 px · Impressão Nítida (300 DPI)</option>
+              <option value={2400}>2400 px · Placas de Balcão e Adesivos</option>
+              <option value={3600}>3600 px · Banners e Gráfica Profissional</option>
+            </select>
+          </div>
         </div>
 
         <div>
-          <label
-            htmlFor="qr_png_res_select"
-            className="block font-mono-tabular text-xs font-bold uppercase mb-1.5"
+          <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
+            Proteção de Leitura (Correção de Erro)
+          </span>
+          <div
+            className="grid grid-cols-2 sm:grid-cols-4 gap-1.5"
+            role="group"
+            aria-label="Nível de proteção de leitura do QR Code"
           >
-            Correção de Erro (ISO 18004) & Resolução PNG
-          </label>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(['L', 'M', 'Q', 'H'] as const).map((level) => {
-              const isSelected = activeEcl === level;
-              const isLockedByLogo = Boolean(logoDataUrl && level !== 'H');
+            {PROTECTION_OPTIONS.map((opt) => {
+              const isSelected = activeEcl === opt.id;
+              const isLockedByLogo = Boolean(logoDataUrl && opt.id !== 'H');
               return (
                 <button
-                  key={level}
+                  key={opt.id}
                   type="button"
                   disabled={isLockedByLogo}
-                  aria-label={ECC_LABELS[level]}
+                  aria-label={opt.ariaLabel}
                   aria-pressed={isSelected}
-                  onClick={() => setEcl(level)}
-                  className={`brutal-btn min-w-[44px] min-h-[44px] px-2.5 py-1.5 text-xs font-mono-tabular font-bold ${
+                  onClick={() => setEcl(opt.id)}
+                  className={`brutal-btn min-h-[44px] px-2.5 py-2 text-xs font-mono-tabular font-bold ${
                     isSelected
                       ? 'bg-[#FACC15] text-[#0C0C0C]'
                       : 'bg-[var(--surface)]'
                   }`}
                 >
-                  {level}
+                  {opt.shortLabel}
                 </button>
               );
             })}
-            <select
-              id="qr_png_res_select"
-              value={pngRes}
-              onChange={(e) => setPngRes(Number(e.target.value))}
-              aria-label="Resolução de exportação PNG"
-              className="brutal-input min-h-[44px] px-2.5 py-1.5 text-xs font-mono-tabular font-bold ml-auto"
-            >
-              <option value={400}>400 px (Web)</option>
-              <option value={800}>800 px</option>
-              <option value={1200}>1200 px (300 DPI)</option>
-              <option value={2400}>2400 px (Alta)</option>
-              <option value={3600}>3600 px (Gráfica)</option>
-            </select>
           </div>
+          <p className="text-xs text-[var(--fg-muted)] mt-2 leading-relaxed">
+            {logoDataUrl
+              ? 'Proteção Máxima (H · 30%) ativada automaticamente para garantir leitura instantânea mesmo com sua marca no centro.'
+              : activeProtectionInfo.description}
+          </p>
         </div>
       </div>
     </section>
