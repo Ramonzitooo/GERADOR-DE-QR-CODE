@@ -19,6 +19,9 @@ import {
   ShieldCheck,
   Trash2,
   Lock,
+  Printer,
+  Tags,
+  Zap,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
@@ -33,8 +36,12 @@ import {
 } from './utils/qrEngine';
 import {
   QRProtocolType,
+  SocialPlatform,
   BusinessCardContact,
   buildWhatsappUrl,
+  buildSocialUrl,
+  buildGoogleReviewUrl,
+  buildUtmUrl,
   isSafeUrlScheme,
   buildPix,
   detectPixKey,
@@ -47,7 +54,13 @@ import {
   parseBatchItemsFromText,
   parseScannedPayloadToFields,
   formatHistoryCsv,
+  validateHistoryImportJson,
 } from './utils/qrProtocols';
+import {
+  LABEL_SHEET_PRESETS,
+  LabelSheetPresetId,
+  openPrintableLabelSheet,
+} from './lib/labelSheetUtils';
 import {
   AiKeyStorageMode,
   getGeminiApiKey,
@@ -99,6 +112,102 @@ const HISTORY_STORAGE_KEY = 'qrpro_history_v1';
 const HISTORY_MAX_ITEMS = 100;
 const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
 const MAX_BATCH_ITEMS = 5000;
+
+interface BusinessKitPreset {
+  id: string;
+  label: string;
+  protocol: QRProtocolType;
+  fgColor: string;
+  bgColor: string;
+  eyeColor: string;
+  gradientEnabled: boolean;
+  gradientColor2: string;
+  gradientAngle: number;
+  moduleStyle: ModuleStyle;
+  eyeStyle: EyeStyle;
+  frameStyle: FrameStyle;
+  frameText: string;
+  fieldOverrides?: Record<string, string>;
+}
+
+const BUSINESS_KITS: BusinessKitPreset[] = [
+  {
+    id: 'kit-pix',
+    label: 'Placa PIX Balcão',
+    protocol: 'pix',
+    fgColor: '#1B6B63',
+    bgColor: '#FFFFFF',
+    eyeColor: '#0F4C46',
+    gradientEnabled: false,
+    gradientColor2: '#0F766E',
+    gradientAngle: 45,
+    moduleStyle: 'rounded',
+    eyeStyle: 'circle',
+    frameStyle: 'badge-bottom',
+    frameText: 'PAGUE COM PIX',
+  },
+  {
+    id: 'kit-wifi',
+    label: 'Wi-Fi Clientes',
+    protocol: 'wifi',
+    fgColor: '#0C0C0C',
+    bgColor: '#FFFFFF',
+    eyeColor: '#B45309',
+    gradientEnabled: false,
+    gradientColor2: '#1E293B',
+    gradientAngle: 45,
+    moduleStyle: 'rounded',
+    eyeStyle: 'rounded',
+    frameStyle: 'brutalist-card',
+    frameText: 'CONECTE AO WI-FI',
+  },
+  {
+    id: 'kit-review',
+    label: 'Avalie no Google 5★',
+    protocol: 'review',
+    fgColor: '#1E3A8A',
+    bgColor: '#FFFFFF',
+    eyeColor: '#B45309',
+    gradientEnabled: true,
+    gradientColor2: '#0369A1',
+    gradientAngle: 45,
+    moduleStyle: 'classy',
+    eyeStyle: 'rounded',
+    frameStyle: 'badge-bottom',
+    frameText: 'AVALIE NO GOOGLE 5★',
+  },
+  {
+    id: 'kit-instagram',
+    label: 'Instagram / Bio',
+    protocol: 'social',
+    fgColor: '#9D174D',
+    bgColor: '#FFFFFF',
+    eyeColor: '#6D28D9',
+    gradientEnabled: true,
+    gradientColor2: '#C2410C',
+    gradientAngle: 135,
+    moduleStyle: 'dots',
+    eyeStyle: 'circle',
+    frameStyle: 'minimal-card',
+    frameText: 'SIGA NO INSTAGRAM',
+    fieldOverrides: { social_platform: 'instagram' },
+  },
+  {
+    id: 'kit-whatsapp',
+    label: 'WhatsApp Comercial',
+    protocol: 'whatsapp',
+    fgColor: '#075E54',
+    bgColor: '#FFFFFF',
+    eyeColor: '#115E59',
+    gradientEnabled: false,
+    gradientColor2: '#047857',
+    gradientAngle: 45,
+    moduleStyle: 'rounded',
+    eyeStyle: 'rounded',
+    frameStyle: 'badge-bottom',
+    frameText: 'CHAME NO WHATSAPP',
+  },
+];
 
 /**
  * Ordena itens fixados (pinned) no topo e aplica o limite de 100 registros
@@ -284,7 +393,7 @@ export default function App() {
   const [workspaceMode, setWorkspaceMode] = useState<AppWorkspaceMode>('generator');
   const [currentType, setCurrentType] = useState<QRProtocolType>('whatsapp');
 
-  // Campos de todos os 11 protocolos
+  // Campos de todos os 14 protocolos
   const [fields, setFields] = useState<Record<string, string>>({
     wa_numbers: '5511999998888',
     wa_message: 'Olá! Vi seu QR Code e gostaria de conversar.',
@@ -327,12 +436,24 @@ export default function App() {
     geo_lng: '-46.6559',
     geo_label: 'Av. Paulista, São Paulo',
     text_content: 'QR PRO Studio — Vetor ISO 18004 Nativo',
+    social_platform: 'instagram',
+    social_handle: '@qrpro.studio',
+    review_input: 'https://g.page/r/SuaEmpresa/review',
+    utm_url: 'https://qrpro.studio',
+    utm_source: 'balcao',
+    utm_medium: 'qrcode',
+    utm_campaign: 'campanha_2026',
+    utm_content: '',
   });
 
   // Personalização Gráfica
   const [fgColor, setFgColor] = useState('#0C0C0C');
   const [bgColor, setBgColor] = useState('#FFFFFF');
   const [transparentBg, setTransparentBg] = useState(false);
+  const [eyeColor, setEyeColor] = useState<string>('');
+  const [gradientEnabled, setGradientEnabled] = useState<boolean>(false);
+  const [gradientColor2, setGradientColor2] = useState<string>('#0369A1');
+  const [gradientAngle, setGradientAngle] = useState<number>(45);
   const [moduleStyle, setModuleStyle] = useState<ModuleStyle>('square');
   const [eyeStyle, setEyeStyle] = useState<EyeStyle>('square');
   const [frameStyle, setFrameStyle] = useState<FrameStyle>('none');
@@ -343,6 +464,7 @@ export default function App() {
   const [exportFormat, setExportFormat] = useState<'svg' | 'png'>('svg');
   const [pngRes, setPngRes] = useState<number>(1200);
   const [incognito, setIncognito] = useState(false);
+  const [batchLabelPreset, setBatchLabelPreset] = useState<LabelSheetPresetId>('3x7');
 
   // Contato transferido do vCard para o Estúdio de Cartões
   const [prefilledCardContact, setPrefilledCardContact] = useState<BusinessCardContact | null>(
@@ -483,6 +605,9 @@ export default function App() {
       tel: { tel_numbers: '' },
       geo: { geo_lat: '', geo_lng: '', geo_label: '' },
       text: { text_content: '' },
+      social: { social_platform: 'instagram', social_handle: '' },
+      review: { review_input: '' },
+      utm: { utm_url: '', utm_source: '', utm_medium: '', utm_campaign: '', utm_content: '' },
     };
 
     if (currentType === 'wifi') {
@@ -502,6 +627,10 @@ export default function App() {
     setFgColor('#0C0C0C');
     setBgColor('#FFFFFF');
     setTransparentBg(false);
+    setEyeColor('');
+    setGradientEnabled(false);
+    setGradientColor2('#0369A1');
+    setGradientAngle(45);
     setModuleStyle('square');
     setEyeStyle('square');
     setFrameStyle('none');
@@ -510,6 +639,25 @@ export default function App() {
     setLogoDataUrl(null);
     setLogoFileName('');
     showToast('Aparência restaurada para o padrão clássico.', 'info');
+  };
+
+  const handleApplyBusinessKit = (kit: BusinessKitPreset) => {
+    setCurrentType(kit.protocol);
+    setFgColor(kit.fgColor);
+    setBgColor(kit.bgColor);
+    setTransparentBg(false);
+    setEyeColor(kit.eyeColor);
+    setGradientEnabled(kit.gradientEnabled);
+    setGradientColor2(kit.gradientColor2);
+    setGradientAngle(kit.gradientAngle);
+    setModuleStyle(kit.moduleStyle);
+    setEyeStyle(kit.eyeStyle);
+    setFrameStyle(kit.frameStyle);
+    setFrameText(kit.frameText);
+    if (kit.fieldOverrides) {
+      setFields((prev) => ({ ...prev, ...kit.fieldOverrides }));
+    }
+    showToast(`Kit "${kit.label}" aplicado! Ajuste os dados e exporte.`, 'success');
   };
 
   const handleInvertColors = () => {
@@ -790,6 +938,27 @@ export default function App() {
         const first = (fields.text_content || '').split('\n')[0]?.trim() || '';
         return first || null;
       }
+      case 'social': {
+        const built = buildSocialUrl(
+          (fields.social_platform as SocialPlatform) || 'instagram',
+          fields.social_handle || ''
+        );
+        return built || null;
+      }
+      case 'review': {
+        const built = buildGoogleReviewUrl(fields.review_input || '');
+        return built || null;
+      }
+      case 'utm': {
+        const built = buildUtmUrl({
+          url: fields.utm_url || '',
+          source: fields.utm_source || '',
+          medium: fields.utm_medium || '',
+          campaign: fields.utm_campaign || '',
+          content: fields.utm_content || '',
+        });
+        return built || null;
+      }
       default:
         return null;
     }
@@ -811,6 +980,10 @@ export default function App() {
         color: fgColor,
         background: bgColor,
         transparentBg,
+        eyeColor: eyeColor || undefined,
+        gradientEnabled,
+        gradientColor2,
+        gradientAngle,
         moduleStyle,
         eyeStyle,
         logoDataUrl,
@@ -825,6 +998,7 @@ export default function App() {
         density = {
           version: v,
           size: qrMatrix.size,
+          encodingMode: qrMatrix.encodingMode,
           label: 'Baixa densidade — leitura ultra-rápida',
           hint: 'Quadrados amplos: foco imediato mesmo de longe ou em etiquetas pequenas.',
           fillPercent: Math.max(18, Math.round((v / 20) * 100)),
@@ -834,6 +1008,7 @@ export default function App() {
         density = {
           version: v,
           size: qrMatrix.size,
+          encodingMode: qrMatrix.encodingMode,
           label: 'Densidade equilibrada — ótima leitura',
           hint: 'Excelente nitidez em telas, cartões de visita, cardápios e embalagens.',
           fillPercent: Math.round((v / 20) * 100),
@@ -843,6 +1018,7 @@ export default function App() {
         density = {
           version: v,
           size: qrMatrix.size,
+          encodingMode: qrMatrix.encodingMode,
           label: 'Alta densidade — prefira imprimir maior',
           hint: 'Bastante informação concentrada: imprima com pelo menos 3,5 cm de largura.',
           fillPercent: Math.round((v / 20) * 100),
@@ -852,6 +1028,7 @@ export default function App() {
         density = {
           version: v,
           size: qrMatrix.size,
+          encodingMode: qrMatrix.encodingMode,
           label: 'Densidade máxima — imprima com 5 cm ou mais',
           hint: 'Próximo da capacidade limite: imprima grande ou resuma os campos de texto.',
           fillPercent: Math.min(100, Math.round((v / 20) * 100)),
@@ -873,6 +1050,10 @@ export default function App() {
     fgColor,
     bgColor,
     transparentBg,
+    eyeColor,
+    gradientEnabled,
+    gradientColor2,
+    gradientAngle,
     moduleStyle,
     eyeStyle,
     logoDataUrl,
@@ -891,10 +1072,14 @@ export default function App() {
     [previewPayload]
   );
 
-  const contrastRatio = useMemo(
-    () => calculateContrastRatio(fgColor, bgColor, transparentBg),
-    [fgColor, bgColor, transparentBg]
-  );
+  const contrastRatio = useMemo(() => {
+    const c1 = calculateContrastRatio(fgColor, bgColor, transparentBg);
+    if (gradientEnabled && gradientColor2) {
+      const c2 = calculateContrastRatio(gradientColor2, bgColor, transparentBg);
+      return Math.min(c1, c2);
+    }
+    return c1;
+  }, [fgColor, bgColor, transparentBg, gradientEnabled, gradientColor2]);
 
   const isInvertedLightOnDark = useMemo(() => {
     if (transparentBg) return false;
@@ -959,6 +1144,10 @@ export default function App() {
           color: fgColor,
           background: bgColor,
           transparentBg,
+          eyeColor: eyeColor || undefined,
+          gradientEnabled,
+          gradientColor2,
+          gradientAngle,
           moduleStyle,
           eyeStyle,
           logoDataUrl,
@@ -972,7 +1161,11 @@ export default function App() {
         title: `QR Code · ${tabLabel}`,
         text: frameText && frameStyle !== 'none' ? frameText : `QR Code (${tabLabel})`,
         url:
-          (currentType === 'url' || currentType === 'whatsapp') &&
+          (currentType === 'url' ||
+            currentType === 'whatsapp' ||
+            currentType === 'social' ||
+            currentType === 'review' ||
+            currentType === 'utm') &&
           /^https?:\/\//i.test(previewPayload)
             ? previewPayload
             : undefined,
@@ -1019,6 +1212,10 @@ export default function App() {
           color: fgColor,
           background: transparentBg ? '#FFFFFF' : bgColor,
           transparentBg: false,
+          eyeColor: eyeColor || undefined,
+          gradientEnabled,
+          gradientColor2,
+          gradientAngle,
           moduleStyle,
           eyeStyle,
           logoDataUrl,
@@ -1073,6 +1270,16 @@ export default function App() {
         if (frameStyle === 'none') defaultHeadline = 'SALVE NA SUA AGENDA';
         if (fields.ev_title) details.push({ label: 'Evento', value: fields.ev_title });
         if (fields.ev_loc) details.push({ label: 'Local', value: fields.ev_loc });
+      } else if (currentType === 'social') {
+        if (frameStyle === 'none') defaultHeadline = 'SIGA NOSSAS REDES';
+        if (fields.social_handle) details.push({ label: 'Perfil', value: fields.social_handle });
+      } else if (currentType === 'review') {
+        if (frameStyle === 'none') defaultHeadline = 'AVALIE-NOS NO GOOGLE 5★';
+        subtitle = 'Sua avaliação ajuda muito o nosso negócio — aponte a câmera e conte sua experiência';
+      } else if (currentType === 'utm') {
+        if (frameStyle === 'none') defaultHeadline = 'ACESSE A CAMPANHA';
+        if (fields.utm_campaign) details.push({ label: 'Campanha', value: fields.utm_campaign });
+        if (fields.utm_source) details.push({ label: 'Origem', value: fields.utm_source });
       }
 
       const opened = openPrintableQrSign({
@@ -1315,6 +1522,9 @@ export default function App() {
       vcard: `${fields.vc_firstName} ${fields.vc_lastName}`.trim() || 'Contato',
       event: fields.ev_title || 'Evento',
       geo: fields.geo_label || `${fields.geo_lat}, ${fields.geo_lng}`,
+      social: `${(fields.social_platform || 'social').toUpperCase()} · ${fields.social_handle || ''}`.trim(),
+      review: 'Avaliação Google',
+      utm: fields.utm_campaign ? `UTM · ${fields.utm_campaign}` : 'Campanha UTM',
     };
 
     items.push({
@@ -1342,6 +1552,10 @@ export default function App() {
     const frozenFg = fgColor;
     const frozenBg = bgColor;
     const frozenTransparent = transparentBg;
+    const frozenEyeColor = eyeColor || undefined;
+    const frozenGradientEnabled = gradientEnabled;
+    const frozenGradientColor2 = gradientColor2;
+    const frozenGradientAngle = gradientAngle;
     const frozenModule = moduleStyle;
     const frozenEye = eyeStyle;
     const frozenLogo = logoDataUrl;
@@ -1362,6 +1576,10 @@ export default function App() {
             color: frozenFg,
             background: frozenBg,
             transparentBg: frozenTransparent,
+            eyeColor: frozenEyeColor,
+            gradientEnabled: frozenGradientEnabled,
+            gradientColor2: frozenGradientColor2,
+            gradientAngle: frozenGradientAngle,
             moduleStyle: frozenModule,
             eyeStyle: frozenEye,
             logoDataUrl: frozenLogo,
@@ -1428,6 +1646,10 @@ export default function App() {
           color: fgColor,
           background: bgColor,
           transparentBg,
+          eyeColor: eyeColor || undefined,
+          gradientEnabled,
+          gradientColor2,
+          gradientAngle,
           moduleStyle,
           eyeStyle,
           logoDataUrl,
@@ -1476,6 +1698,10 @@ export default function App() {
           color: fgColor,
           background: bgColor,
           transparentBg,
+          eyeColor: eyeColor || undefined,
+          gradientEnabled,
+          gradientColor2,
+          gradientAngle,
           moduleStyle,
           eyeStyle,
           logoDataUrl,
@@ -1651,6 +1877,109 @@ export default function App() {
     showToast('Contato enviado para o Estúdio de Cartões 90×50mm!', 'success');
   };
 
+  const handleImportHistoryJson = (rawJson: string) => {
+    const validation = validateHistoryImportJson(rawJson);
+    if (!validation.valid) {
+      showToast(validation.error || 'Arquivo de backup JSON inválido.', 'error');
+      return;
+    }
+    if (validation.items.length === 0) {
+      showToast('O arquivo JSON não contém registros válidos para importar.', 'warning');
+      return;
+    }
+
+    let addedCount = 0;
+    let updatedPinCount = 0;
+
+    setHistoryItems((prev) => {
+      const byKey = new Map<string, HistoryRecord>();
+      prev.forEach((item) => {
+        byKey.set(`${item.source}::${item.payload}`, item);
+      });
+
+      validation.items.forEach((imp) => {
+        const key = `${imp.source}::${imp.payload}`;
+        const existing = byKey.get(key);
+        if (existing) {
+          if (imp.pinned && !existing.pinned) {
+            byKey.set(key, { ...existing, pinned: true });
+            updatedPinCount++;
+          }
+        } else {
+          byKey.set(key, {
+            id: imp.id || `h_imp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            type: imp.type,
+            source: imp.source,
+            label: imp.label,
+            payload: imp.payload,
+            timestamp: imp.timestamp,
+            pinned: Boolean(imp.pinned),
+          });
+          addedCount++;
+        }
+      });
+
+      const merged = normalizeAndCapHistory(Array.from(byKey.values()));
+      persistHistory(merged);
+      return merged;
+    });
+
+    if (addedCount > 0) {
+      showToast(
+        `${addedCount} registro(s) restaurado(s) do backup JSON (sem duplicar existentes)!`,
+        'success'
+      );
+    } else if (updatedPinCount > 0) {
+      showToast(
+        `Todos os códigos já estavam no histórico (${updatedPinCount} favorito(s) atualizado(s)).`,
+        'info'
+      );
+    } else {
+      showToast('Todos os registros deste backup já existem no seu histórico.', 'info');
+    }
+  };
+
+  // Atalhos de produtividade (Ctrl+Shift+C copiar PNG, Ctrl+S baixar SVG/PNG)
+  const shortcutHandlersRef = useRef<{
+    canAct: boolean;
+    copyPng: () => void;
+    downloadActive: () => void;
+  }>({
+    canAct: false,
+    copyPng: () => {},
+    downloadActive: () => {},
+  });
+
+  shortcutHandlersRef.current = {
+    canAct: workspaceMode === 'generator' && Boolean(previewSvg) && !previewError,
+    copyPng: () => {
+      void handleCopyPreviewImage();
+    },
+    downloadActive: () => {
+      void handleDownloadPreview(exportFormat);
+    },
+  };
+
+  useEffect(() => {
+    const handleProductivityShortcuts = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (e.shiftKey && key === 'c') {
+        if (!shortcutHandlersRef.current.canAct) return;
+        e.preventDefault();
+        shortcutHandlersRef.current.copyPng();
+        return;
+      }
+      if (!e.shiftKey && key === 's') {
+        if (!shortcutHandlersRef.current.canAct) return;
+        e.preventDefault();
+        shortcutHandlersRef.current.downloadActive();
+      }
+    };
+    window.addEventListener('keydown', handleProductivityShortcuts);
+    return () => window.removeEventListener('keydown', handleProductivityShortcuts);
+  }, []);
+
   const pixValidation = useMemo(() => detectPixKey(fields.pix_key), [fields.pix_key]);
 
   return (
@@ -1818,6 +2147,10 @@ export default function App() {
           <BusinessCardStudio
             moduleStyle={moduleStyle}
             eyeStyle={eyeStyle}
+            eyeColor={eyeColor || undefined}
+            gradientEnabled={gradientEnabled}
+            gradientColor2={gradientColor2}
+            gradientAngle={gradientAngle}
             logoDataUrl={logoDataUrl}
             incognito={incognito}
             initialContact={prefilledCardContact}
@@ -1886,6 +2219,7 @@ export default function App() {
               );
               showToast('Backup em JSON baixado com sucesso!', 'success');
             }}
+            onImportJson={handleImportHistoryJson}
             onExportCsv={() => {
               const csvContent = formatHistoryCsv(historyItems);
               const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
@@ -1902,16 +2236,48 @@ export default function App() {
             setBatchTargetType={setBatchTargetType}
             onImportCsvFile={handleImportCsvFile}
             onImportRawText={applyBatchTextToGenerator}
+            generatedItems={generatedBatch}
           />
         )}
 
         {workspaceMode === 'generator' && (
           <div className="space-y-6">
-            {/* Barra de Seleção dos 11 Protocolos */}
+            {/* Kits Prontos de Negócio (1 Clique) */}
+            <div
+              role="region"
+              aria-label="Kits prontos de negócio em 1 clique"
+              className="brutal-card p-3 sm:p-3.5 bg-[var(--surface)] flex flex-wrap items-center gap-2"
+            >
+              <span className="font-mono-tabular text-[11px] font-extrabold uppercase flex items-center gap-1.5 pr-1 text-[var(--fg-muted)]">
+                <Zap className="w-3.5 h-3.5 shrink-0 text-[var(--fg)]" aria-hidden="true" />
+                Kits Prontos (1 Clique):
+              </span>
+              {BUSINESS_KITS.map((kit) => (
+                <button
+                  key={kit.id}
+                  type="button"
+                  onClick={() => handleApplyBusinessKit(kit)}
+                  className="brutal-btn min-h-[44px] px-3 py-1.5 bg-[var(--surface-2)] hover:bg-[#FACC15] hover:text-[#0C0C0C] text-xs font-bold flex items-center gap-1.5"
+                >
+                  <span
+                    className="w-2.5 h-2.5 border border-[#0C0C0C] shrink-0"
+                    aria-hidden="true"
+                    style={{
+                      background: kit.gradientEnabled
+                        ? `linear-gradient(${kit.gradientAngle}deg, ${kit.fgColor}, ${kit.gradientColor2})`
+                        : kit.fgColor,
+                    }}
+                  />
+                  <span>{kit.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Barra de Seleção dos 14 Protocolos */}
             <div
               role="tablist"
               aria-label="Tipos de QR Code"
-              className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-11 gap-1.5"
+              className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-1.5"
             >
               {PROTOCOL_TABS.map((t) => {
                 const Icon = t.icon;
@@ -1962,6 +2328,14 @@ export default function App() {
                   setBgColor={setBgColor}
                   transparentBg={transparentBg}
                   setTransparentBg={setTransparentBg}
+                  eyeColor={eyeColor}
+                  setEyeColor={setEyeColor}
+                  gradientEnabled={gradientEnabled}
+                  setGradientEnabled={setGradientEnabled}
+                  gradientColor2={gradientColor2}
+                  setGradientColor2={setGradientColor2}
+                  gradientAngle={gradientAngle}
+                  setGradientAngle={setGradientAngle}
                   moduleStyle={moduleStyle}
                   setModuleStyle={setModuleStyle}
                   eyeStyle={eyeStyle}
@@ -2047,18 +2421,64 @@ export default function App() {
             {/* GRADE DE QR CODES GERADOS EM LOTE */}
             {generatedBatch.length > 0 && (
               <section className="space-y-4 pt-4 border-t-2 border-[var(--border-col)]">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-display text-lg uppercase">
                     Grade Gerada ({generatedBatch.length} QR Code
                     {generatedBatch.length === 1 ? '' : 's'})
                   </h2>
-                  <button
-                    type="button"
-                    onClick={() => setGeneratedBatch([])}
-                    className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
-                  >
-                    Limpar Grade
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label htmlFor="batch_label_preset_select" className="sr-only">
+                      Formato da folha de etiquetas A4
+                    </label>
+                    <select
+                      id="batch_label_preset_select"
+                      value={batchLabelPreset}
+                      onChange={(e) => setBatchLabelPreset(e.target.value as LabelSheetPresetId)}
+                      aria-label="Formato da folha de etiquetas adesivas A4"
+                      className="brutal-input min-h-[44px] px-3 py-2 text-xs font-mono-tabular font-bold"
+                    >
+                      {LABEL_SHEET_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const opened = openPrintableLabelSheet(
+                          generatedBatch.map((item) => ({
+                            label: item.label,
+                            svgData: item.svgData,
+                          })),
+                          batchLabelPreset,
+                          {
+                            showCutBorders: true,
+                            showCaption: true,
+                            title: `Etiquetas QR PRO (${generatedBatch.length} itens)`,
+                          }
+                        );
+                        if (!opened) {
+                          showToast(
+                            'Não foi possível abrir a folha de etiquetas. Permita pop-ups para este site.',
+                            'warning'
+                          );
+                        }
+                      }}
+                      className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[#FACC15] text-[#0C0C0C] text-xs font-extrabold uppercase flex items-center gap-1.5"
+                    >
+                      <Tags className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      Imprimir Etiquetas A4
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGeneratedBatch([])}
+                      className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[var(--surface)] text-xs font-bold uppercase"
+                    >
+                      Limpar Grade
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -2261,30 +2681,34 @@ export default function App() {
         isOpen={showHelpModal}
         onClose={() => setShowHelpModal(false)}
         titleId="helpModalTitle"
-        title="Guia Rápido & Segurança · QR PRO Studio"
+        title="Guia Rápido & Atalhos · QR PRO Studio v4.2"
         maxWidthClass="max-w-xl"
       >
         <div className="space-y-3 text-xs leading-relaxed">
           <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
             <div className="font-mono-tabular font-extrabold uppercase">
-              1. Gerador Universal, .VCF, .ICS & Placas A5/A4
+              1. 14 Protocolos & Kits Prontos de Negócio (1 Clique)
             </div>
             <p className="text-[var(--fg-muted)]">
-              Crie códigos para 11 formatos (WhatsApp, PIX oficial com CRC16, Wi-Fi, Contato,
-              Evento e mais). Baixe arquivos diretos de agenda (<strong>.VCF</strong> e{' '}
-              <strong>.ICS</strong>), compartilhe em 1 clique ou imprima{' '}
-              <strong>Placas de Balcão (A5/A4)</strong> prontas para mesa e caixa.
+              Crie códigos para <strong>14 formatos</strong> (WhatsApp, PIX oficial com CRC16,
+              Wi-Fi, Contato <strong>.VCF</strong>, Evento <strong>.ICS</strong>,{' '}
+              <strong>Redes Sociais</strong>, <strong>Avaliação Google 5★</strong>,{' '}
+              <strong>Campanha UTM</strong> e mais). Use os <strong>Kits Prontos</strong> no topo
+              do Gerador para aplicar protocolo, cores e moldura em 1 clique.
             </p>
           </div>
 
           <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
             <div className="font-mono-tabular font-extrabold uppercase">
-              2. Teste de Leitura Óptica & Densidade Visual
+              2. Motor ISO Multi-Modo, Estilização Avançada & Regra 10:1
             </div>
             <p className="text-[var(--fg-muted)]">
-              Personalizou cores, moldura ou marca central? Clique em{' '}
-              <strong>Testar Leitura Óptica</strong> abaixo da prévia: o sistema simula uma câmera
-              real decodificando seu desenho na hora antes de mandar para a gráfica.
+              O motor escolhe automaticamente <strong>Numérico</strong>,{' '}
+              <strong>Alfanumérico (-35% módulos)</strong> ou <strong>UTF-8</strong>. Personalize
+              com <strong>Gradiente Linear</strong>, <strong>Cor Independente dos Olhos</strong> e
+              módulos <strong>Losango</strong> ou <strong>Clássico</strong>, conferindo o tamanho
+              mínimo em cm na <strong>Calculadora de Impressão (10:1)</strong> e no{' '}
+              <strong>Teste de Leitura Óptica</strong>.
             </p>
           </div>
 
@@ -2301,12 +2725,14 @@ export default function App() {
 
           <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-1">
             <div className="font-mono-tabular font-extrabold uppercase">
-              4. Cartões 300 DPI, Lotes CSV & Favoritos no Histórico
+              4. Cartões Frente & Verso, Etiquetas A4 & Backup JSON
             </div>
             <p className="text-[var(--fg-muted)]">
-              Monte cartões 90×50mm com sangria de 3mm (ou folha A4 com 10 cartões), baixe modelos{' '}
-              <strong>.CSV</strong> para lotes de até 5.000 códigos e marque com estrela (★) seus
-              códigos principais no Histórico para nunca perdê-los.
+              Monte cartões 90×50mm <strong>Frente & Verso</strong> a 300 DPI (com alvo vCard,
+              WhatsApp, Site ou PIX), imprima lotes em{' '}
+              <strong>Folhas de Etiquetas Adesivas A4</strong> (2×5, 3×7 Pimaco, 4×10 Patrimônio) e
+              use <strong>Importar / Exportar Backup .JSON</strong> no Histórico para migrar seus
+              favoritos com segurança.
             </p>
           </div>
 
@@ -2316,15 +2742,23 @@ export default function App() {
             </div>
             <p className="text-[var(--fg-muted)]">
               Tudo roda localmente no seu navegador. Ative o <strong>Modo Privacidade</strong> no
-              topo quando não quiser registrar histórico. Use{' '}
+              topo para pausar o histórico. Atalhos no Gerador:{' '}
+              <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
+                Ctrl+Shift+C
+              </kbd>{' '}
+              copia imagem PNG,{' '}
+              <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
+                Ctrl+S
+              </kbd>{' '}
+              baixa o arquivo ativo,{' '}
               <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
                 F1
               </kbd>{' '}
-              para abrir esta ajuda e{' '}
+              abre esta ajuda e{' '}
               <kbd className="px-1.5 py-0.5 bg-[var(--surface)] border border-[var(--border-col)] font-mono-tabular font-bold text-[var(--fg)]">
                 Esc
               </kbd>{' '}
-              para fechar janelas.
+              fecha janelas.
             </p>
           </div>
         </div>

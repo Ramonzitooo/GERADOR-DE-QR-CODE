@@ -2241,6 +2241,54 @@
             height: 100%;
             display: block;
         }
+        .print-a4-labels-page {
+            background: #FFFFFF;
+            padding: 6mm;
+            margin: 0 auto 1rem auto;
+            border: 1px dashed #94A3B8;
+            break-after: page;
+            page-break-after: always;
+        }
+        .print-a4-labels-page:last-child {
+            break-after: auto;
+            page-break-after: auto;
+            margin-bottom: 0;
+        }
+        .print-a4-labels-grid {
+            display: grid;
+            grid-template-columns: repeat(var(--label-cols, 3), 1fr);
+            gap: 2.5mm;
+            width: 100%;
+        }
+        .print-a4-label-cell {
+            border: 0.6px dashed #94A3B8;
+            padding: 2.2mm;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            background: #FFFFFF;
+            color: #0C0C0C;
+            overflow: hidden;
+            break-inside: avoid;
+        }
+        .print-a4-label-cell svg {
+            width: 100%;
+            max-width: 100%;
+            height: auto;
+            display: block;
+        }
+        .print-a4-label-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 7.5pt;
+            font-weight: 800;
+            margin-top: 1.5mm;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
 
         @media print {
             @page {
@@ -2506,7 +2554,19 @@
         <h1 class="display-title">GERADOR<br>QR UNIVERSAL<span class="dot">.</span></h1>
         <p class="tagline">CRIE QR CODES NÍTIDOS PARA PIX, WHATSAPP, WI-FI, CONTATOS E IMPRESSÃO GRÁFICA — 100% NO SEU APARELHO</p>
 
-        <!-- ABAS DE NAVEGAÇÃO DE TIPOS (11 TIPOS) -->
+        <!-- KITS PRONTOS DE NEGÓCIO (1 CLIQUE — v4.2) -->
+        <div class="business-kits-bar" id="businessKitsBar" role="group" aria-label="Kits prontos de negócio (1 clique)" style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.85rem; padding:0.6rem 0.75rem; background:var(--surface); border:2px solid var(--border-col); box-shadow:3px 3px 0 var(--shadow-col);">
+            <span style="font-family:var(--font-mono); font-size:0.68rem; font-weight:800; text-transform:uppercase; color:var(--fg-muted); margin-right:0.25rem; display:inline-flex; align-items:center; gap:0.25rem;">
+                <span class="material-symbols-outlined" style="font-size:16px; color:var(--accent);">bolt</span> Kits 1-Clique:
+            </span>
+            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="pix-balcao" style="min-height:44px;">Placa PIX Balcão</button>
+            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="wifi-clientes" style="min-height:44px;">Wi-Fi Clientes</button>
+            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="google-review" style="min-height:44px;">Avalie no Google 5★</button>
+            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="instagram-bio" style="min-height:44px;">Instagram / Bio</button>
+            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="whatsapp-comercial" style="min-height:44px;">WhatsApp Comercial</button>
+        </div>
+
+        <!-- ABAS DE NAVEGAÇÃO DE TIPOS (14 TIPOS) -->
         <nav id="typeTabs" class="type-tabs" role="tablist" aria-label="Tipos de QR Code"></nav>
 
     <!-- WORKSPACE SPLIT-VIEW (2 COLUNAS NO DESKTOP / 1 COLUNA NO MOBILE) -->
@@ -2574,6 +2634,12 @@
                         <button type="button" class="style-tab" data-style="dots" role="tab" aria-selected="false">
                             <span class="material-symbols-outlined icon-sm">radio_button_checked</span> Círculos / Dots
                         </button>
+                        <button type="button" class="style-tab" data-style="diamond" role="tab" aria-selected="false">
+                            <span class="material-symbols-outlined icon-sm">diamond</span> Losango
+                        </button>
+                        <button type="button" class="style-tab" data-style="classy" role="tab" aria-selected="false">
+                            <span class="material-symbols-outlined icon-sm">rounded_corner</span> Clássico Suave
+                        </button>
                     </div>
                 </div>
 
@@ -2622,6 +2688,40 @@
                         <button type="button" class="btn btn-ghost btn-sm" id="resetStyleDefaultBtn" title="Voltar ao visual preto e branco clássico">
                             <span class="material-symbols-outlined">restart_alt</span> Restaurar Estilo Padrão
                         </button>
+                    </div>
+
+                    <!-- Gradiente Linear & Cor Independente dos Olhos (v4.2) -->
+                    <div style="margin-top:0.85rem; padding-top:0.75rem; border-top:1.5px dashed var(--border-col); display:flex; flex-direction:column; gap:0.7rem;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                            <label class="form-checkbox">
+                                <input type="checkbox" id="gradientEnabledToggle">
+                                <span>Gradiente Linear nos Módulos</span>
+                            </label>
+                            <div id="gradientControlsWrap" style="display:none; align-items:center; gap:0.5rem; flex-wrap:wrap; width:100%;">
+                                <div class="color-picker" style="flex:1; min-width:140px;">
+                                    <input type="color" id="qrGradientColor2" value="#2563EB" aria-label="Segunda cor do gradiente">
+                                    <span class="color-hex" id="qrGradientColor2Hex">#2563EB</span>
+                                    <span class="color-role">2ª Cor</span>
+                                </div>
+                                <div class="style-tabs" id="gradientAngleTabs" role="tablist" aria-label="Ângulo do gradiente" style="flex:1; min-width:190px;">
+                                    <button type="button" class="style-tab" data-angle="0" role="tab" aria-selected="false">0°</button>
+                                    <button type="button" class="style-tab active" data-angle="45" role="tab" aria-selected="true">45°</button>
+                                    <button type="button" class="style-tab" data-angle="90" role="tab" aria-selected="false">90°</button>
+                                    <button type="button" class="style-tab" data-angle="135" role="tab" aria-selected="false">135°</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+                            <div class="color-picker" style="flex:1; min-width:170px;">
+                                <input type="color" id="qrEyeColor" value="#000000" aria-label="Cor independente dos marcadores de canto (olhos)">
+                                <span class="color-hex" id="qrEyeColorHex">AUTO</span>
+                                <span class="color-role">Cor Olhos</span>
+                            </div>
+                            <button type="button" class="btn btn-ghost btn-sm" id="clearEyeColorBtn" title="Usar a mesma cor dos módulos nos marcadores de canto">
+                                <span class="material-symbols-outlined">close</span> Limpar Cor dos Olhos
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -2822,6 +2922,21 @@
                             <span class="material-symbols-outlined">payments</span> Copiar Código PIX Copia e Cola
                         </button>
                     </div>
+
+                    <!-- Calculadora de Distância de Impressão (Regra 10:1) & Modo ISO 18004 (v4.2) -->
+                    <div id="printSizeCalcWrap" style="display:none; margin-top:0.75rem; padding:0.65rem 0.75rem; background:var(--surface-2); border:1.5px solid var(--border-col); font-family:var(--font-mono); font-size:0.72rem;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.45rem;">
+                            <span style="font-weight:800; text-transform:uppercase;">📏 Tamanho Mínimo (Regra 10:1)</span>
+                            <span id="encodingModeBadge" style="background:var(--border-col); color:var(--bg); padding:2px 6px; font-weight:800; font-size:0.66rem;">MODO UTF-8</span>
+                        </div>
+                        <div id="printDistanceBtns" style="display:flex; gap:0.35rem; flex-wrap:wrap; margin-bottom:0.45rem;" role="group" aria-label="Distância estimada de leitura do QR Code">
+                            <button type="button" class="btn btn-ghost btn-sm print-dist-btn" data-dist="0.3" style="min-height:36px; padding:0.2rem 0.5rem; font-size:0.68rem;">Mesa 30cm</button>
+                            <button type="button" class="btn btn-secondary btn-sm print-dist-btn active" data-dist="1" style="min-height:36px; padding:0.2rem 0.5rem; font-size:0.68rem;">Balcão 1m</button>
+                            <button type="button" class="btn btn-ghost btn-sm print-dist-btn" data-dist="3" style="min-height:36px; padding:0.2rem 0.5rem; font-size:0.68rem;">Vitrine 3m</button>
+                            <button type="button" class="btn btn-ghost btn-sm print-dist-btn" data-dist="5" style="min-height:36px; padding:0.2rem 0.5rem; font-size:0.68rem;">Banner 5m</button>
+                        </div>
+                        <div id="printSizeCalcResult" style="line-height:1.4; color:var(--fg);"></div>
+                    </div>
                 </div>
             </section>
         </div>
@@ -2841,6 +2956,9 @@
             </button>
             <button id="downloadAllBtn" class="btn btn-secondary" disabled>
                 <span class="material-symbols-outlined">archive</span> Exportar Pacote ZIP
+            </button>
+            <button type="button" id="printBatchLabelsA4Btn" class="btn btn-secondary" disabled title="Imprimir folha A4 de etiquetas adesivas (2×5, 3×7 Pimaco ou 4×10 Patrimônio)">
+                <span class="material-symbols-outlined">label</span> Imprimir Etiquetas A4
             </button>
         </div>
 
@@ -2928,15 +3046,31 @@
                             <input type="text" id="card_website" class="form-input" placeholder="empresa.com.br">
                         </div>
                     </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="card_tagline">Slogan / Frase do Verso (opcional)</label>
+                            <input type="text" id="card_tagline" class="form-input" placeholder="Ex: Soluções digitais sob medida" maxlength="64">
+                        </div>
+                        <div class="form-group" id="cardPixKeyGroup" style="display:none;">
+                            <label class="form-label" for="card_pixKey">Chave PIX do Cartão</label>
+                            <input type="text" id="card_pixKey" class="form-input" placeholder="CPF, CNPJ, E-mail, Telefone ou Chave Aleatória">
+                        </div>
+                    </div>
                     <!-- Alvo do QR Code -->
                     <div class="form-group">
                         <label class="form-label">Destino do QR Code no Cartão</label>
-                        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-                            <button type="button" class="btn btn-secondary card-target-btn active" data-target="vcard" id="cardTargetVcardBtn" style="flex:1;">
-                                <span class="material-symbols-outlined">contact_phone</span> Salvar Contato (vCard)
+                        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:0.45rem;">
+                            <button type="button" class="btn btn-secondary card-target-btn active" data-target="vcard" id="cardTargetVcardBtn">
+                                <span class="material-symbols-outlined">contact_phone</span> Contato (vCard)
                             </button>
-                            <button type="button" class="btn btn-secondary card-target-btn" data-target="whatsapp" id="cardTargetWaBtn" style="flex:1;">
-                                <span class="material-symbols-outlined">chat</span> Chamar no WhatsApp
+                            <button type="button" class="btn btn-secondary card-target-btn" data-target="whatsapp" id="cardTargetWaBtn">
+                                <span class="material-symbols-outlined">chat</span> WhatsApp
+                            </button>
+                            <button type="button" class="btn btn-secondary card-target-btn" data-target="website" id="cardTargetWebBtn">
+                                <span class="material-symbols-outlined">language</span> Website
+                            </button>
+                            <button type="button" class="btn btn-secondary card-target-btn" data-target="pix" id="cardTargetPixBtn">
+                                <span class="material-symbols-outlined">payments</span> PIX
                             </button>
                         </div>
                     </div>
@@ -2990,12 +3124,22 @@
             <!-- Coluna da Direita: Preview Interativo & Exportação -->
             <div class="workspace-right">
                 <section class="block" style="position:sticky; top:1.5rem;">
-                    <div class="block-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <div class="block-title" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
                         <div style="display:flex; align-items:center; gap:0.5rem;">
                             <span class="block-number">04</span>
                             <span class="block-name">Visualização Gráfica 300 DPI</span>
                         </div>
                         <span class="badge" style="background:var(--accent); color:#0C0C0C; font-size:0.68rem; font-weight:800; padding:0.2rem 0.5rem; border:1px solid var(--border-col);">90 × 50 MM</span>
+                    </div>
+
+                    <!-- Alternância Frente & Verso (Dupla Face — v4.2) -->
+                    <div style="display:flex; gap:0.45rem; margin-bottom:0.75rem;" role="tablist" aria-label="Face do cartão de visita">
+                        <button type="button" class="btn btn-primary btn-sm" id="cardSideFrontBtn" role="tab" aria-selected="true" style="flex:1; min-height:44px;">
+                            <span class="material-symbols-outlined" style="font-size:17px;">credit_card</span> Frente (Dados + QR)
+                        </button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="cardSideBackBtn" role="tab" aria-selected="false" style="flex:1; min-height:44px;">
+                            <span class="material-symbols-outlined" style="font-size:17px;">flip_to_back</span> Verso (Marca + QR)
+                        </button>
                     </div>
 
                     <!-- Container do Preview do Cartão -->
@@ -3247,7 +3391,7 @@
                 </div>
             </div>
 
-            <!-- Botões de Exportação e Limpeza -->
+            <!-- Botões de Exportação, Restauração e Limpeza -->
             <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
                 <button type="button" class="btn btn-secondary btn-sm" id="exportHistoryCsvBtn" title="Exportar histórico para planilha CSV compatível com Excel">
                     <span class="material-symbols-outlined" style="font-size:16px;">table_view</span> Exportar CSV
@@ -3255,9 +3399,33 @@
                 <button type="button" class="btn btn-secondary btn-sm" id="exportHistoryBtn" title="Exportar backup completo do histórico em formato JSON">
                     <span class="material-symbols-outlined" style="font-size:16px;">download</span> Exportar JSON
                 </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="importHistoryJsonBtn" title="Restaurar ou mesclar histórico a partir de um backup .JSON">
+                    <span class="material-symbols-outlined" style="font-size:16px;">upload</span> Importar Backup .JSON
+                </button>
+                <input type="file" id="importHistoryJsonInput" class="hidden-input" accept=".json,application/json" aria-label="Selecionar arquivo JSON de backup do histórico">
                 <button type="button" class="btn btn-ghost btn-sm" id="clearHistoryBtn" title="Apagar todos os registros do histórico local">
                     <span class="material-symbols-outlined" style="font-size:16px;">delete_sweep</span> Limpar Tudo
                 </button>
+            </div>
+        </div>
+
+        <!-- Mini Estatísticas Locais do Histórico (v4.2) -->
+        <div id="historyStatsBar" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:0.6rem; margin-bottom:1rem; max-width:960px; margin-left:auto; margin-right:auto;">
+            <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.55rem 0.75rem; font-family:var(--font-mono);">
+                <div style="font-size:0.64rem; color:var(--fg-muted); text-transform:uppercase;">Gerados</div>
+                <strong id="statHistGen" style="font-size:1.1rem;">0</strong>
+            </div>
+            <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.55rem 0.75rem; font-family:var(--font-mono);">
+                <div style="font-size:0.64rem; color:var(--fg-muted); text-transform:uppercase;">Lidos (Scanner)</div>
+                <strong id="statHistScan" style="font-size:1.1rem;">0</strong>
+            </div>
+            <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.55rem 0.75rem; font-family:var(--font-mono);">
+                <div style="font-size:0.64rem; color:var(--fg-muted); text-transform:uppercase;">★ Fixados</div>
+                <strong id="statHistPinned" style="font-size:1.1rem;">0</strong>
+            </div>
+            <div style="background:var(--surface); border:2px solid var(--border-col); padding:0.55rem 0.75rem; font-family:var(--font-mono);">
+                <div style="font-size:0.64rem; color:var(--fg-muted); text-transform:uppercase;">Top Protocolo</div>
+                <strong id="statHistTop" style="font-size:0.92rem; text-transform:uppercase;">—</strong>
             </div>
         </div>
 
@@ -3308,6 +3476,18 @@
                 <button type="button" class="history-pill" data-filter="url">
                     <span style="width:8px; height:8px; background:var(--accent-cyan); display:inline-block;"></span>
                     <span>URL</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="social">
+                    <span style="width:8px; height:8px; background:#E1306C; display:inline-block;"></span>
+                    <span>Redes</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="review">
+                    <span style="width:8px; height:8px; background:#F59E0B; display:inline-block;"></span>
+                    <span>Avaliação</span>
+                </button>
+                <button type="button" class="history-pill" data-filter="utm">
+                    <span style="width:8px; height:8px; background:#8B5CF6; display:inline-block;"></span>
+                    <span>UTM</span>
                 </button>
             </div>
 
@@ -3704,16 +3884,58 @@ function utf8Encode(text) {
   return bytes;
 }
 
+const QR_ALPHANUM_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+
+function detectQrEncodingMode(text) {
+  if (!text || typeof text !== 'string') return 'byte';
+  if (/^\d+$/.test(text)) return 'numeric';
+  for (let i = 0; i < text.length; i++) {
+    if (QR_ALPHANUM_CHARS.indexOf(text[i]) === -1) return 'byte';
+  }
+  return 'alphanumeric';
+}
+
+function getRecommendedPrintSizeCm(version, distanceMeters) {
+  const v = Math.max(1, Math.min(40, Math.round(Number(version) || 1)));
+  const d = Math.max(0.1, Number(distanceMeters) || 1);
+  const modules = v * 4 + 17;
+  const rawMinCm = Math.max(2.0, (d * 10) * Math.max(1, modules / 29), (modules * 0.4) / 10);
+  const minCm = Math.round(rawMinCm * 10) / 10;
+  const idealCm = Math.round(minCm * 1.3 * 10) / 10;
+  const moduleMm = Math.round(((minCm * 10) / modules) * 100) / 100;
+  const densityLabel = v <= 4 ? 'Baixa densidade' : v <= 9 ? 'Densidade média' : 'Alta densidade';
+  return { minCm, idealCm, moduleMm, densityLabel };
+}
+
 function makeQR(text, ecl = 'M') {
   ecl = (ecl || 'M').toUpperCase();
-  const bytes = utf8Encode(text);
+  const str = String(text ?? '');
+  const encodingMode = detectQrEncodingMode(str);
+  const bytes = encodingMode === 'byte' ? utf8Encode(str) : null;
+
+  let dataBits = 0;
+  if (encodingMode === 'numeric') {
+    const rem = str.length % 3;
+    dataBits = Math.floor(str.length / 3) * 10 + (rem === 2 ? 7 : rem === 1 ? 4 : 0);
+  } else if (encodingMode === 'alphanumeric') {
+    dataBits = Math.floor(str.length / 2) * 11 + (str.length % 2 === 1 ? 6 : 0);
+  } else {
+    dataBits = bytes.length * 8;
+  }
+
+  function getCountBits(mode, ver) {
+    if (mode === 'numeric') return ver < 10 ? 10 : 12;
+    if (mode === 'alphanumeric') return ver < 10 ? 9 : 11;
+    return ver < 10 ? 8 : 16;
+  }
+
   let version = 1;
   for (version = 1; version <= 20; version++) {
     const raw = RS_BLOCKS[version + ecl];
     if (!raw) continue;
     const totalData = raw[1] * raw[2] + (raw[3] ? raw[3] * raw[4] : 0);
-    const headerBits = 4 + (version < 10 ? 8 : 16);
-    if (bytes.length * 8 + headerBits <= totalData * 8) break;
+    const headerBits = 4 + getCountBits(encodingMode, version);
+    if (dataBits + headerBits <= totalData * 8) break;
   }
   if (version > 20) throw new Error("Texto muito longo para a capacidade máxima do QR Code.");
 
@@ -3727,12 +3949,35 @@ function makeQR(text, ecl = 'M') {
 
   const moduleCount = version * 4 + 17;
   const buf = new QRBitBuffer();
-  buf.put(4, 4);
-  buf.put(bytes.length, version < 10 ? 8 : 16);
-  for (let i = 0; i < bytes.length; i++) buf.put(bytes[i], 8);
+  if (encodingMode === 'numeric') {
+    buf.put(1, 4);
+    buf.put(str.length, getCountBits('numeric', version));
+    for (let i = 0; i < str.length; i += 3) {
+      const chunk = str.slice(i, i + 3);
+      const bits = chunk.length === 3 ? 10 : chunk.length === 2 ? 7 : 4;
+      buf.put(parseInt(chunk, 10), bits);
+    }
+  } else if (encodingMode === 'alphanumeric') {
+    buf.put(2, 4);
+    buf.put(str.length, getCountBits('alphanumeric', version));
+    for (let i = 0; i < str.length; i += 2) {
+      const a = QR_ALPHANUM_CHARS.indexOf(str[i]);
+      if (i + 1 < str.length) {
+        const b = QR_ALPHANUM_CHARS.indexOf(str[i + 1]);
+        buf.put(a * 45 + b, 11);
+      } else {
+        buf.put(a, 6);
+      }
+    }
+  } else {
+    buf.put(4, 4);
+    buf.put(bytes.length, getCountBits('byte', version));
+    for (let i = 0; i < bytes.length; i++) buf.put(bytes[i], 8);
+  }
 
   const totalDataBits = totalDataBytes * 8;
-  if (buf.getLengthInBits() + 4 <= totalDataBits) buf.put(0, 4);
+  const termLen = Math.min(4, totalDataBits - buf.getLengthInBits());
+  if (termLen > 0) buf.put(0, termLen);
   while (buf.getLengthInBits() % 8 !== 0) buf.putBit(false);
   const pad = [0xEC, 0x11];
   let pi = 0;
@@ -3930,7 +4175,7 @@ function makeQR(text, ecl = 'M') {
   }
   writeFormatBits(bestMask);
 
-  return { modules, size: moduleCount, version, ecl, mask: bestMask };
+  return { modules, size: moduleCount, version, ecl, mask: bestMask, encodingMode };
 }
 
 function isFinderPattern(r, c, size) {
@@ -3996,6 +4241,14 @@ function renderCustomSvg(qrData, options) {
   const transparentBg = !!options.transparentBg;
   const moduleStyle = options.moduleStyle || 'square';
   const eyeStyle = options.eyeStyle || 'square';
+  const validEyeColor = options.eyeColor ? safeHex(options.eyeColor, null) : null;
+  const gradientColor2 = options.gradientColor2 ? safeHex(options.gradientColor2, null) : null;
+  const gradientEnabled = Boolean(options.gradientEnabled && gradientColor2);
+  const rawAngle = Number(options.gradientAngle);
+  const gradientAngle = [0, 45, 90, 135].includes(rawAngle) ? rawAngle : 45;
+  const gradId = gradientEnabled ? `qr-grad-${version}-${size}-${gradientAngle}-${color.replace('#', '')}-${gradientColor2.replace('#', '')}` : '';
+  const moduleFill = gradientEnabled ? `url(#${gradId})` : color;
+  const eyeFill = validEyeColor || moduleFill;
   const isSafeLogo = options.logoDataUrl && /^data:image\/(png|jpeg|jpg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/i.test(String(options.logoDataUrl).trim());
   const logoDataUrl = isSafeLogo ? String(options.logoDataUrl).trim() : null;
   const frameStyle = options.frameStyle || 'none';
@@ -4066,6 +4319,17 @@ function renderCustomSvg(qrData, options) {
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${totalWidth} ${totalHeight}" width="${width}" height="${height}">`);
   parts.push(`<title>QR Code${safeText ? ' - ' + safeText : ''}</title>`);
   parts.push(`<desc>QR Code vetorial gerado por QR PRO${safeText ? ' com chamada: ' + safeText : ''}</desc>`);
+  if (gradientEnabled) {
+    const gx1 = qrOffsetX, gy1 = qrOffsetY, gx2 = qrOffsetX + qrUnits, gy2 = qrOffsetY + qrUnits;
+    const coords = gradientAngle === 0
+      ? `x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy1}"`
+      : gradientAngle === 90
+        ? `x1="${gx1}" y1="${gy1}" x2="${gx1}" y2="${gy2}"`
+        : gradientAngle === 135
+          ? `x1="${gx2}" y1="${gy1}" x2="${gx1}" y2="${gy2}"`
+          : `x1="${gx1}" y1="${gy1}" x2="${gx2}" y2="${gy2}"`;
+    parts.push(`<defs><linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" ${coords}><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="${gradientColor2}"/></linearGradient></defs>`);
+  }
 
   // Fundo principal do SVG
   if (!transparentBg) {
@@ -4118,14 +4382,14 @@ function renderCustomSvg(qrData, options) {
     const ey = qrOffsetY + (eye.r + margin) * mod;
     if (eyeStyle === 'circle') {
       const cx = ex + 35, cy = ey + 35;
-      parts.push(`<path fill="${color}" fill-rule="evenodd" d="M ${cx},${cy-35} A 35,35 0 1,1 ${cx},${cy+35} A 35,35 0 1,1 ${cx},${cy-35} Z M ${cx},${cy-25} A 25,25 0 1,0 ${cx},${cy+25} A 25,25 0 1,0 ${cx},${cy-25} Z"/>`);
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="15" fill="${color}"/>`);
+      parts.push(`<path fill="${eyeFill}" fill-rule="evenodd" d="M ${cx},${cy-35} A 35,35 0 1,1 ${cx},${cy+35} A 35,35 0 1,1 ${cx},${cy-35} Z M ${cx},${cy-25} A 25,25 0 1,0 ${cx},${cy+25} A 25,25 0 1,0 ${cx},${cy-25} Z"/>`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="15" fill="${eyeFill}"/>`);
     } else if (eyeStyle === 'rounded') {
-      parts.push(`<path fill="${color}" fill-rule="evenodd" d="M ${ex+18},${ey} h 34 a 18,18 0 0 1 18,18 v 34 a 18,18 0 0 1 -18,18 h -34 a 18,18 0 0 1 -18,-18 v -34 a 18,18 0 0 1 18,-18 Z M ${ex+20},${ey+10} h 30 a 10,10 0 0 1 10,10 v 30 a 10,10 0 0 1 -10,10 h -30 a 10,10 0 0 1 -10,-10 v -30 a 10,10 0 0 1 10,-10 Z"/>`);
-      parts.push(`<rect x="${ex+20}" y="${ey+20}" width="30" height="30" rx="8" ry="8" fill="${color}"/>`);
+      parts.push(`<path fill="${eyeFill}" fill-rule="evenodd" d="M ${ex+18},${ey} h 34 a 18,18 0 0 1 18,18 v 34 a 18,18 0 0 1 -18,18 h -34 a 18,18 0 0 1 -18,-18 v -34 a 18,18 0 0 1 18,-18 Z M ${ex+20},${ey+10} h 30 a 10,10 0 0 1 10,10 v 30 a 10,10 0 0 1 -10,10 h -30 a 10,10 0 0 1 -10,-10 v -30 a 10,10 0 0 1 10,-10 Z"/>`);
+      parts.push(`<rect x="${ex+20}" y="${ey+20}" width="30" height="30" rx="8" ry="8" fill="${eyeFill}"/>`);
     } else {
-      parts.push(`<path fill="${color}" fill-rule="evenodd" d="M ${ex},${ey} h 70 v 70 h -70 Z M ${ex+10},${ey+10} v 50 h 50 v -50 Z"/>`);
-      parts.push(`<rect x="${ex+20}" y="${ey+20}" width="30" height="30" fill="${color}"/>`);
+      parts.push(`<path fill="${eyeFill}" fill-rule="evenodd" d="M ${ex},${ey} h 70 v 70 h -70 Z M ${ex+10},${ey+10} v 50 h 50 v -50 Z"/>`);
+      parts.push(`<rect x="${ex+20}" y="${ey+20}" width="30" height="30" fill="${eyeFill}"/>`);
     }
   });
 
@@ -4156,8 +4420,12 @@ function renderCustomSvg(qrData, options) {
       if (moduleStyle === 'dots') {
         const cx = mx + 5, cy = my + 5;
         pathD += `M ${cx} ${cy - 4.6} a 4.6 4.6 0 1 0 0 9.2 a 4.6 4.6 0 1 0 0 -9.2 Z `;
+      } else if (moduleStyle === 'diamond') {
+        pathD += `M ${mx + 5} ${my + 0.4} L ${mx + 9.6} ${my + 5} L ${mx + 5} ${my + 9.6} L ${mx + 0.4} ${my + 5} Z `;
+      } else if (moduleStyle === 'classy') {
+        pathD += `M ${mx + 4.2} ${my} H ${mx + 10} V ${my + 5.8} A 4.2 4.2 0 0 1 ${mx + 5.8} ${my + 10} H ${mx} V ${my + 4.2} A 4.2 4.2 0 0 1 ${mx + 4.2} ${my} Z `;
       } else if (moduleStyle === 'rounded') {
-        parts.push(`<rect x="${mx}" y="${my}" width="10" height="10" rx="3.2" ry="3.2" fill="${color}"/>`);
+        parts.push(`<rect x="${mx}" y="${my}" width="10" height="10" rx="3.2" ry="3.2" fill="${moduleFill}"/>`);
       } else {
         pathD += `M ${mx} ${my} h 10 v 10 h -10 Z `;
       }
@@ -4165,7 +4433,7 @@ function renderCustomSvg(qrData, options) {
   }
 
   if (pathD) {
-    parts.push(`<path fill="${color}" d="${pathD.trim()}"/>`);
+    parts.push(`<path fill="${moduleFill}" d="${pathD.trim()}"/>`);
   }
 
   if (logoDataUrl) {
@@ -4202,6 +4470,11 @@ let logoDataUrl = null;
 let generatedQrCodesData = [];
 let moduleStyle = 'square';
 let eyeStyle = 'square';
+let eyeColor = '';
+let gradientEnabled = false;
+let gradientColor2 = '#2563EB';
+let gradientAngle = 45;
+let printDistanceMeters = 1;
 let transparentBg = false;
 let frameStyle = 'none';
 let frameText = 'ESCANEIE AQUI';
@@ -4312,7 +4585,7 @@ window.frameText = frameText;
    STORAGE COM PREFIXO & SUPORTE A PRIVACIDADE
 ========================================================== */
 const STATE_PREFIX = 'qrpro-';
-const SAFE_PERSIST_KEYS = ['theme','format','pngRes','currentType','moduleStyle','eyeStyle','transparentBg','fg','bg','frameStyle','frameText','stylePreset','incognito'];
+const SAFE_PERSIST_KEYS = ['theme','format','pngRes','currentType','moduleStyle','eyeStyle','eyeColor','gradientEnabled','gradientColor2','gradientAngle','transparentBg','fg','bg','frameStyle','frameText','stylePreset','incognito'];
 const memoryState = {};
 
 function clearQrProStorage(preserveSafeKeys = false) {
@@ -4708,16 +4981,24 @@ function getLuminance(hex) {
 }
 
 function getContrastRatio() {
+    const lBg = transparentBg ? 1.0 : getLuminance($('qrBgColor').value);
     const l1 = getLuminance($('qrColor').value);
-    const l2 = transparentBg ? 1.0 : getLuminance($('qrBgColor').value);
-    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const r1 = (Math.max(l1, lBg) + 0.05) / (Math.min(l1, lBg) + 0.05);
+    if (gradientEnabled && gradientColor2) {
+        const l2 = getLuminance(gradientColor2);
+        const r2 = (Math.max(l2, lBg) + 0.05) / (Math.min(l2, lBg) + 0.05);
+        return Math.min(r1, r2);
+    }
+    return r1;
 }
 
 function isInvertedContrast() {
     if (transparentBg) return false;
+    const lBg = getLuminance($('qrBgColor').value);
     const l1 = getLuminance($('qrColor').value);
-    const l2 = getLuminance($('qrBgColor').value);
-    return l1 >= l2;
+    if (l1 >= lBg) return true;
+    if (gradientEnabled && gradientColor2 && getLuminance(gradientColor2) >= lBg) return true;
+    return false;
 }
 
 function swapQrColors() {
@@ -5063,8 +5344,8 @@ function analyzePayloadSecurity(payload) {
         return { riskLevel, summary, signals, pixInspection };
     }
 
-    // 2. Inspeção de URLs, Deep Links e Links de WhatsApp
-    if (type === 'url' || type === 'whatsapp' || isHttpLike) {
+    // 2. Inspeção de URLs, Deep Links, Redes Sociais, Avaliações, UTM e WhatsApp
+    if (type === 'url' || type === 'whatsapp' || type === 'social' || type === 'review' || type === 'utm' || isHttpLike) {
         if (explicitScheme && explicitScheme !== 'http:' && explicitScheme !== 'https:' && /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(cleanedForScheme)) {
             signals.push({
                 level: 'warning',
@@ -5293,6 +5574,114 @@ function normalizeWhatsappNumber(raw) {
         return '55' + digits;
     }
     return digits;
+}
+
+function buildSocialUrl(platform, handleOrUrl) {
+    const raw = String(handleOrUrl || '').trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) {
+        return isSafeUrlScheme(raw) ? raw : '';
+    }
+    const clean = raw.replace(/^@+/, '').replace(/^\/+/, '').trim();
+    if (!clean) return '';
+    const p = String(platform || 'instagram').toLowerCase();
+    if (p === 'instagram') return `https://instagram.com/${clean}`;
+    if (p === 'linkedin') {
+        if (/^(in|company)\//i.test(clean)) return `https://linkedin.com/${clean}`;
+        return `https://linkedin.com/in/${clean}`;
+    }
+    if (p === 'tiktok') return `https://tiktok.com/@${clean}`;
+    if (p === 'youtube') {
+        if (/^(c\/|channel\/|@)/i.test(clean)) return `https://youtube.com/${clean}`;
+        return `https://youtube.com/@${clean}`;
+    }
+    if (p === 'x') return `https://x.com/${clean}`;
+    const candidate = `https://${clean}`;
+    return isSafeUrlScheme(candidate) ? candidate : '';
+}
+
+function buildGoogleReviewUrl(placeIdOrUrl) {
+    const raw = String(placeIdOrUrl || '').trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) {
+        return isSafeUrlScheme(raw) ? raw : '';
+    }
+    if (/^(?:g\.page|search\.google\.com|maps\.app\.goo\.gl)\//i.test(raw)) {
+        const candidate = `https://${raw}`;
+        return isSafeUrlScheme(candidate) ? candidate : '';
+    }
+    const cleanId = raw.replace(/[^A-Za-z0-9_-]/g, '');
+    if (!cleanId) return '';
+    return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(cleanId)}`;
+}
+
+function buildUtmUrl({ url, source, medium = '', campaign = '', content = '', term = '' }) {
+    const rawUrl = String(url || '').trim();
+    if (!rawUrl) return '';
+    const normalized = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+    if (!isSafeUrlScheme(normalized)) return '';
+    try {
+        const u = new URL(normalized);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+        const setIf = (k, v) => {
+            const val = String(v || '').trim();
+            if (val) u.searchParams.set(k, val);
+        };
+        setIf('utm_source', source);
+        setIf('utm_medium', medium);
+        setIf('utm_campaign', campaign);
+        setIf('utm_content', content);
+        setIf('utm_term', term);
+        return u.toString();
+    } catch {
+        return '';
+    }
+}
+
+function validateHistoryImportJson(rawJson) {
+    const ALLOWED_TYPES = new Set([
+        'whatsapp', 'url', 'pix', 'wifi', 'vcard', 'event',
+        'email', 'sms', 'tel', 'geo', 'text', 'social', 'review', 'utm'
+    ]);
+    try {
+        const parsed = JSON.parse(String(rawJson || ''));
+        if (!Array.isArray(parsed)) {
+            return { valid: false, items: [], error: 'O arquivo JSON precisa conter uma lista (array) de registros do histórico.' };
+        }
+        const items = [];
+        let skipped = 0;
+        for (const entry of parsed.slice(0, 200)) {
+            if (!entry || typeof entry !== 'object') { skipped++; continue; }
+            const payload = typeof entry.payload === 'string' ? entry.payload.trim().slice(0, 4096) : '';
+            if (!payload) { skipped++; continue; }
+            const rawType = typeof entry.type === 'string' ? entry.type.trim().toLowerCase() : '';
+            const type = ALLOWED_TYPES.has(rawType) ? rawType : detectPayloadType(payload);
+            const source = entry.source === 'scan' ? 'scan' : 'gen';
+            const label = typeof entry.label === 'string' && entry.label.trim()
+                ? entry.label.trim().slice(0, 120)
+                : payload.slice(0, 42);
+            const ts = Number(entry.timestamp);
+            const timestamp = Number.isFinite(ts) && ts > 0 ? ts : Date.now();
+            const id = typeof entry.id === 'string' && entry.id.trim()
+                ? entry.id.trim().slice(0, 64)
+                : `imp_${timestamp}_${items.length}`;
+            items.push({
+                id,
+                type,
+                source,
+                label,
+                payload,
+                timestamp,
+                pinned: Boolean(entry.pinned)
+            });
+        }
+        if (!items.length) {
+            return { valid: false, items: [], error: 'Nenhum item válido com payload foi encontrado no backup JSON.' };
+        }
+        return { valid: true, items, skipped };
+    } catch {
+        return { valid: false, items: [], error: 'Arquivo JSON malformado ou inválido.' };
+    }
 }
 
 /* ==========================================================
@@ -5846,6 +6235,148 @@ const Types = {
             });
             return { items, errors: [] };
         }
+    },
+
+    social: {
+        label: 'Redes Sociais', icon: 'share', accent: '#E1306C', batch: false,
+        renderForm: () => `
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="f_social_platform">Plataforma</label>
+                    <select id="f_social_platform" class="form-input" aria-label="Plataforma de rede social">
+                        <option value="instagram">Instagram</option>
+                        <option value="linkedin">LinkedIn</option>
+                        <option value="tiktok">TikTok</option>
+                        <option value="youtube">YouTube</option>
+                        <option value="x">X (Twitter)</option>
+                        <option value="custom">Outro Link / Bio</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="f_social_handle">@Usuário ou URL Completa</label>
+                    <input type="text" id="f_social_handle" class="form-input" placeholder="Ex: @suaempresa ou https://instagram.com/suaempresa">
+                </div>
+            </div>
+            <p class="form-hint">Normaliza automaticamente o @usuário para o link oficial HTTPS da rede selecionada.</p>`,
+        initForm(state) {
+            if (state.social_platform && $('f_social_platform')) $('f_social_platform').value = state.social_platform;
+            if (state.social_handle && $('f_social_handle')) $('f_social_handle').value = state.social_handle;
+            $('f_social_platform')?.addEventListener('change', () => { saveState('social_platform', $('f_social_platform').value); triggerPreview(); });
+            $('f_social_handle')?.addEventListener('input', () => { saveState('social_handle', $('f_social_handle').value); triggerPreview(); });
+        },
+        previewPayload() {
+            const p = $('f_social_platform')?.value || 'instagram';
+            const h = ($('f_social_handle')?.value || '').trim();
+            if (!h) return null;
+            return buildSocialUrl(p, h) || null;
+        },
+        collect() {
+            const p = $('f_social_platform')?.value || 'instagram';
+            const h = ($('f_social_handle')?.value || '').trim();
+            if (!h) return { items:[], errors:[{ msg:'Informe o @usuário ou link completo da rede social.' }] };
+            const url = buildSocialUrl(p, h);
+            if (!url) return { items:[], errors:[{ msg:'Endereço de rede social inválido ou bloqueado por segurança.' }] };
+            const slug = h.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || p;
+            return { items:[{ payload: url, label: `${p.toUpperCase()} · ${h.slice(0, 28)}`, filename: `social_${p}_${slug}` }], errors:[] };
+        }
+    },
+
+    review: {
+        label: 'Avaliação Google', icon: 'star', accent: '#F59E0B', batch: false,
+        renderForm: () => `
+            <div class="form-group">
+                <label class="form-label" for="f_review_input">Place ID ou Link de Avaliação do Google</label>
+                <input type="text" id="f_review_input" class="form-input" placeholder="Ex: ChIJN1t_tDeuEmsRUsoyG83frY4 ou https://g.page/r/.../review">
+                <p class="form-hint">Dica: no Perfil da Empresa no Google, clique em <strong>Pedir avaliações</strong> e cole o link aqui — ou informe apenas o Place ID (<code>ChIJ...</code>).</p>
+            </div>`,
+        initForm(state) {
+            if (state.review_input && $('f_review_input')) $('f_review_input').value = state.review_input;
+            $('f_review_input')?.addEventListener('input', () => { saveState('review_input', $('f_review_input').value); triggerPreview(); });
+        },
+        previewPayload() {
+            const raw = ($('f_review_input')?.value || '').trim();
+            if (!raw) return null;
+            return buildGoogleReviewUrl(raw) || null;
+        },
+        collect() {
+            const raw = ($('f_review_input')?.value || '').trim();
+            if (!raw) return { items:[], errors:[{ msg:'Informe o link de avaliação do Google ou o Place ID da empresa.' }] };
+            const url = buildGoogleReviewUrl(raw);
+            if (!url) return { items:[], errors:[{ msg:'Link ou Place ID inválido ou bloqueado por segurança.' }] };
+            return { items:[{ payload: url, label: 'Avaliação Google 5★', filename: 'avaliacao_google_qr' }], errors:[] };
+        }
+    },
+
+    utm: {
+        label: 'Campanha UTM', icon: 'campaign', accent: '#8B5CF6', batch: false,
+        renderForm: () => `
+            <div class="form-group">
+                <label class="form-label" for="f_utm_url">URL de Destino</label>
+                <input type="url" id="f_utm_url" class="form-input" placeholder="https://seusite.com.br/oferta">
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="f_utm_source">Origem (utm_source) *</label>
+                    <input type="text" id="f_utm_source" class="form-input" placeholder="Ex: flyer, balcao, evento">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="f_utm_medium">Mídia (utm_medium)</label>
+                    <input type="text" id="f_utm_medium" class="form-input" placeholder="Ex: qrcode, impresso" value="qrcode">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="f_utm_campaign">Campanha (utm_campaign)</label>
+                    <input type="text" id="f_utm_campaign" class="form-input" placeholder="Ex: black_friday_2026">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="f_utm_content">Conteúdo (utm_content)</label>
+                    <input type="text" id="f_utm_content" class="form-input" placeholder="Ex: mesa_01, vitrine">
+                </div>
+            </div>
+            <div id="f_utm_preview" class="form-hint" style="word-break:break-all; font-family:var(--font-mono); font-size:0.72rem;"></div>`,
+        initForm(state) {
+            const fields = [
+                ['f_utm_url', 'utm_url'], ['f_utm_source', 'utm_source'],
+                ['f_utm_medium', 'utm_medium'], ['f_utm_campaign', 'utm_campaign'],
+                ['f_utm_content', 'utm_content']
+            ];
+            const updateUtmPreview = () => {
+                const u = Types.utm.previewPayload();
+                const el = $('f_utm_preview');
+                if (el) el.textContent = u ? `Link final: ${u}` : '';
+            };
+            fields.forEach(([id, key]) => {
+                if (state[key] && $(id)) $(id).value = state[key];
+                $(id)?.addEventListener('input', () => {
+                    saveState(key, $(id).value);
+                    updateUtmPreview();
+                    triggerPreview();
+                });
+            });
+            updateUtmPreview();
+        },
+        previewPayload() {
+            const url = ($('f_utm_url')?.value || '').trim();
+            const source = ($('f_utm_source')?.value || '').trim();
+            if (!url || !source) return null;
+            return buildUtmUrl({
+                url,
+                source,
+                medium: ($('f_utm_medium')?.value || '').trim(),
+                campaign: ($('f_utm_campaign')?.value || '').trim(),
+                content: ($('f_utm_content')?.value || '').trim()
+            }) || null;
+        },
+        collect() {
+            const url = ($('f_utm_url')?.value || '').trim();
+            const source = ($('f_utm_source')?.value || '').trim();
+            if (!url || !source) return { items:[], errors:[{ msg:'Preencha a URL de destino e o parâmetro utm_source.' }] };
+            const built = Types.utm.previewPayload();
+            if (!built) return { items:[], errors:[{ msg:'URL inválida ou protocolo bloqueado por segurança.' }] };
+            const camp = ($('f_utm_campaign')?.value || source).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) || 'utm';
+            return { items:[{ payload: built, label: `UTM · ${source}${camp && camp !== source ? ' / ' + camp : ''}`, filename: `utm_${camp}` }], errors:[] };
+        }
     }
 };
 
@@ -5923,6 +6454,7 @@ function switchType(typeKey) {
     $('errorsArea').classList.remove('visible'); $('errorsArea').innerHTML = '';
     $('statsBar').classList.remove('visible');
     $('downloadAllBtn').disabled = true;
+    if ($('printBatchLabelsA4Btn')) $('printBatchLabelsA4Btn').disabled = true;
     generatedQrCodesData = [];
     triggerPreview();
 }
@@ -5952,7 +6484,10 @@ function fillSampleForCurrentType() {
         sms:      { f_sms_numbers: '5511999998888', f_sms_msg: 'Confirmado via QR Code!' },
         tel:      { f_tel_numbers: '5511999998888' },
         geo:      { f_geo_lat: '-23.5614', f_geo_lng: '-46.6559', f_geo_label: 'Av. Paulista, São Paulo' },
-        text:     { f_text: 'QR PRO Studio — Motor ISO/IEC 18004 100% Verificado' }
+        text:     { f_text: 'QR PRO Studio — Motor ISO/IEC 18004 100% Verificado' },
+        social:   { f_social_platform: 'instagram', f_social_handle: '@qrpro.studio' },
+        review:   { f_review_input: 'ChIJN1t_tDeuEmsRUsoyG83frY4' },
+        utm:      { f_utm_url: 'https://qrpro.studio/ofertas', f_utm_source: 'balcao', f_utm_medium: 'qrcode', f_utm_campaign: 'lancamento_2026', f_utm_content: 'placa_caixa' }
     };
     const fields = samples[currentType] || samples.text;
     for (const [id, val] of Object.entries(fields)) {
@@ -5996,6 +6531,10 @@ function updatePreview() {
             transparentBg: transparentBg,
             moduleStyle: moduleStyle,
             eyeStyle: eyeStyle,
+            eyeColor: eyeColor || undefined,
+            gradientEnabled: gradientEnabled,
+            gradientColor2: gradientColor2,
+            gradientAngle: gradientAngle,
             logoDataUrl: hasValidLogo ? logoDataUrl : null,
             frameStyle: frameStyle,
             frameText: frameText
@@ -6042,9 +6581,166 @@ function updatePreview() {
             : `<span style="color:var(--error); font-weight:800;">⚠️ ${esc(integrity.reason)}</span>`;
         el.innerHTML = `${isoBadge}<br><span style="opacity:0.85;">Matriz v${integrity.version} (${integrity.size}×${integrity.size}) · Proteção ${info.ecl} · Capacidade usada: <strong>${info.percent}%</strong> (${info.bytes} bytes)</span>${inverted ? '<br>⚠️ Cores invertidas: use módulos escuros sobre fundo claro para leitura universal.' : ''}${info.level==='danger'?'<br>⚠️ Conteúdo próximo do limite máximo: reduza o texto para facilitar a leitura.':''}`;
         $('previewArea').appendChild(el);
+
+        // Calculadora de Distância 10:1 & Badge de Modo de Codificação ISO 18004 (v4.2)
+        window._lastPreviewVersion = integrity.version || qrData.version || 1;
+        window._lastPreviewEncodingMode = qrData.encodingMode || 'byte';
+        updatePrintSizeCalculatorUi();
     } catch(e) {
         console.error('Erro na prévia:', e);
     }
+}
+
+function updatePrintSizeCalculatorUi() {
+    const wrap = $('printSizeCalcWrap');
+    const modeEl = $('encodingModeBadge');
+    const resEl = $('printSizeCalcResult');
+    if (!wrap || !resEl) return;
+    if (!window._lastPreviewVersion) {
+        wrap.style.display = 'none';
+        return;
+    }
+    wrap.style.display = 'block';
+    const mode = window._lastPreviewEncodingMode || 'byte';
+    if (modeEl) {
+        modeEl.textContent = mode === 'numeric'
+            ? 'MODO NUMÉRICO · ULTRA-COMPACTO'
+            : mode === 'alphanumeric'
+                ? 'MODO ALFANUMÉRICO · COMPACTO'
+                : 'MODO BYTE UTF-8';
+    }
+    const calc = getRecommendedPrintSizeCm(window._lastPreviewVersion, printDistanceMeters);
+    resEl.innerHTML = `Mínimo: <strong>${calc.minCm} × ${calc.minCm} cm</strong> · Ideal: <strong>${calc.idealCm} × ${calc.idealCm} cm</strong> <span style="opacity:0.75;">(${calc.moduleMm} mm/módulo · ${calc.densityLabel})</span>`;
+}
+
+const BUSINESS_KITS = {
+    'pix-balcao': {
+        label: 'Placa PIX Balcão',
+        type: 'pix',
+        color: '#1B6B63',
+        bg: '#FFFFFF',
+        eyeColor: '#0F766E',
+        moduleStyle: 'rounded',
+        eyeStyle: 'rounded',
+        frameStyle: 'brutalist-card',
+        frameText: 'PAGUE COM PIX'
+    },
+    'wifi-clientes': {
+        label: 'Wi-Fi Clientes',
+        type: 'wifi',
+        color: '#0C0C0C',
+        bg: '#FEF9C3',
+        eyeColor: '#CA8A04',
+        moduleStyle: 'classy',
+        eyeStyle: 'rounded',
+        frameStyle: 'badge-bottom',
+        frameText: 'CONECTE AO WI-FI'
+    },
+    'google-review': {
+        label: 'Avalie no Google 5★',
+        type: 'review',
+        color: '#1E3A8A',
+        bg: '#FFFFFF',
+        eyeColor: '#D97706',
+        moduleStyle: 'diamond',
+        eyeStyle: 'rounded',
+        frameStyle: 'brutalist-card',
+        frameText: 'AVALIE NO GOOGLE 5★'
+    },
+    'instagram-bio': {
+        label: 'Instagram / Bio',
+        type: 'social',
+        color: '#831843',
+        bg: '#FFFFFF',
+        gradientEnabled: true,
+        gradientColor2: '#EA580C',
+        gradientAngle: 45,
+        eyeColor: '#9D174D',
+        moduleStyle: 'dots',
+        eyeStyle: 'circle',
+        frameStyle: 'minimal-card',
+        frameText: 'SIGA NO INSTAGRAM'
+    },
+    'whatsapp-comercial': {
+        label: 'WhatsApp Comercial',
+        type: 'whatsapp',
+        color: '#075E54',
+        bg: '#FFFFFF',
+        eyeColor: '#128C7E',
+        moduleStyle: 'rounded',
+        eyeStyle: 'rounded',
+        frameStyle: 'badge-bottom',
+        frameText: 'CHAME NO WHATSAPP'
+    }
+};
+
+function applyBusinessKit(kitId) {
+    const kit = BUSINESS_KITS[kitId];
+    if (!kit) return;
+    switchAppMode('generator');
+    switchType(kit.type);
+
+    $('qrColor').value = kit.color;
+    $('qrBgColor').value = kit.bg;
+    $('qrColorHex').textContent = kit.color.toUpperCase();
+    $('qrBgColorHex').textContent = kit.bg.toUpperCase();
+    transparentBg = false;
+    if ($('transparentBgToggle')) $('transparentBgToggle').checked = false;
+    if ($('bgColorPickerWrap')) { $('bgColorPickerWrap').style.opacity = '1'; $('bgColorPickerWrap').style.pointerEvents = 'auto'; }
+
+    gradientEnabled = Boolean(kit.gradientEnabled);
+    gradientColor2 = kit.gradientColor2 || '#2563EB';
+    gradientAngle = kit.gradientAngle || 45;
+    if ($('gradientEnabledToggle')) $('gradientEnabledToggle').checked = gradientEnabled;
+    if ($('gradientControlsWrap')) $('gradientControlsWrap').style.display = gradientEnabled ? 'flex' : 'none';
+    if ($('qrGradientColor2')) $('qrGradientColor2').value = gradientColor2;
+    if ($('qrGradientColor2Hex')) $('qrGradientColor2Hex').textContent = gradientColor2.toUpperCase();
+
+    eyeColor = kit.eyeColor || '';
+    if ($('qrEyeColor')) $('qrEyeColor').value = eyeColor || kit.color;
+    if ($('qrEyeColorHex')) $('qrEyeColorHex').textContent = eyeColor ? eyeColor.toUpperCase() : 'AUTO';
+
+    window.moduleStyle = moduleStyle = kit.moduleStyle || 'square';
+    document.querySelectorAll('#moduleStyleTabs .style-tab').forEach(b => {
+        const act = b.dataset.style === moduleStyle;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+
+    window.eyeStyle = eyeStyle = kit.eyeStyle || 'square';
+    document.querySelectorAll('#eyeStyleTabs .style-tab').forEach(b => {
+        const act = b.dataset.eye === eyeStyle;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+
+    window.frameStyle = frameStyle = kit.frameStyle || 'none';
+    window.frameText = frameText = kit.frameText || 'ESCANEIE AQUI';
+    if ($('frameTextInput')) $('frameTextInput').value = frameText;
+    if ($('frameDetailsWrap')) $('frameDetailsWrap').style.display = frameStyle === 'none' ? 'none' : 'block';
+    document.querySelectorAll('#frameStyleTabs .style-tab').forEach(b => {
+        const act = b.dataset.frame === frameStyle;
+        b.classList.toggle('active', act);
+        b.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+
+    saveState('fg', kit.color);
+    saveState('bg', kit.bg);
+    saveState('eyeColor', eyeColor);
+    saveState('gradientEnabled', String(gradientEnabled));
+    saveState('gradientColor2', gradientColor2);
+    saveState('gradientAngle', String(gradientAngle));
+    saveState('moduleStyle', moduleStyle);
+    saveState('eyeStyle', eyeStyle);
+    saveState('frameStyle', frameStyle);
+    saveState('frameText', frameText);
+
+    if (!Types[kit.type].previewPayload()) {
+        fillSampleForCurrentType();
+    }
+    updateContrastBadge();
+    triggerPreview();
+    showToast(`Kit "${kit.label}" aplicado com estilo, cores e moldura CTA!`, 'success');
 }
 
 /* ==========================================================
@@ -6228,6 +6924,10 @@ async function copyCurrentPreviewToClipboard() {
             transparentBg: transparentBg,
             moduleStyle: moduleStyle,
             eyeStyle: eyeStyle,
+            eyeColor: eyeColor || undefined,
+            gradientEnabled: gradientEnabled,
+            gradientColor2: gradientColor2,
+            gradientAngle: gradientAngle,
             logoDataUrl: logoDataUrl,
             frameStyle: frameStyle,
             frameText: frameText
@@ -6278,6 +6978,10 @@ function downloadCurrentPreviewSvg() {
             transparentBg: transparentBg,
             moduleStyle: moduleStyle,
             eyeStyle: eyeStyle,
+            eyeColor: eyeColor || undefined,
+            gradientEnabled: gradientEnabled,
+            gradientColor2: gradientColor2,
+            gradientAngle: gradientAngle,
             logoDataUrl: logoDataUrl,
             frameStyle: frameStyle,
             frameText: frameText
@@ -6312,6 +7016,10 @@ async function downloadCurrentPreviewPng() {
             transparentBg: transparentBg,
             moduleStyle: moduleStyle,
             eyeStyle: eyeStyle,
+            eyeColor: eyeColor || undefined,
+            gradientEnabled: gradientEnabled,
+            gradientColor2: gradientColor2,
+            gradientAngle: gradientAngle,
             logoDataUrl: logoDataUrl,
             frameStyle: frameStyle,
             frameText: frameText
@@ -6354,6 +7062,10 @@ async function verifyCurrentQrReadability() {
                     transparentBg: false,
                     moduleStyle: moduleStyle,
                     eyeStyle: eyeStyle,
+                    eyeColor: eyeColor || undefined,
+                    gradientEnabled: gradientEnabled,
+                    gradientColor2: gradientColor2,
+                    gradientAngle: gradientAngle,
                     logoDataUrl: logoDataUrl,
                     frameStyle: 'none'
                 });
@@ -6589,6 +7301,14 @@ function printCounterSign() {
 
 function resetStyleToDefault() {
     resetLogo();
+    gradientEnabled = false;
+    eyeColor = '';
+    saveState('gradientEnabled', 'false');
+    saveState('eyeColor', '');
+    if ($('gradientEnabledToggle')) $('gradientEnabledToggle').checked = false;
+    if ($('gradientControlsWrap')) $('gradientControlsWrap').style.display = 'none';
+    if ($('qrEyeColor')) $('qrEyeColor').value = '#000000';
+    if ($('qrEyeColorHex')) $('qrEyeColorHex').textContent = 'AUTO';
     window.frameStyle = frameStyle = 'none';
     window.frameText = frameText = 'ESCANEIE AQUI';
     saveState('frameStyle', 'none');
@@ -6841,6 +7561,10 @@ function setupPreviewActions() {
                 transparentBg: false,
                 moduleStyle: moduleStyle,
                 eyeStyle: eyeStyle,
+                eyeColor: eyeColor || undefined,
+                gradientEnabled: gradientEnabled,
+                gradientColor2: gradientColor2,
+                gradientAngle: gradientAngle,
                 logoDataUrl: logoDataUrl,
                 frameStyle: frameStyle,
                 frameText: frameText
@@ -6860,6 +7584,25 @@ function setupPreviewActions() {
 
     $('swapColorsQuickBtn')?.addEventListener('click', swapQrColors);
     $('resetStyleDefaultBtn')?.addEventListener('click', resetStyleToDefault);
+
+    // Kits Prontos de Negócio 1-Clique (v4.2)
+    document.querySelectorAll('.business-kit-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyBusinessKit(btn.dataset.kit));
+    });
+
+    // Calculadora de Distância 10:1 (v4.2)
+    document.querySelectorAll('.print-dist-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            printDistanceMeters = parseFloat(btn.dataset.dist) || 1;
+            document.querySelectorAll('.print-dist-btn').forEach(b => {
+                const act = b === btn;
+                b.classList.toggle('active', act);
+                b.classList.toggle('btn-secondary', act);
+                b.classList.toggle('btn-ghost', !act);
+            });
+            updatePrintSizeCalculatorUi();
+        });
+    });
 }
 
 /* ==========================================================
@@ -7009,6 +7752,78 @@ function setupPersonalization() {
             updateContrastBadge();
         });
     });
+
+    // Gradiente Linear (v4.2)
+    gradientEnabled = loadState('gradientEnabled') === 'true';
+    gradientColor2 = loadState('gradientColor2') || '#2563EB';
+    gradientAngle = parseInt(loadState('gradientAngle') || '45', 10);
+    if (![0, 45, 90, 135].includes(gradientAngle)) gradientAngle = 45;
+
+    const gradToggle = $('gradientEnabledToggle');
+    const gradWrap = $('gradientControlsWrap');
+    const gradCol2 = $('qrGradientColor2');
+    const gradCol2Hex = $('qrGradientColor2Hex');
+    if (gradToggle) {
+        gradToggle.checked = gradientEnabled;
+        if (gradWrap) gradWrap.style.display = gradientEnabled ? 'flex' : 'none';
+        gradToggle.addEventListener('change', e => {
+            gradientEnabled = !!e.target.checked;
+            saveState('gradientEnabled', String(gradientEnabled));
+            if (gradWrap) gradWrap.style.display = gradientEnabled ? 'flex' : 'none';
+            triggerPreview();
+            updateContrastBadge();
+        });
+    }
+    if (gradCol2) {
+        gradCol2.value = gradientColor2;
+        if (gradCol2Hex) gradCol2Hex.textContent = gradientColor2.toUpperCase();
+        gradCol2.addEventListener('input', e => {
+            gradientColor2 = e.target.value;
+            if (gradCol2Hex) gradCol2Hex.textContent = gradientColor2.toUpperCase();
+            saveState('gradientColor2', gradientColor2);
+            triggerPreview();
+            updateContrastBadge();
+        });
+    }
+    document.querySelectorAll('#gradientAngleTabs .style-tab').forEach(b => {
+        const active = parseInt(b.dataset.angle, 10) === gradientAngle;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.addEventListener('click', () => {
+            gradientAngle = parseInt(b.dataset.angle, 10) || 45;
+            document.querySelectorAll('#gradientAngleTabs .style-tab').forEach(x => {
+                const isAct = parseInt(x.dataset.angle, 10) === gradientAngle;
+                x.classList.toggle('active', isAct);
+                x.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            });
+            saveState('gradientAngle', String(gradientAngle));
+            triggerPreview();
+        });
+    });
+
+    // Cor Independente dos Olhos (v4.2)
+    eyeColor = loadState('eyeColor') || '';
+    const eyeColInput = $('qrEyeColor');
+    const eyeColHex = $('qrEyeColorHex');
+    if (eyeColInput) {
+        eyeColInput.value = eyeColor || $('qrColor').value || '#000000';
+        if (eyeColHex) eyeColHex.textContent = eyeColor ? eyeColor.toUpperCase() : 'AUTO';
+        eyeColInput.addEventListener('input', e => {
+            eyeColor = e.target.value;
+            if (eyeColHex) eyeColHex.textContent = eyeColor.toUpperCase();
+            saveState('eyeColor', eyeColor);
+            triggerPreview();
+        });
+    }
+    $('clearEyeColorBtn')?.addEventListener('click', () => {
+        eyeColor = '';
+        saveState('eyeColor', '');
+        if (eyeColInput) eyeColInput.value = $('qrColor').value || '#000000';
+        if (eyeColHex) eyeColHex.textContent = 'AUTO';
+        triggerPreview();
+        showToast('Cor dos olhos restaurada para acompanhar os módulos.', 'info');
+    });
+
     updateContrastBadge();
 }
 
@@ -7446,6 +8261,10 @@ async function handleGenerate() {
         transparentBg: transparentBg,
         moduleStyle: moduleStyle,
         eyeStyle: eyeStyle,
+        eyeColor: eyeColor || undefined,
+        gradientEnabled: gradientEnabled,
+        gradientColor2: gradientColor2,
+        gradientAngle: gradientAngle,
         logoDataUrl: hasValidLogo ? logoDataUrl : null,
         ecl: hasValidLogo ? 'H' : currentEcl,
         frameStyle: frameStyle,
@@ -7531,6 +8350,7 @@ async function handleGenerate() {
 
     if (generatedQrCodesData.length) {
         $('downloadAllBtn').disabled = false;
+        if ($('printBatchLabelsA4Btn')) $('printBatchLabelsA4Btn').disabled = false;
         $('statsBar').classList.add('visible');
         $('statsText').textContent = `>> ${generatedQrCodesData.length} QR CODE(S) GERADO(S) COM SUCESSO`;
         $('qrOutput').scrollIntoView({ behavior:'smooth', block:'start' });
@@ -7982,6 +8802,9 @@ function detectPayloadType(str) {
     if (/^sms(to)?:/i.test(s)) return 'sms';
     if (/^geo:/i.test(s)) return 'geo';
     if (/^(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|api\.whatsapp\.com\/)/i.test(s)) return 'whatsapp';
+    if (/^(?:https?:\/\/)?(?:www\.)?(?:search\.google\.com\/local\/writereview|g\.page\/r\/)/i.test(s)) return 'review';
+    if (/^(?:https?:\/\/|www\.)/i.test(s) && /[?&]utm_source=/i.test(s)) return 'utm';
+    if (/^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|instagr\.am|linkedin\.com|tiktok\.com|youtube\.com|youtu\.be|x\.com|twitter\.com)\//i.test(s)) return 'social';
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i.test(s) || /^(https?:\/\/|www\.)/i.test(s)) return 'url';
     return 'text';
 }
@@ -8045,8 +8868,62 @@ let cardContacts = [
     }
 ];
 let activeCardIndex = 0;
+let activeCardSide = 'front';
 let cardIncludeCropMarks = true;
 let cardStudioInitialized = false;
+
+const LABEL_SHEET_PRESETS = {
+    '2x5': { id: '2x5', name: '2×5 · Grande (10/folha)', cols: 2, rows: 5, perPage: 10 },
+    '3x7': { id: '3x7', name: '3×7 · Pimaco (21/folha)', cols: 3, rows: 7, perPage: 21 },
+    '4x10': { id: '4x10', name: '4×10 · Patrimônio (40/folha)', cols: 4, rows: 10, perPage: 40 }
+};
+
+function openBatchLabelsA4PrintSheet(presetId = '3x7') {
+    if (!generatedQrCodesData || !generatedQrCodesData.length) {
+        showToast('Gere um lote de QR Codes primeiro para montar a folha de etiquetas A4.', 'warning');
+        return;
+    }
+    const preset = LABEL_SHEET_PRESETS[presetId] || LABEL_SHEET_PRESETS['3x7'];
+    const pages = [];
+    for (let i = 0; i < generatedQrCodesData.length; i += preset.perPage) {
+        const chunk = generatedQrCodesData.slice(i, i + preset.perPage);
+        const cells = chunk.map((item, idx) => {
+            const safeSvg = typeof DOMPurify !== 'undefined'
+                ? DOMPurify.sanitize(item.svgData, { USE_PROFILES: { svg: true, svgFilters: true } })
+                : sanitizeSvg(item.svgData);
+            return `<div class="print-a4-label-cell"><div style="width:${preset.cols >= 4 ? '68%' : preset.cols === 3 ? '76%' : '62%'}; margin:0 auto;">${safeSvg}</div><div class="print-a4-label-title">${esc(item.label || `Item ${i + idx + 1}`)}</div></div>`;
+        }).join('');
+        pages.push(`<div class="print-a4-labels-page"><div class="print-a4-labels-grid" style="--label-cols:${preset.cols};">${cells}</div></div>`);
+    }
+
+    const optionsHtml = `
+        <div style="display:inline-flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
+            ${Object.values(LABEL_SHEET_PRESETS).map(p => `
+                <button type="button" class="btn btn-sm ${p.id === preset.id ? 'btn-primary' : 'btn-secondary'} batch-label-preset-btn" data-preset="${p.id}">${esc(p.name)}</button>
+            `).join('')}
+        </div>
+    `;
+
+    const sheetHtml = `
+        <div>
+            <div class="print-hide-on-paper" style="text-align:center; margin-bottom:0.75rem; font-family:var(--font-mono); font-size:0.74rem; color:#334155;">
+                ${generatedQrCodesData.length} etiqueta(s) distribuída(s) em <strong>${pages.length} página(s) A4</strong> (${esc(preset.name)}). Imprima em <strong>Escala 100%</strong>.
+            </div>
+            ${pages.join('')}
+        </div>
+    `;
+
+    openPrintStage({
+        title: `Folha de Etiquetas Adesivas A4 — ${preset.name}`,
+        subtitle: `${generatedQrCodesData.length} QR Code(s) em ${pages.length} página(s) A4 prontas para impressão`,
+        optionsHtml,
+        sheetHtml
+    });
+
+    document.querySelectorAll('.batch-label-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => openBatchLabelsA4PrintSheet(btn.dataset.preset));
+    });
+}
 
 function sanitizeCardSlug(name) {
     return String(name || 'cartao')
@@ -8167,7 +9044,13 @@ function renderBusinessCardSvg(contact, qrSvgInner, includeCropMarks = true) {
     parts.push(`</svg>`);
 
     // Legenda abaixo do QR Code com contraste WCAG >= 4.5:1 garantido
-    const ctaLabel = contact.qrTarget === 'whatsapp' ? 'CHAME NO WHATSAPP' : 'SALVAR CONTATO NA AGENDA';
+    const ctaLabel = contact.qrTarget === 'whatsapp'
+        ? 'CHAME NO WHATSAPP'
+        : contact.qrTarget === 'website'
+            ? 'ACESSE O WEBSITE'
+            : contact.qrTarget === 'pix'
+                ? 'PAGUE COM PIX'
+                : 'SALVAR CONTATO NA AGENDA';
     const ctaTextCol = hexLuminance(t.accent) > 0.179 ? '#0C0C0C' : '#F4F4EF';
     parts.push(`<rect x="${qrX}" y="${qrY + qrSize + 18}" width="${qrSize}" height="42" fill="${t.accent}" stroke="#0C0C0C" stroke-width="3"/>`);
     parts.push(`<text x="${qrX + qrSize / 2}" y="${qrY + qrSize + 46}" fill="${ctaTextCol}" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="18" text-anchor="middle" letter-spacing="1px">${ctaLabel}</text>`);
@@ -8190,11 +9073,125 @@ function renderBusinessCardSvg(contact, qrSvgInner, includeCropMarks = true) {
     return parts.join('');
 }
 
+function renderBusinessCardBackSvg(contact, qrSvgInner, includeCropMarks = true) {
+    const escXml = s => String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const safeHex = (col, fallback) =>
+        col && /^#[0-9a-f]{3,8}$/i.test(String(col).trim()) ? String(col).trim() : fallback;
+    const hexLuminance = hexColor => {
+        let hex = (hexColor || '#000000').replace('#', '').trim();
+        if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+        if (hex.length < 6) return 0;
+        const r = parseInt(hex.substring(0, 2), 16) / 255;
+        const g = parseInt(hex.substring(2, 4), 16) / 255;
+        const b = parseInt(hex.substring(4, 6), 16) / 255;
+        const [R, G, B] = [r, g, b].map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+        return R * 0.2126 + G * 0.7152 + B * 0.0722;
+    };
+    const truncateText = (str, maxChars) => {
+        const s = String(str || '').trim();
+        return s.length > maxChars ? s.slice(0, maxChars - 1).trimEnd() + '…' : s;
+    };
+
+    const cardW = 1063, cardH = 591;
+    const bleed = includeCropMarks ? 36 : 0;
+    const totalW = cardW + bleed * 2, totalH = cardH + bleed * 2;
+    const baseTheme = CARD_THEMES[contact.cardTheme || 'brutalist-light'] || CARD_THEMES['brutalist-light'];
+    const t = {
+        ...baseTheme,
+        accent: contact.accentColor ? safeHex(contact.accentColor, baseTheme.accent) : baseTheme.accent
+    };
+
+    const vbMatch = qrSvgInner.match(/viewBox="([^"]+)"/);
+    const qrViewBox = vbMatch ? escXml(vbMatch[1]) : '0 0 330 330';
+    const innerSvgContent = qrSvgInner
+        .replace(/^[\s\S]*?<svg[^>]*>/i, '')
+        .replace(/<\/svg>\s*$/i, '');
+
+    const centerX = bleed + cardW / 2;
+    const qrSize = 270;
+    const qrX = Math.round(centerX - qrSize / 2);
+    const qrY = bleed + 178;
+    const brandName = truncateText((contact.company || contact.fullName || 'QR PRO STUDIO').toUpperCase(), 32);
+    const tagline = truncateText(contact.tagline || contact.jobTitle || 'APONTE A CÂMERA PARA CONECTAR', 52);
+    const ctaLabel = contact.qrTarget === 'whatsapp'
+        ? 'CHAME NO WHATSAPP'
+        : contact.qrTarget === 'website'
+            ? 'ACESSE NOSSO SITE'
+            : contact.qrTarget === 'pix'
+                ? 'PAGUE COM PIX'
+                : 'ESCANEIE PARA SALVAR CONTATO';
+    const ctaTextCol = hexLuminance(t.accent) > 0.179 ? '#0C0C0C' : '#F4F4EF';
+
+    const parts = [];
+    parts.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="100%" height="100%">`);
+    parts.push(`<title>Verso Cartão de Visita - ${escXml(contact.company || contact.fullName)}</title>`);
+    parts.push(`<rect x="0" y="0" width="${totalW}" height="${totalH}" fill="${t.bg}"/>`);
+    parts.push(`<rect x="${bleed}" y="${bleed}" width="${cardW}" height="${cardH}" fill="${t.bg}" stroke="${t.borderCol}" stroke-width="4"/>`);
+    parts.push(`<rect x="0" y="${bleed}" width="${totalW}" height="18" fill="${t.accent}"/>`);
+    parts.push(`<rect x="0" y="${bleed + cardH - 14}" width="${totalW}" height="14" fill="${t.accent}"/>`);
+
+    parts.push(`<text x="${centerX}" y="${bleed + 92}" fill="${t.fg}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="38" text-anchor="middle" letter-spacing="2px">${escXml(brandName)}</text>`);
+    if (tagline) {
+        parts.push(`<text x="${centerX}" y="${bleed + 136}" fill="${t.muted}" font-family="'JetBrains Mono', monospace" font-weight="700" font-size="20" text-anchor="middle" letter-spacing="1px">${escXml(tagline)}</text>`);
+    }
+
+    parts.push(`<rect x="${qrX + 8}" y="${qrY + 8}" width="${qrSize}" height="${qrSize}" fill="#0C0C0C" opacity="0.85"/>`);
+    parts.push(`<rect x="${qrX}" y="${qrY}" width="${qrSize}" height="${qrSize}" fill="${t.qrBoxBg}" stroke="#0C0C0C" stroke-width="4"/>`);
+    parts.push(`<svg x="${qrX + 12}" y="${qrY + 12}" width="${qrSize - 24}" height="${qrSize - 24}" viewBox="${qrViewBox}">`);
+    parts.push(innerSvgContent);
+    parts.push(`</svg>`);
+
+    const pillW = 460;
+    const pillX = Math.round(centerX - pillW / 2);
+    const pillY = qrY + qrSize + 24;
+    parts.push(`<rect x="${pillX}" y="${pillY}" width="${pillW}" height="44" fill="${t.accent}" stroke="#0C0C0C" stroke-width="3"/>`);
+    parts.push(`<text x="${centerX}" y="${pillY + 29}" fill="${ctaTextCol}" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="18" text-anchor="middle" letter-spacing="1px">${ctaLabel}</text>`);
+
+    if (includeCropMarks) {
+        const cCol = hexLuminance(t.bg) > 0.25 ? '#0C0C0C' : '#F4F4EF';
+        parts.push(`<line x1="0" y1="${bleed}" x2="${bleed - 6}" y2="${bleed}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${bleed}" y1="0" x2="${bleed}" y2="${bleed - 6}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${totalW - bleed + 6}" y1="${bleed}" x2="${totalW}" y2="${bleed}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${totalW - bleed}" y1="0" x2="${totalW - bleed}" y2="${bleed - 6}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="0" y1="${totalH - bleed}" x2="${bleed - 6}" y2="${totalH - bleed}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${bleed}" y1="${totalH - bleed + 6}" x2="${bleed}" y2="${totalH}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${totalW - bleed + 6}" y1="${totalH - bleed}" x2="${totalW}" y2="${totalH - bleed}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<line x1="${totalW - bleed}" y1="${totalH - bleed + 6}" x2="${totalW - bleed}" y2="${totalH}" stroke="${cCol}" stroke-width="2"/>`);
+        parts.push(`<text x="${bleed}" y="${bleed - 10}" fill="${cCol}" opacity="0.75" font-family="monospace" font-size="13">VERSO · FORMATO FINAL: 90x50mm · 300 DPI · SANGRIA + MARCAS DE CORTE</text>`);
+    }
+
+    parts.push('</svg>');
+    return parts.join('');
+}
+
 function generateCardQrPayload(c) {
     if (c.qrTarget === 'whatsapp') {
         const raw = normalizeWhatsappNumber(c.phone || '5511999998888');
         const first = (c.fullName || '').split(' ')[0] || '';
         return `https://wa.me/${raw}?text=${encodeURIComponent('Olá ' + first + ', vi seu cartão de visita!')}`;
+    }
+    if (c.qrTarget === 'website') {
+        const rawWeb = String(c.website || '').trim();
+        if (rawWeb) {
+            const norm = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(rawWeb) ? rawWeb : `https://${rawWeb}`;
+            if (isSafeUrlScheme(norm)) return norm;
+        }
+        return 'https://qrpro.studio';
+    }
+    if (c.qrTarget === 'pix') {
+        const key = String(c.pixKey || c.email || c.phone || 'contato@qrpro.studio').trim();
+        return buildPix({
+            key,
+            name: c.company || c.fullName || 'BENEFICIARIO',
+            city: 'BRASIL',
+            amount: '',
+            txid: '***'
+        });
     }
     const parts = (c.fullName || 'Contato').trim().split(' ');
     const firstName = parts[0] || '';
@@ -8240,7 +9237,9 @@ function updateCardPreview() {
         logoDataUrl: logoDataUrl
     });
 
-    const cardSvg = renderBusinessCardSvg(c, qrSvg, cardIncludeCropMarks);
+    const cardSvg = activeCardSide === 'back'
+        ? renderBusinessCardBackSvg(c, qrSvg, cardIncludeCropMarks)
+        : renderBusinessCardSvg(c, qrSvg, cardIncludeCropMarks);
     const wrap = $('cardSvgWrapper');
     if (wrap) {
         wrap.innerHTML = typeof DOMPurify !== 'undefined'
@@ -8278,10 +9277,15 @@ function syncCardFormWithActiveContact() {
     if ($('card_phone')) $('card_phone').value = c.phone || '';
     if ($('card_email')) $('card_email').value = c.email || '';
     if ($('card_website')) $('card_website').value = c.website || '';
+    if ($('card_tagline')) $('card_tagline').value = c.tagline || '';
+    if ($('card_pixKey')) $('card_pixKey').value = c.pixKey || '';
+    if ($('cardPixKeyGroup')) $('cardPixKeyGroup').style.display = c.qrTarget === 'pix' ? '' : 'none';
 
     // Alvo do QR
-    $('cardTargetVcardBtn')?.classList.toggle('active', c.qrTarget !== 'whatsapp');
-    $('cardTargetWaBtn')?.classList.toggle('active', c.qrTarget === 'whatsapp');
+    const target = c.qrTarget || 'vcard';
+    document.querySelectorAll('.card-target-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.target === target);
+    });
 
     // Temas
     document.querySelectorAll('.card-theme-tile').forEach(tile => {
@@ -8306,14 +9310,16 @@ function prefillCardFromContact(d) {
     showToast('Dados do contato importados para o Cartão de Visita!', 'success');
 }
 
-function renderCardPngBlob(contact, includeCropMarks) {
+function renderCardPngBlob(contact, includeCropMarks, side = activeCardSide) {
     return new Promise((resolve, reject) => {
         const qrPayload = generateCardQrPayload(contact);
         const qrSvg = generateLocalSvg(qrPayload, {
             width: 370, margin: 1, color: '#0C0C0C', background: '#FFFFFF',
             moduleStyle: moduleStyle || 'square', eyeStyle: eyeStyle || 'square', logoDataUrl: logoDataUrl
         });
-        const svgStr = renderBusinessCardSvg(contact, qrSvg, includeCropMarks);
+        const svgStr = side === 'back'
+            ? renderBusinessCardBackSvg(contact, qrSvg, includeCropMarks)
+            : renderBusinessCardSvg(contact, qrSvg, includeCropMarks);
         const cardW = 1063, cardH = 591, bleed = includeCropMarks ? 36 : 0;
         const totalW = cardW + bleed * 2, totalH = cardH + bleed * 2;
 
@@ -8373,9 +9379,10 @@ function downloadCardCsvTemplate() {
     showToast('Modelo CSV da equipe baixado! Preencha no Excel ou Planilhas e importe.', 'success');
 }
 
-function openCardsA4PrintSheet(mode = 'single') {
+function openCardsA4PrintSheet(mode = 'single', side = activeCardSide) {
     const active = getActiveCardContact();
     const useTeam = mode === 'team' && cardContacts.length > 1;
+    const isBack = side === 'back';
     const slots = [];
     for (let i = 0; i < 10; i++) {
         const contact = useTeam ? cardContacts[i % cardContacts.length] : active;
@@ -8389,7 +9396,9 @@ function openCardsA4PrintSheet(mode = 'single') {
             eyeStyle: eyeStyle || 'square',
             logoDataUrl: isValidLogoDataUrl(logoDataUrl) ? logoDataUrl : null
         });
-        let cardSvg = renderBusinessCardSvg(contact, qrSvg, false);
+        let cardSvg = isBack
+            ? renderBusinessCardBackSvg(contact, qrSvg, false)
+            : renderBusinessCardSvg(contact, qrSvg, false);
         cardSvg = cardSvg
             .replace(/id="card-left-clip"/g, `id="card-left-clip-${i}"`)
             .replace(/url\(#card-left-clip\)/g, `url(#card-left-clip-${i})`);
@@ -8402,12 +9411,18 @@ function openCardsA4PrintSheet(mode = 'single') {
     const sheetHtml = `
         <div>
             <div class="print-hide-on-paper" style="text-align:center; margin-bottom:0.75rem; font-family:var(--font-mono); font-size:0.74rem; color:#334155;">
-                Dica de impressão: selecione <strong>Papel A4</strong>, orientação <strong>Retrato</strong> e <strong>Escala 100% (Tamanho Real)</strong> para obter exatamente 90×50mm em cada cartão.
+                Face: <strong>${isBack ? 'VERSO (Marca + QR)' : 'FRENTE (Dados + QR)'}</strong> · Selecione <strong>Papel A4</strong>, orientação <strong>Retrato</strong> e <strong>Escala 100%</strong> para obter exatamente 90×50mm.
             </div>
             <div class="print-a4-cards-grid">${slots.join('')}</div>
         </div>
     `;
 
+    const sideSelectorHtml = `
+        <div style="display:inline-flex; gap:0.35rem; align-items:center;">
+            <button type="button" class="btn btn-sm ${!isBack ? 'btn-primary' : 'btn-secondary'}" id="a4SideFrontBtn">Frente</button>
+            <button type="button" class="btn btn-sm ${isBack ? 'btn-primary' : 'btn-secondary'}" id="a4SideBackBtn">Verso</button>
+        </div>
+    `;
     const modeSelectorHtml = cardContacts.length > 1 ? `
         <div style="display:inline-flex; gap:0.35rem; align-items:center;">
             <button type="button" class="btn btn-sm ${!useTeam ? 'btn-primary' : 'btn-secondary'}" id="a4ModeSingleBtn">10× Cartão Atual</button>
@@ -8416,14 +9431,16 @@ function openCardsA4PrintSheet(mode = 'single') {
     ` : '';
 
     openPrintStage({
-        title: 'Folha A4 para Corte — 10 Cartões (90×50mm)',
+        title: `Folha A4 (${isBack ? 'VERSO' : 'FRENTE'}) — 10 Cartões (90×50mm)`,
         subtitle: useTeam ? `Distribuindo ${cardContacts.length} integrantes da equipe na folha A4` : `10 unidades de ${active.fullName || 'Cartão Atual'} prontas para impressão em escala 100%`,
-        optionsHtml: modeSelectorHtml,
+        optionsHtml: sideSelectorHtml + modeSelectorHtml,
         sheetHtml
     });
 
-    $('a4ModeSingleBtn')?.addEventListener('click', () => openCardsA4PrintSheet('single'));
-    $('a4ModeTeamBtn')?.addEventListener('click', () => openCardsA4PrintSheet('team'));
+    $('a4SideFrontBtn')?.addEventListener('click', () => openCardsA4PrintSheet(mode, 'front'));
+    $('a4SideBackBtn')?.addEventListener('click', () => openCardsA4PrintSheet(mode, 'back'));
+    $('a4ModeSingleBtn')?.addEventListener('click', () => openCardsA4PrintSheet('single', side));
+    $('a4ModeTeamBtn')?.addEventListener('click', () => openCardsA4PrintSheet('team', side));
 }
 
 function initBusinessCardsStudio() {
@@ -8437,7 +9454,7 @@ function initBusinessCardsStudio() {
     renderCardContactChips();
 
     // Inputs
-    ['card_fullName', 'card_jobTitle', 'card_company', 'card_phone', 'card_email', 'card_website'].forEach(id => {
+    ['card_fullName', 'card_jobTitle', 'card_company', 'card_phone', 'card_email', 'card_website', 'card_tagline', 'card_pixKey'].forEach(id => {
         const el = $(id);
         if (!el) return;
         el.addEventListener('input', () => {
@@ -8449,21 +9466,31 @@ function initBusinessCardsStudio() {
         });
     });
 
-    // Alvo do QR
-    $('cardTargetVcardBtn')?.addEventListener('click', () => {
-        const c = getActiveCardContact();
-        c.qrTarget = 'vcard';
-        $('cardTargetVcardBtn')?.classList.add('active');
-        $('cardTargetWaBtn')?.classList.remove('active');
-        updateCardPreview();
+    // Alvo do QR (vcard | whatsapp | website | pix)
+    document.querySelectorAll('.card-target-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const c = getActiveCardContact();
+            c.qrTarget = btn.dataset.target || 'vcard';
+            document.querySelectorAll('.card-target-btn').forEach(b => b.classList.toggle('active', b === btn));
+            if ($('cardPixKeyGroup')) $('cardPixKeyGroup').style.display = c.qrTarget === 'pix' ? '' : 'none';
+            updateCardPreview();
+        });
     });
-    $('cardTargetWaBtn')?.addEventListener('click', () => {
-        const c = getActiveCardContact();
-        c.qrTarget = 'whatsapp';
-        $('cardTargetWaBtn')?.classList.add('active');
-        $('cardTargetVcardBtn')?.classList.remove('active');
+
+    // Alternância Frente / Verso (Dupla Face — v4.2)
+    const setCardSide = side => {
+        activeCardSide = side === 'back' ? 'back' : 'front';
+        const isBack = activeCardSide === 'back';
+        $('cardSideFrontBtn')?.classList.toggle('btn-primary', !isBack);
+        $('cardSideFrontBtn')?.classList.toggle('btn-secondary', isBack);
+        $('cardSideFrontBtn')?.setAttribute('aria-selected', !isBack ? 'true' : 'false');
+        $('cardSideBackBtn')?.classList.toggle('btn-primary', isBack);
+        $('cardSideBackBtn')?.classList.toggle('btn-secondary', !isBack);
+        $('cardSideBackBtn')?.setAttribute('aria-selected', isBack ? 'true' : 'false');
         updateCardPreview();
-    });
+    };
+    $('cardSideFrontBtn')?.addEventListener('click', () => setCardSide('front'));
+    $('cardSideBackBtn')?.addEventListener('click', () => setCardSide('back'));
 
     // Temas
     document.querySelectorAll('.card-theme-tile').forEach(tile => {
@@ -8576,7 +9603,7 @@ function initBusinessCardsStudio() {
         reader.readAsText(file);
     });
 
-    // Baixar SVG
+    // Baixar SVG (respeita face ativa Frente/Verso)
     $('cardDownloadSvgBtn')?.addEventListener('click', () => {
         const c = getActiveCardContact();
         const qrPayload = generateCardQrPayload(c);
@@ -8584,21 +9611,25 @@ function initBusinessCardsStudio() {
             width: 370, margin: 1, color: '#0C0C0C', background: '#FFFFFF',
             moduleStyle: moduleStyle || 'square', eyeStyle: eyeStyle || 'square', logoDataUrl: logoDataUrl
         });
-        const svgStr = renderBusinessCardSvg(c, qrSvg, cardIncludeCropMarks);
+        const svgStr = activeCardSide === 'back'
+            ? renderBusinessCardBackSvg(c, qrSvg, cardIncludeCropMarks)
+            : renderBusinessCardSvg(c, qrSvg, cardIncludeCropMarks);
         const slug = sanitizeCardSlug(c.fullName);
-        downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `cartao_${slug}.svg`);
-        showToast('Cartão vetorial SVG baixado!', 'success');
+        const suffix = activeCardSide === 'back' ? '_verso' : '_frente';
+        downloadBlob(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }), `cartao_${slug}${suffix}.svg`);
+        showToast(`Cartão (${activeCardSide === 'back' ? 'Verso' : 'Frente'}) SVG vetorial baixado!`, 'success');
     });
 
-    // Baixar PNG 300 DPI
+    // Baixar PNG 300 DPI (respeita face ativa Frente/Verso)
     $('cardDownloadPngBtn')?.addEventListener('click', async () => {
         const c = getActiveCardContact();
         const slug = sanitizeCardSlug(c.fullName);
+        const suffix = activeCardSide === 'back' ? '_verso' : '_frente';
         showToast('Renderizando cartão a 300 DPI...', 'info');
         try {
-            const blob = await renderCardPngBlob(c, cardIncludeCropMarks);
-            downloadBlob(blob, `cartao_${slug}_300dpi.png`);
-            showToast('Cartão PNG (300 DPI) baixado com sucesso!', 'success');
+            const blob = await renderCardPngBlob(c, cardIncludeCropMarks, activeCardSide);
+            downloadBlob(blob, `cartao_${slug}${suffix}_300dpi.png`);
+            showToast(`Cartão (${activeCardSide === 'back' ? 'Verso' : 'Frente'}) PNG 300 DPI baixado!`, 'success');
         } catch(err) {
             console.error('Erro ao renderizar PNG do cartão:', err);
             showToast('Não foi possível gerar o PNG em alta resolução.', 'error');
@@ -8762,7 +9793,7 @@ function hideScannerNotice() {
 
 function openHelpModal() {
     showDialog({
-        title: 'Central de Ajuda & Guia Rápido — QR PRO v4.0',
+        title: 'Central de Ajuda & Guia Rápido — QR PRO v4.2',
         type: 'info',
         isHtml: true,
         content: `
@@ -8773,6 +9804,7 @@ function openHelpModal() {
                     </div>
                     <ul style="margin:0; padding-left:1.2rem; font-family:var(--font-mono); font-size:0.78rem;">
                         <li><strong>Ctrl + Enter</strong>: Gerar QR Code ou Lote</li>
+                        <li><strong>Ctrl + S</strong>: Baixar SVG/PNG do Preview ativo · <strong>Ctrl + Shift + C</strong>: Copiar imagem PNG</li>
                         <li><strong>Alt + G / C / S / H / B</strong>: Alternar entre Gerador, Cartões, Scanner, Histórico e Lote</li>
                         <li><strong>Ctrl + K</strong>: Buscar no Histórico · <strong>Esc</strong>: Fechar janelas · <strong>F1</strong>: Ajuda</li>
                     </ul>
@@ -8780,28 +9812,28 @@ function openHelpModal() {
 
                 <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; margin-bottom:0.85rem; box-shadow:3px 3px 0 var(--shadow-col);">
                     <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
-                        🛡️ Escudo Anti-Golpe &amp; Conferência PIX Transparente
+                        ⚡ Motor ISO 18004 Multi-Modo, 14 Protocolos &amp; Kits 1-Clique (v4.2)
                     </div>
                     <p style="margin:0;">
-                        Todo QR Code escaneado passa por inspeção local imediata: detectamos domínios falsos (punycode <code>xn--</code>), links com <code>@</code> enganoso, downloads executáveis (<code>.apk</code>/<code>.exe</code>), redes Wi-Fi abertas e recalculamos a assinatura <strong>CRC16-CCITT</strong> do PIX exibindo Recebedor, Cidade e Valor antes de você pagar.
+                        Detecção automática <strong>Numérica / Alfanumérica / Byte UTF-8</strong> para códigos até 35% mais compactos, <strong>Gradiente Linear</strong>, <strong>Cor dos Olhos</strong>, módulos <strong>Losango</strong> e <strong>Clássico Suave</strong>, novos protocolos (<strong>Redes Sociais</strong>, <strong>Avaliação Google</strong> e <strong>Campanha UTM</strong>), <strong>Kits Prontos de Negócio</strong> e <strong>Calculadora de Tamanho Mínimo 10:1</strong>.
                     </p>
                 </div>
 
                 <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; margin-bottom:0.85rem; box-shadow:3px 3px 0 var(--shadow-col);">
                     <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
-                        🖨️ Placas de Balcão &amp; Folha A4 com 10 Cartões (90×50mm)
+                        🖨️ Cartões Frente &amp; Verso, Etiquetas A4 &amp; Backup JSON
                     </div>
                     <p style="margin:0;">
-                        No Gerador, clique em <strong>Imprimir Placa</strong> para montar placas prontas de PIX, Wi-Fi ou Cardápio. Em <strong>[02] Cartões</strong>, exporte em 300 DPI com sangria gráfica ou imprima uma <strong>Folha A4 com 10 cartões</strong> alinhados para corte.
+                        Em <strong>[02] Cartões</strong>, crie frente e verso 90×50mm @ 300 DPI com QR para vCard, WhatsApp, Website ou PIX. No <strong>Lote</strong>, imprima <strong>Folhas de Etiquetas Adesivas A4</strong> (2×5, 3×7 Pimaco ou 4×10 Patrimônio). Em <strong>[04] Histórico</strong>, exporte CSV/JSON e restaure backups <strong>.JSON</strong> validados.
                     </p>
                 </div>
 
                 <div style="background:var(--surface-2); border:2px solid var(--border-col); padding:0.8rem 1rem; box-shadow:3px 3px 0 var(--shadow-col);">
                     <div style="font-weight:800; text-transform:uppercase; font-size:0.82rem; margin-bottom:0.35rem; color:var(--accent);">
-                        📷 Câmera Offline &amp; Assistente IA Privado
+                        🛡️ Escudo Anti-Golpe, PIX CRC16 &amp; Câmera Offline
                     </div>
                     <p style="margin:0;">
-                        Se abrir este arquivo pelo Google Drive (<code>content://</code>), use o botão <strong>Fotografar QR Code</strong> para ler offline com a câmera nativa. A chave opcional do Gemini fica apenas na sessão atual por padrão e mascara senhas automaticamente.
+                        Inspeção 100% local de Punycode (<code>xn--</code>), spoofing <code>@</code>, downloads perigosos, Wi-Fi aberto e checksum <strong>CRC16-CCITT</strong> do PIX. Em arquivos locais/Drive, use <strong>Tirar Foto do QR (Offline)</strong> com câmera nativa.
                     </p>
                 </div>
             </div>
@@ -9154,7 +10186,7 @@ async function scanQrFromFile(file) {
 }
 
 function getSafeOpenHref(payload, pType) {
-    if (pType !== 'url' && pType !== 'whatsapp') return null;
+    if (!['url', 'whatsapp', 'social', 'review', 'utm'].includes(pType)) return null;
     if (!isSafeUrlScheme(payload)) return null;
     const trimmed = String(payload || '').trim();
     const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
@@ -9260,7 +10292,8 @@ function handleScanSuccess(decodedText, source = 'scanner') {
     const friendlyLabels = {
         whatsapp: 'WHATSAPP', url: 'SITE / LINK', pix: 'PIX BANCO CENTRAL',
         wifi: 'REDE WI-FI', vcard: 'CONTATO (VCARD)', event: 'EVENTO (AGENDA)',
-        email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE', geo: 'LOCALIZAÇÃO GPS', text: 'TEXTO LIVRE'
+        email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE', geo: 'LOCALIZAÇÃO GPS',
+        text: 'TEXTO LIVRE', social: 'REDE SOCIAL', review: 'AVALIAÇÃO GOOGLE', utm: 'CAMPANHA UTM'
     };
     if (badge) badge.textContent = friendlyLabels[pType] || pType.toUpperCase();
     if (box) box.textContent = decodedText;
@@ -9701,6 +10734,55 @@ function parseScannedPayloadToFields(payload) {
         };
     }
 
+    if (type === 'review') {
+        const pid = s.match(/[?&]placeid=([^&]+)/i);
+        return {
+            type: 'review',
+            fields: {
+                f_review_input: pid ? safeDecodeURIComponent(pid[1]) : s
+            }
+        };
+    }
+
+    if (type === 'utm') {
+        try {
+            const u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+            const src = u.searchParams.get('utm_source') || '';
+            const med = u.searchParams.get('utm_medium') || '';
+            const camp = u.searchParams.get('utm_campaign') || '';
+            const cont = u.searchParams.get('utm_content') || '';
+            ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(k => u.searchParams.delete(k));
+            return {
+                type: 'utm',
+                fields: {
+                    f_utm_url: u.toString(),
+                    f_utm_source: src,
+                    f_utm_medium: med,
+                    f_utm_campaign: camp,
+                    f_utm_content: cont
+                }
+            };
+        } catch {
+            return { type: 'utm', fields: { f_utm_url: s } };
+        }
+    }
+
+    if (type === 'social') {
+        let platform = 'custom';
+        if (/instagram\.com|instagr\.am/i.test(s)) platform = 'instagram';
+        else if (/linkedin\.com/i.test(s)) platform = 'linkedin';
+        else if (/tiktok\.com/i.test(s)) platform = 'tiktok';
+        else if (/youtube\.com|youtu\.be/i.test(s)) platform = 'youtube';
+        else if (/x\.com|twitter\.com/i.test(s)) platform = 'x';
+        return {
+            type: 'social',
+            fields: {
+                f_social_platform: platform,
+                f_social_handle: s
+            }
+        };
+    }
+
     if (type === 'url') {
         return {
             type: 'url',
@@ -9954,6 +11036,40 @@ function exportHistoryJson() {
     showToast('Backup JSON do histórico exportado com sucesso!', 'success');
 }
 
+function importHistoryFromJsonText(rawText) {
+    const res = validateHistoryImportJson(rawText);
+    if (!res.valid) {
+        showToast(res.error || 'Backup JSON inválido.', 'error');
+        return { imported: 0, error: res.error };
+    }
+    const existing = loadHistory();
+    const seen = new Set(existing.map(x => `${x.source}::${x.payload}`));
+    let added = 0;
+    const merged = [...existing];
+    for (const item of res.items) {
+        const key = `${item.source}::${item.payload}`;
+        if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(item);
+            added++;
+        }
+    }
+    const sorted = sortHistoryItems(merged);
+    const pinned = sorted.filter(x => x.pinned);
+    const unpinned = sorted.filter(x => !x.pinned).slice(0, Math.max(0, HISTORY_MAX_ITEMS - pinned.length));
+    const finalList = sortHistoryItems([...pinned, ...unpinned]);
+    try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(finalList));
+    } catch(e) {
+        showToast('Não foi possível salvar o histórico importado no armazenamento local.', 'error');
+        return { imported: 0, error: e.message };
+    }
+    updateHistoryBadge();
+    renderHistory();
+    showToast(`${added} registro(s) importado(s) e mesclado(s) com segurança!`, 'success');
+    return { imported: added, total: finalList.length };
+}
+
 function reopenHistoryItem(id) {
     const list = loadHistory();
     const item = list.find(x => x.id === id);
@@ -9984,13 +11100,25 @@ function renderHistory() {
     if (!container) return;
 
     const list = loadHistory();
+    // Atualiza mini estatísticas locais (v4.2)
+    const genCount = list.filter(x => x.source !== 'scan').length;
+    const scanCount = list.filter(x => x.source === 'scan').length;
+    const pinnedCount = list.filter(x => Boolean(x.pinned)).length;
+    const freqMap = {};
+    list.forEach(x => { const k = x.type || 'text'; freqMap[k] = (freqMap[k] || 0) + 1; });
+    const topEntry = Object.entries(freqMap).sort((a, b) => b[1] - a[1])[0];
+    if ($('statHistGen')) $('statHistGen').textContent = String(genCount);
+    if ($('statHistScan')) $('statHistScan').textContent = String(scanCount);
+    if ($('statHistPinned')) $('statHistPinned').textContent = String(pinnedCount);
+    if ($('statHistTop')) $('statHistTop').textContent = topEntry ? `${topEntry[0].toUpperCase()} (${topEntry[1]})` : '—';
+
     const query = ($('historySearchInput')?.value || '').trim().toLowerCase();
 
     let filtered = list;
     if (currentHistoryFilter === 'pinned') filtered = filtered.filter(x => Boolean(x.pinned));
     else if (currentHistoryFilter === 'scan') filtered = filtered.filter(x => x.source === 'scan');
     else if (currentHistoryFilter === 'gen') filtered = filtered.filter(x => x.source === 'gen');
-    else if (['url', 'pix', 'wifi', 'whatsapp', 'vcard', 'event'].includes(currentHistoryFilter)) {
+    else if (['url', 'pix', 'wifi', 'whatsapp', 'vcard', 'event', 'social', 'review', 'utm'].includes(currentHistoryFilter)) {
         filtered = filtered.filter(x => x.type === currentHistoryFilter);
     }
 
@@ -10021,7 +11149,8 @@ function renderHistory() {
 
     const typeNames = {
         whatsapp: 'WHATSAPP', pix: 'PIX', wifi: 'WI-FI', vcard: 'CONTATO',
-        event: 'EVENTO', url: 'LINK', email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE', geo: 'GPS', text: 'TEXTO'
+        event: 'EVENTO', url: 'LINK', email: 'E-MAIL', sms: 'SMS', tel: 'TELEFONE',
+        geo: 'GPS', text: 'TEXTO', social: 'REDE SOCIAL', review: 'AVALIAÇÃO', utm: 'UTM'
     };
 
     container.innerHTML = filtered.map(item => {
@@ -10599,6 +11728,17 @@ document.addEventListener('DOMContentLoaded', () => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
             e.preventDefault();
             if (!$('generateBtn').disabled) $('generateBtn').click();
+        } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'c') {
+            if (currentAppMode === 'generator' && Types[currentType]?.previewPayload()) {
+                e.preventDefault();
+                copyCurrentPreviewToClipboard();
+            }
+        } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 's') {
+            if (currentAppMode === 'generator' && Types[currentType]?.previewPayload()) {
+                e.preventDefault();
+                if (exportFormat === 'png') downloadCurrentPreviewPng();
+                else downloadCurrentPreviewSvg();
+            }
         } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
             e.preventDefault();
             switchAppMode('history');
@@ -10624,8 +11764,25 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    /* --- Event Listeners para Central de Ajuda --- */
+    /* --- Event Listeners para Central de Ajuda, Etiquetas A4 & Backup JSON --- */
     $('helpF1Btn')?.addEventListener('click', openHelpModal);
+    $('printBatchLabelsA4Btn')?.addEventListener('click', () => openBatchLabelsA4PrintSheet('3x7'));
+    $('importHistoryJsonBtn')?.addEventListener('click', () => $('importHistoryJsonInput')?.click());
+    $('importHistoryJsonInput')?.addEventListener('change', e => {
+        const file = e.target?.files?.[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            showToast('O arquivo JSON excede o limite de 2 MB.', 'error');
+            e.target.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = ev => {
+            importHistoryFromJsonText(String(ev.target?.result || ''));
+            e.target.value = '';
+        };
+        reader.readAsText(file);
+    });
 
     /* --- Renderizar Abas e Tipo Inicial --- */
     renderTypeTabs();
@@ -10708,6 +11865,20 @@ document.addEventListener('DOMContentLoaded', () => {
     window.isInvertedContrast = isInvertedContrast;
     window.swapQrColors = swapQrColors;
     window.downloadBlob = downloadBlob;
+
+    // Utilitários v4.2 (Motor Multi-Modo, 14 Protocolos, Etiquetas A4, Frente & Verso, Kits, Backup JSON)
+    window.detectQrEncodingMode = detectQrEncodingMode;
+    window.getRecommendedPrintSizeCm = getRecommendedPrintSizeCm;
+    window.buildSocialUrl = buildSocialUrl;
+    window.buildGoogleReviewUrl = buildGoogleReviewUrl;
+    window.buildUtmUrl = buildUtmUrl;
+    window.validateHistoryImportJson = validateHistoryImportJson;
+    window.importHistoryFromJsonText = importHistoryFromJsonText;
+    window.renderBusinessCardBackSvg = renderBusinessCardBackSvg;
+    window.LABEL_SHEET_PRESETS = LABEL_SHEET_PRESETS;
+    window.openBatchLabelsA4PrintSheet = openBatchLabelsA4PrintSheet;
+    window.BUSINESS_KITS = BUSINESS_KITS;
+    window.applyBusinessKit = applyBusinessKit;
 });
 </script>
 </body>

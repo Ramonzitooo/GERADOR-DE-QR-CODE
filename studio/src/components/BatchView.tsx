@@ -1,14 +1,35 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { Upload, Sparkles, Download, FileSpreadsheet } from 'lucide-react';
-import { QRProtocolType, parseBatchItemsFromText } from '../utils/qrProtocols';
+import { Upload, Sparkles, Download, FileSpreadsheet, Printer, Tags } from 'lucide-react';
+import {
+  QRProtocolType,
+  parseBatchItemsFromText,
+  buildWhatsappUrl,
+  buildMailto,
+  buildSms,
+} from '../utils/qrProtocols';
+import { generateQrSvgString } from '../utils/qrEngine';
 import { PROTOCOL_TABS } from './ProtocolForm';
 import { downloadTextFile } from '../lib/exportUtils';
+import {
+  LABEL_SHEET_PRESETS,
+  LabelSheetPresetId,
+  PrintableLabelItem,
+  openPrintableLabelSheet,
+} from '../lib/labelSheetUtils';
+
+export interface BatchGeneratedItem {
+  name: string;
+  label: string;
+  payload: string;
+  svgData: string;
+}
 
 export interface BatchViewProps {
   batchTargetType: QRProtocolType;
   setBatchTargetType: (type: QRProtocolType) => void;
   onImportCsvFile: (file: File, targetProtocol: QRProtocolType) => void;
   onImportRawText: (rawText: string, targetProtocol: QRProtocolType) => void;
+  generatedItems?: BatchGeneratedItem[];
 }
 
 const BATCH_CSV_SAMPLES: Record<
@@ -61,14 +82,29 @@ const BATCH_CSV_SAMPLES: Record<
   },
 };
 
+function buildBatchItemPayload(rawItem: string, type: QRProtocolType): string {
+  const val = rawItem.trim();
+  if (type === 'whatsapp') return buildWhatsappUrl(val);
+  if (type === 'url') return /^https?:\/\//i.test(val) ? val : `https://${val}`;
+  if (type === 'email') return buildMailto(val);
+  if (type === 'sms') return buildSms(val);
+  if (type === 'tel') return `tel:+${val.replace(/\D/g, '')}`;
+  return val;
+}
+
 export const BatchView: React.FC<BatchViewProps> = ({
   batchTargetType,
   setBatchTargetType,
   onImportCsvFile,
   onImportRawText,
+  generatedItems = [],
 }) => {
   const batchFileInputRef = useRef<HTMLInputElement | null>(null);
   const [rawBatchText, setRawBatchText] = useState('');
+  const [labelPreset, setLabelPreset] = useState<LabelSheetPresetId>('3x7');
+  const [showCutBorders, setShowCutBorders] = useState(true);
+  const [showCaption, setShowCaption] = useState(true);
+  const [sheetError, setSheetError] = useState<string | null>(null);
 
   const activeTabInfo = PROTOCOL_TABS.find((t) => t.id === batchTargetType);
   const sampleInfo = BATCH_CSV_SAMPLES[batchTargetType] || BATCH_CSV_SAMPLES.text;
@@ -79,15 +115,73 @@ export const BatchView: React.FC<BatchViewProps> = ({
       .map((l) => l.trim())
       .filter(Boolean).length;
     if (nonEmptyLines === 0) {
-      return { rawLines: 0, validItems: 0, skipped: 0 };
+      return { rawLines: 0, validItems: 0, skipped: 0, items: [] as string[] };
     }
     const valid = parseBatchItemsFromText(rawBatchText, batchTargetType).slice(0, 5000);
     return {
       rawLines: nonEmptyLines,
       validItems: valid.length,
       skipped: Math.max(0, nonEmptyLines - valid.length),
+      items: valid,
     };
   }, [rawBatchText, batchTargetType]);
+
+  const activePresetInfo =
+    LABEL_SHEET_PRESETS.find((p) => p.id === labelPreset) || LABEL_SHEET_PRESETS[1];
+  const effectiveLabelCount =
+    generatedItems.length > 0 ? generatedItems.length : liveCounts.validItems;
+  const estimatedPages =
+    effectiveLabelCount > 0 ? Math.ceil(effectiveLabelCount / activePresetInfo.perPage) : 0;
+
+  const handleOpenLabelSheet = () => {
+    setSheetError(null);
+    let printableItems: PrintableLabelItem[] = [];
+
+    if (generatedItems.length > 0) {
+      printableItems = generatedItems.map((item) => ({
+        label: item.label || item.name,
+        svgData: item.svgData,
+        sublabel: item.payload !== item.label ? item.payload : undefined,
+      }));
+    } else if (liveCounts.items.length > 0) {
+      for (const rawItem of liveCounts.items) {
+        try {
+          const payload = buildBatchItemPayload(rawItem, batchTargetType);
+          const svgData = generateQrSvgString(payload, {
+            color: '#0C0C0C',
+            background: '#FFFFFF',
+            margin: 2,
+          });
+          printableItems.push({
+            label: rawItem,
+            svgData,
+            sublabel: payload !== rawItem ? payload : undefined,
+          });
+        } catch {
+          // Ignora itens que excedam o limite da Versão 20 do QR Code
+        }
+      }
+    }
+
+    if (printableItems.length === 0) {
+      setSheetError(
+        'Nenhum QR Code disponível para montar a folha. Gere um lote ou cole sua lista acima.'
+      );
+      return;
+    }
+
+    const ok = openPrintableLabelSheet(printableItems, labelPreset, {
+      showCutBorders,
+      showCaption,
+      title: `Etiquetas A4 · ${activeTabInfo?.label || 'Lote'} (${activePresetInfo.name})`,
+    });
+
+    if (!ok) {
+      setSheetError(
+        'Não foi possível abrir a folha de impressão. Verifique se há códigos válidos no lote.'
+      );
+    }
+  };
 
   const handleDownloadSampleCsv = () => {
     const content = '\uFEFF' + sampleInfo.lines.join('\r\n') + '\r\n';
@@ -256,6 +350,138 @@ export const BatchView: React.FC<BatchViewProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Passo 4: Imprimir Folha de Etiquetas Adesivas A4 Multi-Página */}
+      <section
+        aria-labelledby="batch_label_sheet_heading"
+        className="brutal-card p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-[var(--border-col)] pb-3">
+          <div>
+            <h2
+              id="batch_label_sheet_heading"
+              className="font-display text-base sm:text-lg uppercase flex items-center gap-2"
+            >
+              <Tags className="w-5 h-5 shrink-0" aria-hidden="true" />
+              03. Imprimir Folha de Etiquetas Adesivas A4
+            </h2>
+            <p className="text-xs text-[var(--fg-muted)] mt-1 leading-relaxed">
+              Monte folhas A4 multi-página em escala real 100% compatíveis com papel adesivo
+              Pimaco, etiquetas de patrimônio, estoque ou identificação de mesas.
+            </p>
+          </div>
+          <span className="font-mono-tabular text-[11px] font-bold uppercase px-2.5 py-1 bg-[var(--surface-2)] border-2 border-[var(--border-col)] shrink-0">
+            {generatedItems.length > 0
+              ? `Lote Gerado: ${generatedItems.length} ${generatedItems.length === 1 ? 'QR' : 'QRs'}`
+              : liveCounts.validItems > 0
+                ? `Lista Acima: ${liveCounts.validItems} ${liveCounts.validItems === 1 ? 'item' : 'itens'}`
+                : 'Aguardando itens'}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <span className="block font-mono-tabular text-xs font-bold uppercase">
+            Formato da Folha Adesiva A4
+          </span>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+            role="group"
+            aria-label="Selecionar formato da folha de etiquetas A4"
+          >
+            {LABEL_SHEET_PRESETS.map((preset) => {
+              const isSelected = labelPreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setLabelPreset(preset.id)}
+                  className={`brutal-btn min-h-[44px] p-3 text-left flex flex-col justify-between gap-1 ${
+                    isSelected
+                      ? 'bg-[#FACC15] text-[#0C0C0C]'
+                      : 'bg-[var(--surface)] text-[var(--fg)]'
+                  }`}
+                >
+                  <span className="font-mono-tabular text-xs font-extrabold uppercase">
+                    {preset.name}
+                  </span>
+                  <span
+                    className={`text-[11px] leading-snug ${
+                      isSelected ? 'text-[#27272A]' : 'text-[var(--fg-muted)]'
+                    }`}
+                  >
+                    {preset.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 pt-1">
+          <label
+            htmlFor="batch_labels_borders"
+            className="flex items-center gap-2.5 cursor-pointer min-h-[44px] text-xs font-mono-tabular font-bold uppercase"
+          >
+            <input
+              id="batch_labels_borders"
+              type="checkbox"
+              checked={showCutBorders}
+              onChange={(e) => setShowCutBorders(e.target.checked)}
+              className="w-5 h-5 accent-[#25D366] shrink-0"
+            />
+            Exibir bordas pontilhadas de corte
+          </label>
+
+          <label
+            htmlFor="batch_labels_caption"
+            className="flex items-center gap-2.5 cursor-pointer min-h-[44px] text-xs font-mono-tabular font-bold uppercase"
+          >
+            <input
+              id="batch_labels_caption"
+              type="checkbox"
+              checked={showCaption}
+              onChange={(e) => setShowCaption(e.target.checked)}
+              className="w-5 h-5 accent-[#25D366] shrink-0"
+            />
+            Exibir legenda ao lado do QR
+          </label>
+        </div>
+
+        {sheetError && (
+          <p
+            role="alert"
+            className="text-xs font-mono-tabular font-bold text-[var(--error)] bg-rose-500/10 border-2 border-[var(--error)] p-2.5"
+          >
+            {sheetError}
+          </p>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t-2 border-[var(--border-col)]">
+          <div className="text-xs font-mono-tabular text-[var(--fg-muted)]">
+            {effectiveLabelCount > 0 ? (
+              <>
+                <strong className="text-[var(--fg)]">{effectiveLabelCount}</strong>{' '}
+                {effectiveLabelCount === 1 ? 'etiqueta' : 'etiquetas'} ·{' '}
+                <strong className="text-[var(--fg)]">{estimatedPages}</strong>{' '}
+                {estimatedPages === 1 ? 'página A4' : 'páginas A4'} ({activePresetInfo.perPage}/pág)
+              </>
+            ) : (
+              'Gere um lote no Gerador ou cole itens acima para habilitar a impressão A4.'
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={effectiveLabelCount === 0}
+            onClick={handleOpenLabelSheet}
+            className="brutal-btn min-h-[44px] px-4 py-2.5 bg-[#FACC15] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-2"
+          >
+            <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
+            Abrir Folha A4 Multi-Página ({activePresetInfo.id.replace('x', '×')})
+          </button>
+        </div>
+      </section>
     </div>
   );
 };

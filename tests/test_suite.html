@@ -360,6 +360,91 @@
                     recordTest(21, 'Hardening & UX v4.0', 'Verificação de CSP, sanitizeSvg e controles v4.0', false, e.message);
                 }
 
+                // Teste 22: Motor ISO/IEC 18004 Multi-Modo Automático (Numeric / Alphanumeric / Byte) & Regra 10:1
+                try {
+                    const qrNum = win.makeQR('123456789012345678901234567890', 'M');
+                    const qrAlpha = win.makeQR('HTTPS://QRPRO.STUDIO/PIX-2026', 'M');
+                    const qrByte = win.makeQR('https://qrpro.studio/olá-mundo', 'M');
+                    const calc = win.getRecommendedPrintSizeCm(qrAlpha.version, 1);
+                    const modesOk = qrNum.encodingMode === 'numeric'
+                        && qrAlpha.encodingMode === 'alphanumeric'
+                        && qrByte.encodingMode === 'byte'
+                        && win.validateQrMatrixIntegrity(qrNum).valid
+                        && win.validateQrMatrixIntegrity(qrAlpha).valid
+                        && calc.minCm >= 2 && calc.idealCm > calc.minCm && calc.moduleMm > 0;
+                    recordTest(22, 'Motor Multi-Modo ISO 18004', 'Auto-seleção Numeric / Alphanumeric / Byte UTF-8 e Calculadora 10:1', Boolean(modesOk), `Num=v${qrNum.version}(${qrNum.encodingMode}) | Alpha=v${qrAlpha.version}(${qrAlpha.encodingMode}) | Byte=v${qrByte.version}(${qrByte.encodingMode}) | 1m=${calc.minCm}cm`);
+                } catch(e) {
+                    recordTest(22, 'Motor Multi-Modo ISO 18004', 'Auto-seleção Numeric / Alphanumeric / Byte', false, e.message);
+                }
+
+                // Teste 23: Novos Protocolos v4.2 (Redes Sociais, Avaliação Google, Campanha UTM) & Detecção Reversa
+                try {
+                    const socialUrl = win.buildSocialUrl('instagram', '@qrpro.studio');
+                    const reviewUrl = win.buildGoogleReviewUrl('ChIJN1t_tDeuEmsRUsoyG83frY4');
+                    const utmUrl = win.buildUtmUrl({ url: 'qrpro.studio/oferta', source: 'balcao', medium: 'qrcode', campaign: 'v42' });
+                    const dSocial = win.detectPayloadType(socialUrl);
+                    const dReview = win.detectPayloadType(reviewUrl);
+                    const dUtm = win.detectPayloadType(utmUrl);
+                    const blockedSocial = win.buildSocialUrl('custom', 'javascript:alert(1)');
+                    const okProto = socialUrl === 'https://instagram.com/qrpro.studio'
+                        && reviewUrl.includes('search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4')
+                        && utmUrl.includes('utm_source=balcao') && utmUrl.includes('utm_medium=qrcode')
+                        && dSocial === 'social' && dReview === 'review' && dUtm === 'utm'
+                        && blockedSocial === ''
+                        && Object.keys(win.Types).length === 14;
+                    recordTest(23, 'Protocolos v4.2 (14 tipos)', 'Builders e detecção reversa de social, review e utm com bloqueio XSS', Boolean(okProto), `14 protocolos ativos | social=${dSocial} | review=${dReview} | utm=${dUtm}`);
+                } catch(e) {
+                    recordTest(23, 'Protocolos v4.2 (14 tipos)', 'Builders social/review/utm', false, e.message);
+                }
+
+                // Teste 24: Estilização SVG Avançada (Gradiente Linear, eyeColor, diamond, classy) + Cartão Verso
+                try {
+                    const qrM = win.makeQR('QRPRO-V42', 'M');
+                    const svgDiamond = win.renderCustomSvg(qrM, {
+                        color: '#1E3A8A', background: '#FFFFFF',
+                        moduleStyle: 'diamond', eyeStyle: 'rounded',
+                        eyeColor: '#D97706', gradientEnabled: true, gradientColor2: '#059669', gradientAngle: 45
+                    });
+                    const svgClassy = win.renderCustomSvg(qrM, {
+                        color: '#0C0C0C', background: '#FFFFFF', moduleStyle: 'classy', eyeStyle: 'circle'
+                    });
+                    const sanitizedGrad = win.sanitizeSvg(svgDiamond);
+                    const backSvg = win.renderBusinessCardBackSvg({
+                        fullName: 'Ramon Cavalcanti', company: 'QR PRO Studio', tagline: 'Engenharia QR 300 DPI', cardTheme: 'executive-dark', qrTarget: 'pix'
+                    }, svgClassy, true);
+                    const styleOk = svgDiamond.includes('<linearGradient') && svgDiamond.includes('stop-color="#059669"')
+                        && svgDiamond.includes('fill="#D97706"') && sanitizedGrad.includes('<linearGradient')
+                        && svgClassy.includes('A 4.2 4.2')
+                        && backSvg.includes('viewBox="0 0 1135 663"') && backSvg.includes('PAGUE COM PIX');
+                    recordTest(24, 'SVG Avançado & Verso 300 DPI', 'Gradiente linear, eyeColor, módulos diamond/classy sanitizados e Verso do Cartão', Boolean(styleOk), 'Gradiente + eyeColor + diamond/classy + Verso 1135x663 verificados');
+                } catch(e) {
+                    recordTest(24, 'SVG Avançado & Verso 300 DPI', 'Gradiente, eyeColor, diamond/classy e Verso', false, e.message);
+                }
+
+                // Teste 25: Validação Estrita de Importação de Backup JSON & Controles v4.2 (Kits / Etiquetas A4 / Import)
+                try {
+                    const validJson = JSON.stringify([
+                        { id: 'b1', type: 'pix', source: 'gen', label: 'PIX Loja', payload: '000201PIX', timestamp: 1764000000000, pinned: true },
+                        { id: 'b2', type: 'invalid_type', source: 'scan', label: 'Site', payload: 'https://instagram.com/qrpro', timestamp: 1764000001000 }
+                    ]);
+                    const resOk = win.validateHistoryImportJson(validJson);
+                    const resBad = win.validateHistoryImportJson('{"not":"an-array"}');
+                    const resBroken = win.validateHistoryImportJson('{malformed');
+                    const hasV42Dom = Boolean(
+                        doc.getElementById('businessKitsBar') &&
+                        doc.getElementById('printSizeCalcWrap') &&
+                        doc.getElementById('printBatchLabelsA4Btn') &&
+                        doc.getElementById('cardSideBackBtn') &&
+                        doc.getElementById('importHistoryJsonBtn') &&
+                        doc.getElementById('gradientEnabledToggle')
+                    );
+                    const okBackup = resOk.valid && resOk.items.length === 2 && resOk.items[1].type === 'social'
+                        && !resBad.valid && !resBroken.valid && hasV42Dom;
+                    recordTest(25, 'Backup JSON & Controles v4.2', 'validateHistoryImportJson (válido/inválido/malformado) + UI Kits/10:1/Etiquetas A4/Verso', Boolean(okBackup), `Importação validada (${resOk.items.length} itens, fallback tipo=${resOk.items[1]?.type}) + controles v4.2 OK`);
+                } catch(e) {
+                    recordTest(25, 'Backup JSON & Controles v4.2', 'Validação de backup JSON e controles v4.2', false, e.message);
+                }
+
             } catch(err) {
                 recordTest(0, 'Execução Global', 'Erro ao instanciar iframe de testes', false, err.message);
             }

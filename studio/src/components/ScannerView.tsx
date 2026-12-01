@@ -81,6 +81,9 @@ const PROTOCOL_DISPLAY_LABELS: Record<QRProtocolType, string> = {
   tel: 'Ligação Telefônica',
   geo: 'Localização Geográfica (GPS)',
   text: 'Texto Livre / Código',
+  social: 'Perfil em Rede Social',
+  review: 'Avaliação no Google',
+  utm: 'Link de Campanha (UTM)',
 };
 
 function isRestrictedOrInsecureContext(): boolean {
@@ -93,7 +96,15 @@ function isRestrictedOrInsecureContext(): boolean {
 }
 
 function getSafeOpenHref(payload: string, type: QRProtocolType): string | null {
-  if (type !== 'url' && type !== 'whatsapp') return null;
+  if (
+    type !== 'url' &&
+    type !== 'whatsapp' &&
+    type !== 'social' &&
+    type !== 'review' &&
+    type !== 'utm'
+  ) {
+    return null;
+  }
   const trimmed = (payload || '').trim();
   if (!trimmed || !isSafeUrlScheme(trimmed)) return null;
   const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(trimmed)
@@ -1372,6 +1383,12 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     aria-label={
                       scannedResult.type === 'whatsapp'
                         ? 'Abrir conversa do WhatsApp em nova aba'
+                        : scannedResult.type === 'social'
+                        ? 'Abrir perfil de rede social em nova aba'
+                        : scannedResult.type === 'review'
+                        ? 'Abrir página de avaliação no Google em nova aba'
+                        : scannedResult.type === 'utm'
+                        ? 'Abrir link da campanha UTM em nova aba'
                         : 'Abrir link verificado em nova aba'
                     }
                     className={`brutal-btn min-h-[44px] min-w-[44px] px-4 py-2.5 text-xs font-bold uppercase flex items-center gap-2 ${
@@ -1381,10 +1398,16 @@ export const ScannerView: React.FC<ScannerViewProps> = ({
                     }`}
                   >
                     <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    {scannedResult.type === 'whatsapp'
-                      ? 'Abrir WhatsApp'
-                      : scannedResult.security.riskLevel === 'caution'
+                    {scannedResult.security.riskLevel === 'caution'
                       ? 'Abrir Link (Com Cautela)'
+                      : scannedResult.type === 'whatsapp'
+                      ? 'Abrir WhatsApp'
+                      : scannedResult.type === 'social'
+                      ? 'Abrir Rede Social'
+                      : scannedResult.type === 'review'
+                      ? 'Abrir Avaliação Google'
+                      : scannedResult.type === 'utm'
+                      ? 'Abrir Link da Campanha'
                       : 'Abrir Link'}
                   </a>
                 )}

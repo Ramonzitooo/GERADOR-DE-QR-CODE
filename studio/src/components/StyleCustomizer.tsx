@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Upload, Trash2, RotateCcw, ArrowLeftRight } from 'lucide-react';
+import { Upload, Trash2, RotateCcw, ArrowLeftRight, X } from 'lucide-react';
 import {
   ErrorCorrectionLevel,
   ModuleStyle,
@@ -68,6 +68,14 @@ export interface StyleCustomizerProps {
   setBgColor: (v: string) => void;
   transparentBg: boolean;
   setTransparentBg: (v: boolean) => void;
+  eyeColor: string;
+  setEyeColor: (v: string) => void;
+  gradientEnabled: boolean;
+  setGradientEnabled: (v: boolean) => void;
+  gradientColor2: string;
+  setGradientColor2: (v: string) => void;
+  gradientAngle: number;
+  setGradientAngle: (v: number) => void;
   moduleStyle: ModuleStyle;
   setModuleStyle: (v: ModuleStyle) => void;
   eyeStyle: EyeStyle;
@@ -97,6 +105,14 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
   setBgColor,
   transparentBg,
   setTransparentBg,
+  eyeColor,
+  setEyeColor,
+  gradientEnabled,
+  setGradientEnabled,
+  gradientColor2,
+  setGradientColor2,
+  gradientAngle,
+  setGradientAngle,
   moduleStyle,
   setModuleStyle,
   eyeStyle,
@@ -162,6 +178,8 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
                 setModuleStyle(p.moduleStyle);
                 setEyeStyle(p.eyeStyle);
                 setTransparentBg(false);
+                setGradientEnabled(false);
+                setEyeColor('');
               }}
               className="brutal-btn min-h-[44px] px-2.5 py-2 bg-[var(--surface)] text-xs font-bold flex items-center gap-2"
             >
@@ -176,17 +194,23 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
       </div>
 
       {/* Módulos e Olhos */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="space-y-4">
         <div>
           <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
             Formato dos Quadrados Internos
           </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Formato dos quadrados internos">
+          <div
+            className="grid grid-cols-2 sm:grid-cols-5 gap-1.5"
+            role="group"
+            aria-label="Formato dos quadrados internos"
+          >
             {(
               [
                 { id: 'square', label: 'Quadrado' },
                 { id: 'rounded', label: 'Arredondado' },
                 { id: 'dots', label: 'Círculos' },
+                { id: 'diamond', label: 'Losango' },
+                { id: 'classy', label: 'Clássico' },
               ] as const
             ).map((m) => (
               <button
@@ -206,32 +230,69 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
           </div>
         </div>
 
-        <div>
-          <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
-            Cantos de Alinhamento (Olhos)
-          </span>
-          <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Cantos de alinhamento do QR Code">
-            {(
-              [
-                { id: 'square', label: 'Reto' },
-                { id: 'rounded', label: 'Curvo' },
-                { id: 'circle', label: 'Redondo' },
-              ] as const
-            ).map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                aria-pressed={eyeStyle === e.id}
-                onClick={() => setEyeStyle(e.id)}
-                className={`brutal-btn min-h-[44px] py-2 px-1.5 text-xs font-bold uppercase ${
-                  eyeStyle === e.id
-                    ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                    : 'bg-[var(--surface)]'
-                }`}
-              >
-                {e.label}
-              </button>
-            ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+          <div>
+            <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
+              Cantos de Alinhamento (Olhos)
+            </span>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Cantos de alinhamento do QR Code">
+              {(
+                [
+                  { id: 'square', label: 'Reto' },
+                  { id: 'rounded', label: 'Curvo' },
+                  { id: 'circle', label: 'Redondo' },
+                ] as const
+              ).map((e) => (
+                <button
+                  key={e.id}
+                  type="button"
+                  aria-pressed={eyeStyle === e.id}
+                  onClick={() => setEyeStyle(e.id)}
+                  className={`brutal-btn min-h-[44px] py-2 px-1.5 text-xs font-bold uppercase ${
+                    eyeStyle === e.id
+                      ? 'bg-[var(--accent)] text-[#0C0C0C]'
+                      : 'bg-[var(--surface)]'
+                  }`}
+                >
+                  {e.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
+              Cor Independente dos Olhos (Opcional)
+            </span>
+            <div className="flex items-center gap-2">
+              <div className="brutal-input px-2.5 py-1.5 flex items-center gap-2.5 flex-1 min-h-[44px]">
+                <input
+                  id="qr_eye_color"
+                  type="color"
+                  value={eyeColor || fgColor}
+                  onChange={(e) => setEyeColor(e.target.value)}
+                  aria-label="Cor independente dos olhos do QR Code"
+                  className="w-8 h-8 border border-[var(--border-col)] cursor-pointer bg-transparent shrink-0"
+                />
+                <label htmlFor="qr_eye_color" className="text-xs font-mono-tabular cursor-pointer truncate">
+                  <div className="font-bold uppercase">
+                    {eyeColor ? eyeColor.toUpperCase() : 'Igual ao código'}
+                  </div>
+                </label>
+              </div>
+              {eyeColor && (
+                <button
+                  type="button"
+                  onClick={() => setEyeColor('')}
+                  aria-label="Limpar cor independente dos olhos"
+                  title="Voltar olhos para a cor principal"
+                  className="brutal-btn min-h-[44px] min-w-[44px] px-2.5 py-2 bg-[var(--surface)] text-xs font-bold uppercase flex items-center justify-center gap-1 shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Limpar</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -272,6 +333,78 @@ export const StyleCustomizer: React.FC<StyleCustomizerProps> = ({
               <div className="text-[var(--fg-muted)]">Cor do Fundo</div>
             </label>
           </div>
+        </div>
+
+        {/* Gradiente Linear */}
+        <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] space-y-3">
+          <label
+            htmlFor="qr_gradient_enabled"
+            className="flex items-center justify-between gap-2 cursor-pointer min-h-[44px]"
+          >
+            <span className="flex items-center gap-2.5">
+              <input
+                id="qr_gradient_enabled"
+                type="checkbox"
+                checked={gradientEnabled}
+                onChange={(e) => setGradientEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#25D366]"
+              />
+              <span className="font-mono-tabular text-xs font-bold uppercase">
+                Ativar Gradiente Linear no Código
+              </span>
+            </span>
+            <span
+              className="w-12 h-4 border border-[var(--border-col)] shrink-0"
+              aria-hidden="true"
+              style={{
+                background: gradientEnabled
+                  ? `linear-gradient(${gradientAngle}deg, ${fgColor}, ${gradientColor2})`
+                  : fgColor,
+              }}
+            />
+          </label>
+
+          {gradientEnabled && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="brutal-input p-2 flex items-center gap-3 bg-[var(--surface)]">
+                <input
+                  id="qr_gradient_color2"
+                  type="color"
+                  value={gradientColor2}
+                  onChange={(e) => setGradientColor2(e.target.value)}
+                  aria-label="Segunda cor do gradiente linear"
+                  className="w-9 h-9 border border-[var(--border-col)] cursor-pointer bg-transparent shrink-0"
+                />
+                <label htmlFor="qr_gradient_color2" className="text-xs font-mono-tabular cursor-pointer">
+                  <div className="font-bold uppercase">{gradientColor2.toUpperCase()}</div>
+                  <div className="text-[var(--fg-muted)]">2ª Cor do Gradiente</div>
+                </label>
+              </div>
+
+              <div>
+                <span className="block font-mono-tabular text-[11px] font-bold uppercase mb-1">
+                  Ângulo do Gradiente
+                </span>
+                <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Ângulo do gradiente linear">
+                  {[0, 45, 90, 135].map((angle) => (
+                    <button
+                      key={angle}
+                      type="button"
+                      aria-pressed={gradientAngle === angle}
+                      onClick={() => setGradientAngle(angle)}
+                      className={`brutal-btn min-h-[44px] py-1.5 px-1 text-xs font-mono-tabular font-bold ${
+                        gradientAngle === angle
+                          ? 'bg-[var(--accent)] text-[#0C0C0C]'
+                          : 'bg-[var(--surface)]'
+                      }`}
+                    >
+                      {angle}°
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

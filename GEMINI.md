@@ -1,7 +1,7 @@
 # QR PRO — Especificação Técnica, Regras de Negócio e Design System (GEMINI.md)
 
-> **Documento Oficial de Engenharia, Regras de Negócio, Telas e Design System do QR PRO (v4.0+)**  
-> *Versão do Documento: 3.0 | Data: Novembro de 2026 | Arquitetura: 100% Client-Side / Dual Runtime (`src/` Vanilla PWA + `studio/` React 19) / Neo-Brutalist*
+> **Documento Oficial de Engenharia, Regras de Negócio, Telas e Design System do QR PRO (v4.2+)**  
+> *Versão do Documento: 3.2 | Data: Novembro de 2026 | Arquitetura: 100% Client-Side / Dual Runtime (`src/` Vanilla PWA + `studio/` React 19) / Neo-Brutalist*
 
 ---
 
@@ -24,8 +24,8 @@ O repositório mantém duas apresentações client-side sincronizadas sobre o me
 
 ## 2. Principais Recursos do Projeto
 
-### 2.1 Gerador Multiformato (11 Módulos Estruturados)
-O gerador oferece formulários dedicados para 11 categorias de payload:
+### 2.1 Gerador Multiformato (14 Módulos Estruturados) & Kits Prontos de Negócio
+O gerador oferece **Kits Prontos de Negócio 1-Clique** (*Placa PIX Balcão*, *Wi-Fi Clientes*, *Avalie no Google 5★*, *Instagram / Bio* e *WhatsApp Comercial*) e formulários dedicados para 14 categorias de payload:
 1. **WhatsApp**: Gera links `https://wa.me/NUMERO?text=MENSAGEM`, removendo caracteres não-numéricos e prefixando automaticamente o DDI `55` em números brasileiros de 10 ou 11 dígitos (`normalizeWhatsappNumber`).
 2. **URL / Deep Links**: Cria links web com prefixação automática de `https://` quando omitido e bloqueio de esquemas inseguros (`javascript:`, `data:`, `vbscript:`, `file:`, `about:`) via `isSafeUrlScheme`.
 3. **PIX (Banco Central do Brasil)**: Gera payload estático padrão BR Code / EMV® QR Code (`buildPix`) com cálculo do checksum polinomial **CRC16-CCITT (`0xFFFF`, polinômio `0x1021`)**, validação de chaves (CPF, CNPJ, E-mail, Telefone e Chave Aleatória EVP), valor em BRL, nome do recebedor (normalizado em ASCII até 25 caracteres), cidade (até 15 caracteres) e `txId` (até 25 caracteres alfanuméricos ou `***`).
@@ -37,20 +37,24 @@ O gerador oferece formulários dedicados para 11 categorias de payload:
 9. **Telefone**: Protocolo `tel:` para discagem direta.
 10. **Localização Geográfica (GPS)**: Formato `geo:latitude,longitude` para abertura em aplicativos de mapas.
 11. **Texto Livre**: Campo aberto para textos, códigos de série ou payloads customizados (até o limite da Versão 20 do QR Code).
+12. **Redes Sociais (`social`)**: Normaliza `@usuario` para URL oficial HTTPS do Instagram, LinkedIn, TikTok, YouTube, X ou link customizado seguro (`buildSocialUrl`).
+13. **Avaliação Google (`review`)**: Constrói links diretos de avaliação do Google Meu Negócio a partir de Place ID (`ChIJ...` → `https://search.google.com/local/writereview?placeid=...`) ou URL `g.page/r/` (`buildGoogleReviewUrl`).
+14. **Campanha UTM (`utm`)**: Adiciona parâmetros rastreáveis `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term` a URLs seguras (`buildUtmUrl`).
 
-### 2.2 Studio de Cartões de Visita Executivos (90×50mm @ 300 DPI — Modo `[02] CARTÕES`)
-O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão gráfica (`renderBusinessCardSvg`):
+### 2.2 Studio de Cartões de Visita Executivos Frente & Verso (90×50mm @ 300 DPI — Modo `[02] CARTÕES`)
+O modo `[02] CARTÕES` renderiza cartões de visita **Frente (`renderBusinessCardSvg`) e Verso (`renderBusinessCardBackSvg`)** prontos para pré-impressão gráfica:
 - **Dimensões e Sangria Técnica**: Escala 90×50mm (`1063×591px` @ 300 DPI) ou com sangria técnica de 3mm por lado (`1135×663px` @ 300 DPI) e marcas de corte vetoriais opcionais (`includeCropMarks`).
+- **Verso Dedicado (Dupla Face)**: Identidade visual do mesmo tema, marca/empresa em destaque, `tagline` opcional, QR Code centralizado e faixa CTA.
 - **4 Temas Predefinidos (`CARD_THEMES`)**:
   - `brutalist-light`: Fundo marfim (`#F4F4EF`), texto e bordas pretas (`#0C0C0C`) e acento verde (`#25D366`).
   - `executive-dark`: Fundo escuro (`#0E0E11`), borda `#27272A`, texto claro (`#F4F4EF`) e acento verde-água (`#32BCAD`).
   - `industrial-yellow`: Fundo amarelo industrial (`#FACC15`) com texto, bordas e acentos em preto (`#0C0C0C`).
   - `emerald-studio`: Fundo esmeralda (`#064E3B`), texto claro (`#ECFDF5`) e acento `#34D399`.
-- **Seletor de Alvo do QR Code (`qrTarget`)**: Alterna entre vCard 4.0 completo e link direto de WhatsApp.
+- **Seletor de Alvo do QR Code (`qrTarget`)**: Alterna entre **vCard 4.0**, **WhatsApp**, **Website** e **PIX** (`pixKey` opcional).
 - **Gestão de Equipes Multi-Contatos**: Suporte a múltiplos contatos em memória, alternância por chips na interface, **Duplicar Contato** em 1 clique, download de **Modelo `.CSV`** e importação em massa via CSV/TXT (`Nome; Cargo; Empresa; Telefone; Email; Website`).
 - **Exportação Multiformato & Impressão A4**:
-  - Vetorial (`.svg`) e rasterizada a 300 DPI (`.png` via `renderCardPngBlob`).
-  - **Folha A4 para Corte (10 cartões 90×50mm)**: Grade 2×5 em escala real 100% pronta para impressão local (10 cópias do cartão ativo ou distribuição da equipe).
+  - Vetorial (`.svg`) e rasterizada a 300 DPI (`.png` via `renderCardPngBlob`) para Frente ou Verso.
+  - **Folha A4 para Corte (10 cartões 90×50mm)**: Grade 2×5 em escala real 100% pronta para impressão local (Frente ou Verso, 10 cópias do cartão ativo ou distribuição da equipe).
   - Download assíncrono em lote de toda a equipe em arquivo compactado ZIP (`cartoes_equipe_300dpi.zip` via `JSZip`).
 - **Atalho do Formulário vCard**: Botão *"Montar Cartão de Visita 90×50mm com este Contato"* (`prefillCardFromContact`) e download direto **`.VCF`** no formulário vCard (e **`.ICS`** no formulário Evento).
 
@@ -66,16 +70,16 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
 
 ### 2.4 Histórico Local e Offline (Modo `[04] HISTÓRICO`)
 - Registro automático em `localStorage` (`qrpro_history_v1`, limite máximo de 100 itens em `HISTORY_MAX_ITEMS`) de códigos gerados (`source: 'gen'`) e escaneados (`source: 'scan'`), desativado automaticamente com banner visível quando o modo incógnito (`isIncognito()` / `#privacyToggle`) está ativo.
-- **Favoritos Fixados (`pinned`)**: Fixa códigos importantes no topo da lista e os protege contra descarte automático ao atingir 100 itens (com opção de preservá-los ao limpar o histórico).
-- Filtros completos por origem e protocolo (*Todos*, *Fixados*, *Gerados*, *Lidos*, *WhatsApp*, *PIX*, *Contato*, *Wi-Fi*, *Evento*, *Links*), além de busca textual em tempo real.
+- **Mini Estatísticas Locais & Favoritos Fixados (`pinned`)**: Exibe totais de Gerados, Lidos, Fixados e Top Protocolo; fixa códigos importantes no topo da lista protegendo-os contra descarte automático ao atingir 100 itens.
+- Filtros completos por origem e protocolo (*Todos*, *Fixados*, *Gerados*, *Lidos*, *WhatsApp*, *PIX*, *Contato*, *Wi-Fi*, *Evento*, *Links*, *Redes*, *Avaliação*, *UTM*), além de busca textual em tempo real.
 - Ações por item: Fixar/desafixar, cópia de conteúdo, download rápido de PNG (1200px), reabertura com autopreenchimento no Gerador e exclusão individual.
-- Exportação estruturada em **`.CSV`** (protegida contra CSV Formula Injection via `sanitizeCsvCell` / `formatHistoryCsv`) e **`.JSON`** (`exportHistoryJson`).
+- Exportação estruturada em **`.CSV`** (protegida contra CSV Formula Injection via `sanitizeCsvCell` / `formatHistoryCsv`), **`.JSON`** (`exportHistoryJson`) e **Importação/Restauração de Backup `.JSON`** validada por `validateHistoryImportJson` (mesclando sem duplicar por `(payload, source)` e preservando fixados).
 
-### 2.5 Geração em Lote (Modo `[05] LOTE`)
+### 2.5 Geração em Lote & Folhas de Etiquetas Adesivas A4 (Modo `[05] LOTE`)
 - **Entrada Rápida & Planilhas**: Caixa de texto direta com contador ao vivo de itens válidos, botão de preenchimento de exemplo, download de **Modelo `.CSV`** por protocolo e importação de arquivos `.csv`/`.txt` (limite de segurança de 2 MB por arquivo e teto de 5.000 linhas deduplicadas via `Set` em `parseBatchItemsFromText`).
 - Processamento fora da thread principal via **Web Worker dedicado** (`#qr-engine-core` em `src/qr-pro.html` com fallback chunked após timeout dinâmico) ou fatiamento assíncrono em chunks (`studio/src/App.tsx`).
 - Renderização preguiçosa da grade via `IntersectionObserver` quando o lote excede 50 itens (`renderBatchGrid`).
-- Download individual ou empacotamento em arquivo `.zip` (`handleDownloadAll`).
+- Download individual, empacotamento em arquivo `.zip` (`handleDownloadAll`) e **Impressão de Folha de Etiquetas Adesivas A4 multi-página** com 3 presets (`2×5 Grande`, `3×7 Pimaco`, `4×10 Patrimônio`) sem scripts inline.
 
 ### 2.6 Motor Gráfico, Compartilhamento e Placa de Balcão
 - **Exportação Vetorial (SVG) & Raster (PNG)**: Geração direta da árvore SVG (`renderCustomSvg` / `generateQrSvgString`) e rasterização em `<canvas>` 2D (`svgToPngBlob`) de 400px até 3600px.
@@ -84,10 +88,12 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
 
 ### 2.7 Personalização Visual e de Marca
 - **Presets de 1 Clique (`StylePresets`)**: 6 paletas predefinidas (Clássico, Minimal, Cyber, Industrial, PIX e WhatsApp), além de botões rápidos para **Inverter Cores** e **Restaurar Estilo Padrão**.
-- **Formatos de Módulos (`moduleStyle`)**: Quadrados (`square`), arredondados (`rounded`) e círculos (`dots`).
-- **Marcadores de Canto (`eyeStyle`)**: Quadrado (`square`), canto arredondado (`rounded`) e círculo (`circle`).
+- **Formatos de Módulos (`moduleStyle`)**: Quadrados (`square`), arredondados (`rounded`), círculos (`dots`), **Losango (`diamond`)** e **Clássico Suave (`classy`)**.
+- **Marcadores de Canto (`eyeStyle`) & Cor Independente (`eyeColor`)**: Quadrado (`square`), canto arredondado (`rounded`) e círculo (`circle`), com opção de cor independente para os 3 olhos.
+- **Gradiente Linear (`gradientEnabled`, `gradientColor2`, `gradientAngle`)**: Gradiente vetorial `userSpaceOnUse` em ângulos `0°`, `45°`, `90°` e `135°` com cálculo WCAG baseado na pior taxa de contraste entre as duas cores.
 - **Logotipo Central (`logoDataUrl`)**: Upload de imagem (PNG, JPG, WEBP ou SVG sanitizado, até 2 MB) dimensionada a 18% da área do QR Code (`logoDim = qrUnits * 0.18`, `badgeDim = logoDim * 1.18`), limpando os módulos subjacentes e forçando nível de correção de erro `H`.
 - **Moldura com Call To Action (`frameStyle` & `frameText`)**: Molduras externas (`none`, `badge-bottom`, `badge-top`, `brutalist-card`, `minimal-card`) com texto CTA escapado (até 32 caracteres).
+- **Calculadora de Distância de Impressão (Regra 10:1)**: Calcula em tempo real o tamanho físico mínimo e ideal em centímetros (`getRecommendedPrintSizeCm`) para Mesa 30cm, Balcão 1m, Vitrine 3m e Banner 5m conforme a densidade da versão ISO.
 
 ### 2.8 Suporte PWA (Progressive Web App)
 - [`manifest.webmanifest`](./manifest.webmanifest) e [`studio/public/manifest.webmanifest`](./studio/public/manifest.webmanifest) configurados com `display: standalone` e ícones vetoriais.
@@ -140,9 +146,9 @@ O modo `[02] CARTÕES` renderiza cartões de visita prontos para pré-impressão
    - O scanner verifica `window.isSecureContext` e protocolos restritos (`file:` e `content:`). Quando bloqueado, exibe o card de diagnóstico (`#scannerNoticeCard`) e destaca o botão de câmera nativa (`#scannerSnapPhotoBtn` com `capture="environment"`).
 
 ### 3.3 Integridade Óptica e Correção de Erros (ISO/IEC 18004)
-1. **Motor Reed-Solomon e Limite de Versão**:
-   - O motor `makeQR` codifica payloads em modo Byte UTF-8 das versões **1 a 20** (`size = version * 4 + 17`, de 21×21 a 97×97 módulos), posicionando padrões localizadores (finders), separadores, padrões de alinhamento, timing patterns, dark module em `(size - 8, 8)`, informações de versão BCH (para `version >= 7`) e selecionando a máscara (`0..7`) de menor penalidade.
-   - A função `validateQrMatrixIntegrity` verifica estruturalmente a matriz gerada antes da exportação.
+1. **Motor Reed-Solomon Multi-Modo e Limite de Versão**:
+   - O motor `makeQR` detecta automaticamente o modo mais compacto conforme ISO/IEC 18004 — **Numérico (`0b0001`)**, **Alfanumérico (`0b0010`)** ou **Byte UTF-8 (`0b0100`)** — retornando `encodingMode` nas versões **1 a 20** (`size = version * 4 + 17`, de 21×21 a 97×97 módulos), posicionando padrões localizadores (finders), separadores, padrões de alinhamento, timing patterns, dark module em `(size - 8, 8)`, informações de versão BCH (para `version >= 7`) e selecionando a máscara (`0..7`) de menor penalidade.
+   - A função `validateQrMatrixIntegrity` verifica estruturalmente a matriz gerada antes da exportação, e `getRecommendedPrintSizeCm` calcula o tamanho físico mínimo de impressão pela regra 10:1 ajustada à densidade da versão.
 2. **Seleção de Nível ECC (`ErrorCorrectionLevel`)**:
    - **Nível L (~7%)**, **Nível M (~15% - Padrão)**, **Nível Q (~25%)** e **Nível H (~30%)**.
    - **Elevação Automática para Nível H**: Quando `logoDataUrl` está presente, tanto `generateLocalSvg` / `initWebWorker` (`src/qr-pro.html`) quanto `generateQrSvgString` (`studio/src/utils/qrEngine.ts`) forçam automaticamente `ecl = 'H'` e limpam os módulos não-estruturais sob o emblema central (`badgeDim`).

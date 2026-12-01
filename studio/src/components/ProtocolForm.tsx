@@ -17,8 +17,17 @@ import {
   FileText,
   Download,
   Eraser,
+  AtSign,
+  Star,
+  Megaphone,
 } from 'lucide-react';
-import { QRProtocolType } from '../utils/qrProtocols';
+import {
+  QRProtocolType,
+  SocialPlatform,
+  buildSocialUrl,
+  buildGoogleReviewUrl,
+  buildUtmUrl,
+} from '../utils/qrProtocols';
 
 export interface ProtocolTabInfo {
   id: QRProtocolType;
@@ -34,6 +43,9 @@ export const PROTOCOL_TABS: ProtocolTabInfo[] = [
   { id: 'pix', label: 'PIX', accent: '#32BCAD', batch: false, icon: Landmark },
   { id: 'vcard', label: 'Contato', accent: '#A78BFA', batch: false, icon: UserSquare2 },
   { id: 'wifi', label: 'Wi-Fi', accent: '#FACC15', batch: false, icon: Wifi },
+  { id: 'social', label: 'Redes Sociais', accent: '#EC4899', batch: false, icon: AtSign },
+  { id: 'review', label: 'Avaliação Google', accent: '#F59E0B', batch: false, icon: Star },
+  { id: 'utm', label: 'Campanha UTM', accent: '#8B5CF6', batch: false, icon: Megaphone },
   { id: 'event', label: 'Evento', accent: '#F43F5E', batch: false, icon: Calendar },
   { id: 'email', label: 'E-mail', accent: '#FB923C', batch: true, icon: Mail },
   { id: 'sms', label: 'SMS', accent: '#F472B6', batch: true, icon: MessageCircle },
@@ -41,6 +53,22 @@ export const PROTOCOL_TABS: ProtocolTabInfo[] = [
   { id: 'geo', label: 'Local / Mapa', accent: '#34D399', batch: false, icon: MapPin },
   { id: 'text', label: 'Texto Livre', accent: '#94A3B8', batch: true, icon: FileText },
 ];
+
+const SOCIAL_PLATFORMS: {
+  id: SocialPlatform;
+  label: string;
+  placeholder: string;
+}[] = [
+  { id: 'instagram', label: 'Instagram', placeholder: '@suaempresa ou link completo' },
+  { id: 'linkedin', label: 'LinkedIn', placeholder: 'in/seuperfil ou company/suaempresa' },
+  { id: 'tiktok', label: 'TikTok', placeholder: '@suaempresa' },
+  { id: 'youtube', label: 'YouTube', placeholder: '@seucanal ou channel/...' },
+  { id: 'x', label: 'X (Twitter)', placeholder: '@suaempresa' },
+  { id: 'custom', label: 'Link', placeholder: 'https://linktr.ee/suaempresa' },
+];
+
+const UTM_SOURCE_PRESETS = ['flyer', 'balcao', 'evento', 'cartao', 'embalagem', 'vitrine'];
+const UTM_MEDIUM_PRESETS = ['qrcode', 'impresso', 'placa', 'adesivo'];
 
 export interface ProtocolFormProps {
   currentType: QRProtocolType;
@@ -879,6 +907,253 @@ export const ProtocolForm: React.FC<ProtocolFormProps> = ({
           </p>
         </div>
       )}
+
+      {currentType === 'social' && (() => {
+        const platform = (fields.social_platform as SocialPlatform) || 'instagram';
+        const currentPlatformInfo =
+          SOCIAL_PLATFORMS.find((p) => p.id === platform) || SOCIAL_PLATFORMS[0];
+        const previewSocial = buildSocialUrl(platform, fields.social_handle || '');
+        return (
+          <div className="space-y-4">
+            <div>
+              <span className="block font-mono-tabular text-xs font-bold uppercase mb-1.5">
+                Escolha a Rede Social
+              </span>
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 gap-1.5"
+                role="group"
+                aria-label="Plataforma de rede social"
+              >
+                {SOCIAL_PLATFORMS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={platform === p.id}
+                    onClick={() => setField('social_platform', p.id)}
+                    className={`brutal-btn min-h-[44px] py-2 px-2.5 text-xs font-bold uppercase ${
+                      platform === p.id
+                        ? 'bg-[var(--accent)] text-[#0C0C0C]'
+                        : 'bg-[var(--surface)]'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="social_handle"
+                className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+              >
+                {platform === 'custom' ? 'Link da Bio ou Rede Social' : 'Nome de Usuário (@) ou URL'}
+              </label>
+              <input
+                id="social_handle"
+                type="text"
+                value={fields.social_handle || ''}
+                onChange={(e) => setField('social_handle', e.target.value)}
+                placeholder={currentPlatformInfo.placeholder}
+                className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+              />
+              <p className="text-xs text-[var(--fg-muted)] mt-1 leading-relaxed">
+                Digite apenas o <strong>@usuario</strong> (montamos o link oficial HTTPS automaticamente)
+                ou cole o endereço completo do perfil.
+              </p>
+            </div>
+
+            {previewSocial && (
+              <div className="p-2.5 bg-[var(--surface-2)] border border-[var(--border-col)] text-xs font-mono-tabular break-all">
+                <span className="font-bold uppercase text-[var(--fg-muted)] mr-1.5">
+                  Link gerado:
+                </span>
+                <span>{previewSocial}</span>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {currentType === 'review' && (() => {
+        const previewReview = buildGoogleReviewUrl(fields.review_input || '');
+        return (
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="review_input"
+                className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+              >
+                Link de Avaliação ou Place ID do Google
+              </label>
+              <input
+                id="review_input"
+                type="text"
+                value={fields.review_input || ''}
+                onChange={(e) => setField('review_input', e.target.value)}
+                placeholder="Ex.: https://g.page/r/SuaEmpresa/review ou ChIJ..."
+                className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+              />
+            </div>
+
+            <div className="p-3 bg-[var(--surface-2)] border border-[var(--border-col)] text-xs leading-relaxed space-y-1">
+              <div className="font-mono-tabular font-bold uppercase">
+                Onde copiar no Google Perfil da Empresa?
+              </div>
+              <p className="text-[var(--fg-muted)]">
+                1. Busque o nome do seu negócio logado no Google · 2. Clique em{' '}
+                <strong>Pedir avaliações</strong> · 3. Copie o link curto{' '}
+                <code>g.page/r/...</code> e cole acima (ou informe diretamente seu{' '}
+                <code>Place ID</code> começando com <code>ChIJ...</code>).
+              </p>
+            </div>
+
+            {previewReview && (
+              <div className="p-2.5 bg-[var(--surface-2)] border border-[var(--border-col)] text-xs font-mono-tabular break-all">
+                <span className="font-bold uppercase text-[var(--fg-muted)] mr-1.5">
+                  Destino:
+                </span>
+                <span>{previewReview}</span>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {currentType === 'utm' && (() => {
+        const previewUtm = buildUtmUrl({
+          url: fields.utm_url || '',
+          source: fields.utm_source || '',
+          medium: fields.utm_medium || '',
+          campaign: fields.utm_campaign || '',
+          content: fields.utm_content || '',
+        });
+        return (
+          <div className="space-y-4">
+            <div>
+              <label
+                htmlFor="utm_url"
+                className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+              >
+                URL de Destino da Campanha
+              </label>
+              <input
+                id="utm_url"
+                type="text"
+                value={fields.utm_url || ''}
+                onChange={(e) => setField('utm_url', e.target.value)}
+                placeholder="Ex.: https://suaempresa.com.br/promocao"
+                className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="utm_source"
+                  className="block font-mono-tabular text-xs font-bold uppercase"
+                >
+                  Origem (utm_source)
+                </label>
+                <input
+                  id="utm_source"
+                  type="text"
+                  value={fields.utm_source || ''}
+                  onChange={(e) => setField('utm_source', e.target.value)}
+                  placeholder="Ex.: flyer, balcao, evento"
+                  className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {UTM_SOURCE_PRESETS.map((src) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => setField('utm_source', src)}
+                      className="min-h-[44px] px-2.5 py-1.5 text-[11px] font-mono-tabular font-bold bg-[var(--surface-2)] border border-[var(--border-col)] hover:bg-[var(--accent)] hover:text-[#0C0C0C]"
+                    >
+                      {src}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="utm_medium"
+                  className="block font-mono-tabular text-xs font-bold uppercase"
+                >
+                  Meio (utm_medium)
+                </label>
+                <input
+                  id="utm_medium"
+                  type="text"
+                  value={fields.utm_medium || ''}
+                  onChange={(e) => setField('utm_medium', e.target.value)}
+                  placeholder="Ex.: qrcode, impresso"
+                  className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {UTM_MEDIUM_PRESETS.map((med) => (
+                    <button
+                      key={med}
+                      type="button"
+                      onClick={() => setField('utm_medium', med)}
+                      className="min-h-[44px] px-2.5 py-1.5 text-[11px] font-mono-tabular font-bold bg-[var(--surface-2)] border border-[var(--border-col)] hover:bg-[var(--accent)] hover:text-[#0C0C0C]"
+                    >
+                      {med}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="utm_campaign"
+                  className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+                >
+                  Campanha (utm_campaign)
+                </label>
+                <input
+                  id="utm_campaign"
+                  type="text"
+                  value={fields.utm_campaign || ''}
+                  onChange={(e) => setField('utm_campaign', e.target.value)}
+                  placeholder="Ex.: lancamento_verao_2026"
+                  className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="utm_content"
+                  className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+                >
+                  Variação / Peça (utm_content · Opcional)
+                </label>
+                <input
+                  id="utm_content"
+                  type="text"
+                  value={fields.utm_content || ''}
+                  onChange={(e) => setField('utm_content', e.target.value)}
+                  placeholder="Ex.: placa_caixa_01"
+                  className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+                />
+              </div>
+            </div>
+
+            {previewUtm && (
+              <div className="p-2.5 bg-[var(--surface-2)] border border-[var(--border-col)] text-xs font-mono-tabular break-all space-y-1">
+                <div className="font-bold uppercase text-[var(--fg-muted)]">
+                  Prévia do Link Rastreável (Google Analytics / GA4):
+                </div>
+                <div>{previewUtm}</div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {currentType === 'text' && (
         <div className="space-y-1.5">

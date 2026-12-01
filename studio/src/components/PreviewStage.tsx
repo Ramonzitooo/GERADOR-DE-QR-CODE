@@ -10,18 +10,44 @@ import {
   Printer,
   CheckCircle2,
   ScanSearch,
+  Ruler,
+  Cpu,
 } from 'lucide-react';
+import { QREncodingMode, getRecommendedPrintSizeCm } from '../utils/qrEngine';
 import { QRProtocolType } from '../utils/qrProtocols';
 import { verifyQrSvgReadability, OpticalReadabilityResult } from '../lib/exportUtils';
 
 export interface QrDensityIndicator {
   version: number;
   size: number;
+  encodingMode?: QREncodingMode;
   label: string;
   hint: string;
   fillPercent: number;
   tone: 'good' | 'balanced' | 'dense' | 'max';
 }
+
+const PRINT_DISTANCE_PRESETS: { meters: number; label: string }[] = [
+  { meters: 0.3, label: 'Mesa 30cm' },
+  { meters: 1, label: 'Balcão 1m' },
+  { meters: 3, label: 'Vitrine 3m' },
+  { meters: 5, label: 'Banner 5m' },
+];
+
+const ENCODING_MODE_BADGE: Record<QREncodingMode, { label: string; toneClass: string }> = {
+  numeric: {
+    label: 'Modo Numérico · Ultra-compacto',
+    toneClass: 'bg-emerald-200 dark:bg-emerald-950/70 text-[var(--fg)]',
+  },
+  alphanumeric: {
+    label: 'Modo Alfanumérico · -35% módulos',
+    toneClass: 'bg-cyan-200 dark:bg-cyan-950/70 text-[var(--fg)]',
+  },
+  byte: {
+    label: 'Modo UTF-8 · Completo',
+    toneClass: 'bg-[var(--surface-2)] text-[var(--fg)]',
+  },
+};
 
 export interface PreviewStageProps {
   currentType: QRProtocolType;
@@ -77,6 +103,7 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
   onDownloadAllZip,
 }) => {
   const [previewTab, setPreviewTab] = useState<'2d' | 'acrylic'>('2d');
+  const [printDistanceM, setPrintDistanceM] = useState<number>(1);
   const [isTestingOptical, setIsTestingOptical] = useState(false);
   const [opticalResult, setOpticalResult] = useState<OpticalReadabilityResult | null>(null);
 
@@ -192,32 +219,103 @@ export const PreviewStage: React.FC<PreviewStageProps> = ({
             </div>
           )}
 
-          {/* Indicador Discreto de Densidade / Capacidade do QR Code */}
-          {previewSvg && qrDensityInfo && !previewError && (
-            <div className="w-full max-w-[300px] bg-[var(--surface)] border border-[var(--border-col)] px-3 py-2 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 font-mono-tabular text-[11px]">
-                <span className="font-bold">{qrDensityInfo.label}</span>
-                <span className="text-[var(--fg-muted)] shrink-0">
-                  V{qrDensityInfo.version} · {qrDensityInfo.size}×{qrDensityInfo.size}
-                </span>
+          {/* Indicador de Densidade, Modo ISO 18004 e Calculadora de Impressão (Regra 10:1) */}
+          {previewSvg && qrDensityInfo && !previewError && (() => {
+            const modeKey: QREncodingMode = qrDensityInfo.encodingMode || 'byte';
+            const modeBadge = ENCODING_MODE_BADGE[modeKey] || ENCODING_MODE_BADGE.byte;
+            const printRec = getRecommendedPrintSizeCm(qrDensityInfo.version, printDistanceM);
+            return (
+              <div className="w-full max-w-[340px] space-y-2">
+                <div className="bg-[var(--surface)] border border-[var(--border-col)] px-3 py-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono-tabular text-[11px]">
+                    <span
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 border border-[var(--border-col)] font-bold ${modeBadge.toneClass}`}
+                    >
+                      <Cpu className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      {modeBadge.label}
+                    </span>
+                    <span className="text-[var(--fg-muted)] shrink-0 font-bold">
+                      V{qrDensityInfo.version} · {qrDensityInfo.size}×{qrDensityInfo.size}
+                    </span>
+                  </div>
+                  <div className="font-mono-tabular text-[11px] font-bold">
+                    {qrDensityInfo.label}
+                  </div>
+                  <div
+                    className="w-full h-1.5 bg-[var(--surface-2)] border border-[var(--border-col)] overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full transition-all duration-200"
+                      style={{
+                        width: `${qrDensityInfo.fillPercent}%`,
+                        backgroundColor: densityBarColor,
+                      }}
+                    />
+                  </div>
+                  <p className="text-[11px] text-[var(--fg-muted)] leading-snug">
+                    {qrDensityInfo.hint}
+                  </p>
+                </div>
+
+                {/* Calculadora de Distância de Impressão (Regra 10:1) */}
+                <div className="bg-[var(--surface)] border border-[var(--border-col)] px-3 py-2.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2 font-mono-tabular text-[11px] font-bold uppercase">
+                    <span className="flex items-center gap-1.5">
+                      <Ruler className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      Tamanho para Impressão (10:1)
+                    </span>
+                    <span className="text-[var(--fg-muted)]">{printRec.densityLabel}</span>
+                  </div>
+
+                  <div
+                    className="grid grid-cols-2 sm:grid-cols-4 gap-1"
+                    role="group"
+                    aria-label="Distância estimada de leitura do QR Code"
+                  >
+                    {PRINT_DISTANCE_PRESETS.map((preset) => (
+                      <button
+                        key={preset.meters}
+                        type="button"
+                        aria-pressed={printDistanceM === preset.meters}
+                        onClick={() => setPrintDistanceM(preset.meters)}
+                        className={`min-h-[44px] px-1.5 py-1 text-[10px] font-mono-tabular font-bold uppercase border border-[var(--border-col)] ${
+                          printDistanceM === preset.meters
+                            ? 'bg-[#FACC15] text-[#0C0C0C]'
+                            : 'bg-[var(--surface-2)] text-[var(--fg)]'
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="flex flex-wrap items-center justify-between gap-2 pt-0.5 font-mono-tabular text-xs"
+                  >
+                    <span>
+                      Mínimo:{' '}
+                      <strong className="text-[var(--fg)]">
+                        {printRec.minCm.toFixed(1).replace('.', ',')} cm
+                      </strong>
+                    </span>
+                    <span>
+                      Ideal:{' '}
+                      <strong className="px-1.5 py-0.5 bg-[var(--accent)] text-[#0C0C0C] border border-[#0C0C0C]">
+                        {printRec.idealCm.toFixed(1).replace('.', ',')} cm
+                      </strong>
+                    </span>
+                    <span className="text-[10px] text-[var(--fg-muted)] w-full">
+                      Módulo mínimo: {printRec.moduleMm.toFixed(2).replace('.', ',')} mm (quadrado
+                      individual)
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div
-                className="w-full h-1.5 bg-[var(--surface-2)] border border-[var(--border-col)] overflow-hidden"
-                aria-hidden="true"
-              >
-                <div
-                  className="h-full transition-all duration-200"
-                  style={{
-                    width: `${qrDensityInfo.fillPercent}%`,
-                    backgroundColor: densityBarColor,
-                  }}
-                />
-              </div>
-              <p className="text-[11px] text-[var(--fg-muted)] leading-snug">
-                {qrDensityInfo.hint}
-              </p>
-            </div>
-          )}
+            );
+          })()}
         </div>
 
         {/* Diagnóstico do Teste de Leitura Óptica */}

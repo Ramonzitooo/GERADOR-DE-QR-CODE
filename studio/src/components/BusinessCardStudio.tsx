@@ -14,13 +14,17 @@ import {
   Printer,
   FileSpreadsheet,
   Info,
+  Layers,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
   BusinessCardContact,
   buildVCard,
   buildWhatsappUrl,
+  buildPix,
+  detectPixKey,
   renderBusinessCardSvg,
+  renderBusinessCardBackSvg,
   formatPhone,
   isSafeUrlScheme,
   sanitizeCsvCell,
@@ -28,6 +32,7 @@ import {
 import { generateQrSvgString, sanitizeSvg, ModuleStyle, EyeStyle } from '../utils/qrEngine';
 import { ModalDialog } from './ModalDialog';
 import { svgToPngBlob, triggerDownload, downloadSvgString } from '../lib/exportUtils';
+import { disambiguateSvgIds } from '../lib/labelSheetUtils';
 
 const CARD_CONTACTS_STORAGE_KEY = 'qrpro-card-contacts';
 const MAX_CSV_FILE_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -37,6 +42,10 @@ export interface BusinessCardStudioProps {
   moduleStyle: ModuleStyle;
   eyeStyle: EyeStyle;
   logoDataUrl: string | null;
+  eyeColor?: string;
+  gradientEnabled?: boolean;
+  gradientColor2?: string;
+  gradientAngle?: number;
   incognito?: boolean;
   initialContact?: BusinessCardContact | null;
   onInitialContactConsumed?: () => void;
@@ -54,6 +63,8 @@ const DEFAULT_TEAM: BusinessCardContact[] = [
     accentColor: '#25D366',
     cardTheme: 'brutalist-light',
     qrTarget: 'vcard',
+    tagline: 'Design, engenharia e QR Codes prontos para gráfica.',
+    pixKey: '',
   },
 ];
 
@@ -74,9 +85,7 @@ function escapeHtmlText(str: string): string {
 }
 
 function namespaceSvgIds(svg: string, prefix: string): string {
-  return svg
-    .replace(/\bid="card-left-clip"/g, `id="${prefix}-card-left-clip"`)
-    .replace(/url\(#card-left-clip\)/g, `url(#${prefix}-card-left-clip)`);
+  return disambiguateSvgIds(svg, prefix);
 }
 
 /**
@@ -146,7 +155,14 @@ function loadSavedContacts(): BusinessCardContact[] {
             item.cardTheme === 'emerald-studio'
               ? item.cardTheme
               : 'brutalist-light',
-          qrTarget: item.qrTarget === 'whatsapp' ? 'whatsapp' : 'vcard',
+          qrTarget:
+            item.qrTarget === 'whatsapp' ||
+            item.qrTarget === 'website' ||
+            item.qrTarget === 'pix'
+              ? item.qrTarget
+              : 'vcard',
+          tagline: typeof item.tagline === 'string' ? item.tagline : '',
+          pixKey: typeof item.pixKey === 'string' ? item.pixKey : '',
         })
       );
     return valid.length > 0 ? valid : DEFAULT_TEAM;
@@ -159,6 +175,10 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
   moduleStyle,
   eyeStyle,
   logoDataUrl,
+  eyeColor,
+  gradientEnabled = false,
+  gradientColor2,
+  gradientAngle,
   incognito = false,
   initialContact = null,
   onInitialContactConsumed,
@@ -166,6 +186,7 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
 }) => {
   const [contacts, setContacts] = useState<BusinessCardContact[]>(() => loadSavedContacts());
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [activeSide, setActiveSide] = useState<'front' | 'back'>('front');
   const [includeCropMarks, setIncludeCropMarks] = useState(true);
   const [isExportingZip, setIsExportingZip] = useState(false);
   const [csvRawText, setCsvRawText] = useState('');
@@ -178,6 +199,7 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
   const [showA4Modal, setShowA4Modal] = useState(false);
   const [a4FillMode, setA4FillMode] = useState<'single-10' | 'team-batch'>('single-10');
   const [a4ShowCropTicks, setA4ShowCropTicks] = useState(true);
+  const [a4IncludeMirroredBack, setA4IncludeMirroredBack] = useState(false);
 
   const csvFileInputRef = useRef<HTMLInputElement | null>(null);
   const fullNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -320,29 +342,49 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
     );
   };
 
-  const generateCardSvgForContact = (
-    c: BusinessCardContact,
-    withCropMarks = includeCropMarks
-  ): string => {
+  const buildCardQrPayload = (c: BusinessCardContact): string => {
     const firstParts = (c.fullName || 'Contato').trim().split(/\s+/);
     const firstName = firstParts[0] || '';
     const lastName = firstParts.slice(1).join(' ');
 
-    const payload =
-      c.qrTarget === 'whatsapp'
-        ? buildWhatsappUrl(
-            c.phone || '5511999998888',
-            `Olá ${firstName}, vi seu cartão de visita!`
-          )
-        : buildVCard({
-            firstName,
-            lastName,
-            phone: c.phone,
-            email: c.email,
-            org: c.company,
-            title: c.jobTitle,
-            url: normalizeCardWebsite(c.website),
-          });
+    if (c.qrTarget === 'whatsapp') {
+      return buildWhatsappUrl(
+        c.phone || '5511999998888',
+        `Olá ${firstName}, vi seu cartão de visita!`
+      );
+    }
+    if (c.qrTarget === 'website') {
+      return normalizeCardWebsite(c.website) || 'https://qrpro.studio';
+    }
+    if (c.qrTarget === 'pix') {
+      const effectiveKey =
+        (c.pixKey || '').trim() ||
+        (c.email || '').trim() ||
+        (c.phone || '').trim() ||
+        'pix@qrpro.studio';
+      return buildPix({
+        key: effectiveKey,
+        name: c.fullName || c.company || 'BENEFICIARIO',
+        city: 'BRASIL',
+      });
+    }
+    return buildVCard({
+      firstName,
+      lastName,
+      phone: c.phone,
+      email: c.email,
+      org: c.company,
+      title: c.jobTitle,
+      url: normalizeCardWebsite(c.website),
+    });
+  };
+
+  const generateCardSvgForContact = (
+    c: BusinessCardContact,
+    withCropMarks = includeCropMarks,
+    side: 'front' | 'back' = 'front'
+  ): string => {
+    const payload = buildCardQrPayload(c);
 
     const qrSvg = generateQrSvgString(payload, {
       color: '#0C0C0C',
@@ -351,18 +393,36 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
       moduleStyle,
       eyeStyle,
       logoDataUrl,
+      ...(eyeColor ? { eyeColor } : {}),
+      ...(gradientEnabled ? { gradientEnabled, gradientColor2, gradientAngle } : {}),
     });
 
-    const rawCardSvg = renderBusinessCardSvg(c, qrSvg, withCropMarks);
+    const rawCardSvg =
+      side === 'back'
+        ? renderBusinessCardBackSvg(c, qrSvg, withCropMarks)
+        : renderBusinessCardSvg(c, qrSvg, withCropMarks);
     return sanitizeSvg(rawCardSvg);
   };
 
-  const activeCardRender = useMemo((): { svg: string | null; error: string | null } => {
+  const activeCardRender = useMemo((): {
+    frontSvg: string | null;
+    backSvg: string | null;
+    svg: string | null;
+    error: string | null;
+  } => {
     try {
-      const svg = generateCardSvgForContact(activeContact, includeCropMarks);
-      return { svg, error: null };
+      const frontSvg = generateCardSvgForContact(activeContact, includeCropMarks, 'front');
+      const backSvg = generateCardSvgForContact(activeContact, includeCropMarks, 'back');
+      return {
+        frontSvg,
+        backSvg,
+        svg: activeSide === 'back' ? backSvg : frontSvg,
+        error: null,
+      };
     } catch (err) {
       return {
+        frontSvg: null,
+        backSvg: null,
         svg: null,
         error:
           err instanceof Error
@@ -370,7 +430,25 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
             : 'Os dados ultrapassam a capacidade máxima do QR Code. Abrevie os campos.',
       };
     }
-  }, [activeContact, moduleStyle, eyeStyle, logoDataUrl, includeCropMarks]);
+  }, [
+    activeContact,
+    activeSide,
+    moduleStyle,
+    eyeStyle,
+    logoDataUrl,
+    eyeColor,
+    gradientEnabled,
+    gradientColor2,
+    gradientAngle,
+    includeCropMarks,
+  ]);
+
+  const activePixKeyStatus = useMemo(() => {
+    if (activeContact.qrTarget !== 'pix') return null;
+    const rawKey = (activeContact.pixKey || '').trim();
+    if (!rawKey) return { type: 'Vazia' as const, valid: false };
+    return detectPixKey(rawKey);
+  }, [activeContact.qrTarget, activeContact.pixKey]);
 
   // Validações amigáveis e não-bloqueantes para orientar o preenchimento antes da impressão
   const fieldWarnings = useMemo(() => {
@@ -379,6 +457,7 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
       phone?: string;
       email?: string;
       website?: string;
+      pixKey?: string;
     } = {};
 
     if (!activeContact.fullName.trim()) {
@@ -403,6 +482,22 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
     if (activeContact.website.trim() && !isSafeUrlScheme(activeContact.website.trim())) {
       warnings.website =
         'Protocolo bloqueado por segurança. Use apenas o domínio (ex: empresa.com.br) ou https://.';
+    } else if (activeContact.qrTarget === 'website' && !activeContact.website.trim()) {
+      warnings.website = 'Informe o site ou portfólio que será aberto ao escanear o QR Code.';
+    }
+
+    if (activeContact.qrTarget === 'pix') {
+      const rawKey = (activeContact.pixKey || '').trim();
+      if (!rawKey) {
+        warnings.pixKey =
+          'Informe sua chave PIX (CPF, CNPJ, e-mail, celular ou chave aleatória).';
+      } else {
+        const detected = detectPixKey(rawKey);
+        if (!detected.valid) {
+          warnings.pixKey =
+            'Chave PIX não reconhecida. Confira CPF/CNPJ, e-mail, celular com DDD ou UUID.';
+        }
+      }
     }
 
     return warnings;
@@ -423,7 +518,13 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
 
   // Prepara as páginas A4 (até 10 cartões 90×50mm por folha A4 em grade 2×5) quando o modal está aberto
   const a4PagesRender = useMemo(() => {
-    if (!showA4Modal) return { pages: [] as { name: string; svg: string }[][], skipped: 0 };
+    if (!showA4Modal) {
+      return {
+        pages: [] as { side: 'front' | 'back'; slots: Array<{ name: string; svg: string } | null> }[],
+        frontPageCount: 0,
+        skipped: 0,
+      };
+    }
 
     const targetList: BusinessCardContact[] =
       a4FillMode === 'single-10'
@@ -431,34 +532,97 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
         : contacts;
 
     // Cacheia SVG por referência/conteúdo para renderizar 10 cópias idênticas instantaneamente
-    const svgCache = new Map<string, string>();
-    const renderedCards: { name: string; svg: string }[] = [];
+    const frontCache = new Map<string, string>();
+    const backCache = new Map<string, string>();
+    const renderedCards: { name: string; frontSvg: string; backSvg: string }[] = [];
     let skipped = 0;
 
     for (const c of targetList) {
-      const cacheKey = JSON.stringify([c, moduleStyle, eyeStyle, logoDataUrl]);
-      const cached = svgCache.get(cacheKey);
-      if (cached) {
-        renderedCards.push({ name: c.fullName || 'Cartão', svg: cached });
+      const cacheKey = JSON.stringify([
+        c,
+        moduleStyle,
+        eyeStyle,
+        logoDataUrl,
+        eyeColor,
+        gradientEnabled,
+        gradientColor2,
+        gradientAngle,
+      ]);
+      const cachedFront = frontCache.get(cacheKey);
+      const cachedBack = backCache.get(cacheKey);
+      if (cachedFront && cachedBack) {
+        renderedCards.push({
+          name: c.fullName || 'Cartão',
+          frontSvg: cachedFront,
+          backSvg: cachedBack,
+        });
         continue;
       }
       try {
         // Na folha A4 2×5 usamos corte exato 90×50mm (includeCropMarks = false) + marcas finas externas na grade
-        const trimSvg = generateCardSvgForContact(c, false);
-        svgCache.set(cacheKey, trimSvg);
-        renderedCards.push({ name: c.fullName || 'Cartão', svg: trimSvg });
+        const trimFront = generateCardSvgForContact(c, false, 'front');
+        const trimBack = a4IncludeMirroredBack
+          ? generateCardSvgForContact(c, false, 'back')
+          : trimFront;
+        frontCache.set(cacheKey, trimFront);
+        backCache.set(cacheKey, trimBack);
+        renderedCards.push({
+          name: c.fullName || 'Cartão',
+          frontSvg: trimFront,
+          backSvg: trimBack,
+        });
       } catch {
         skipped++;
       }
     }
 
-    const pages: { name: string; svg: string }[][] = [];
+    const pages: {
+      side: 'front' | 'back';
+      slots: Array<{ name: string; svg: string } | null>;
+    }[] = [];
+    let frontPageCount = 0;
+
     for (let i = 0; i < renderedCards.length; i += 10) {
-      pages.push(renderedCards.slice(i, i + 10));
+      const chunk = renderedCards.slice(i, i + 10);
+      frontPageCount++;
+      pages.push({
+        side: 'front',
+        slots: chunk.map((card) => ({ name: card.name, svg: card.frontSvg })),
+      });
+
+      if (a4IncludeMirroredBack) {
+        // Espelha as colunas (esquerda <-> direita) em cada linha da grade 2×5
+        // para alinhamento exato na impressão frente e verso (virar na borda longa).
+        const mirroredSlots: Array<{ name: string; svg: string } | null> = [];
+        const rowCount = Math.ceil(chunk.length / 2);
+        for (let r = 0; r < rowCount; r++) {
+          const leftCard = chunk[r * 2] || null;
+          const rightCard = chunk[r * 2 + 1] || null;
+          mirroredSlots.push(rightCard ? { name: rightCard.name, svg: rightCard.backSvg } : null);
+          mirroredSlots.push(leftCard ? { name: leftCard.name, svg: leftCard.backSvg } : null);
+        }
+        pages.push({
+          side: 'back',
+          slots: mirroredSlots,
+        });
+      }
     }
 
-    return { pages, skipped };
-  }, [showA4Modal, a4FillMode, activeContact, contacts, moduleStyle, eyeStyle, logoDataUrl]);
+    return { pages, frontPageCount, skipped };
+  }, [
+    showA4Modal,
+    a4FillMode,
+    a4IncludeMirroredBack,
+    activeContact,
+    contacts,
+    moduleStyle,
+    eyeStyle,
+    logoDataUrl,
+    eyeColor,
+    gradientEnabled,
+    gradientColor2,
+    gradientAngle,
+  ]);
 
   const handlePrintA4Sheet = () => {
     if (a4PagesRender.pages.length === 0) {
@@ -466,7 +630,9 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
       return;
     }
 
-    const totalCards = a4PagesRender.pages.reduce((acc, p) => acc + p.length, 0);
+    const totalCards = a4PagesRender.pages
+      .filter((p) => p.side === 'front')
+      .reduce((acc, p) => acc + p.slots.filter(Boolean).length, 0);
     const cropTicksCss = a4ShowCropTicks
       ? `
         .a4-card-slot::before,
@@ -507,25 +673,30 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
       : '';
 
     const pagesHtml = a4PagesRender.pages
-      .map((pageCards, pageIdx) => {
-        const cardsHtml = pageCards
-          .map(
-            (card, cardIdx) => `
+      .map((page, pageIdx) => {
+        const cardsHtml = page.slots
+          .map((card, cardIdx) =>
+            card
+              ? `
               <div class="a4-card-slot">
                 <div class="a4-card-ticks"></div>
                 ${namespaceSvgIds(card.svg, `print-p${pageIdx}-c${cardIdx}`)}
               </div>
             `
+              : `<div class="a4-card-slot a4-card-slot-empty" aria-hidden="true"></div>`
           )
           .join('');
 
+        const sideTag =
+          page.side === 'back' ? 'VERSO ESPELHADO (DUPLEX BORDA LONGA)' : 'FRENTE';
+
         return `
-          <section class="a4-sheet" aria-label="Folha A4 ${pageIdx + 1}">
+          <section class="a4-sheet" aria-label="Folha A4 ${pageIdx + 1} (${sideTag})">
             <div class="a4-grid">
               ${cardsHtml}
             </div>
             <footer class="a4-sheet-footer">
-              QR PRO Studio · Grade 2×5 em escala real 90mm × 50mm · Folha ${pageIdx + 1} de ${
+              QR PRO Studio · ${sideTag} · Grade 2×5 em escala real 90mm × 50mm · Folha ${pageIdx + 1} de ${
           a4PagesRender.pages.length
         } (${totalCards} ${totalCards === 1 ? 'cartão' : 'cartões'}) · Imprimir em Escala 100% (Tamanho Real)
             </footer>
@@ -571,6 +742,10 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
         position: relative;
         width: 90mm;
         height: 50mm;
+      }
+      .a4-card-slot-empty::before,
+      .a4-card-slot-empty::after {
+        display: none !important;
       }
       .a4-card-slot > svg {
         width: 90mm !important;
@@ -758,10 +933,50 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
           .replace(/[^a-zA-Z0-9_-]+/g, '_')
           .replace(/^_+|_+$/g, '')
           .toLowerCase() || 'cartao';
-      triggerDownload(url, `cartao_visita_${slug}_300dpi.png`);
-      showToast('Cartão em alta resolução (PNG 300 DPI) baixado com sucesso!', 'success');
+      const sideSlug = activeSide === 'back' ? 'verso' : 'frente';
+      triggerDownload(url, `cartao_visita_${slug}_${sideSlug}_300dpi.png`);
+      showToast(
+        `Cartão (${activeSide === 'back' ? 'Verso' : 'Frente'}) em alta resolução (PNG 300 DPI) baixado!`,
+        'success'
+      );
     } catch {
       showToast('Não foi possível gerar o arquivo PNG deste cartão.', 'error');
+    }
+  };
+
+  const handleDownloadDoubleSidedZip = async () => {
+    if (isExportingZip || !activeCardRender.frontSvg || !activeCardRender.backSvg) {
+      if (!activeCardRender.frontSvg || !activeCardRender.backSvg) {
+        showToast('Corrija os campos do cartão antes de exportar Frente + Verso.', 'warning');
+      }
+      return;
+    }
+    setIsExportingZip(true);
+    try {
+      const zip = new JSZip();
+      const w = includeCropMarks ? 1135 : 1063;
+      const h = includeCropMarks ? 663 : 591;
+      const slug =
+        (activeContact.fullName || 'cartao')
+          .replace(/[^a-zA-Z0-9_-]+/g, '_')
+          .replace(/^_+|_+$/g, '')
+          .toLowerCase() || 'cartao';
+
+      const frontPng = await svgToPngBlob(activeCardRender.frontSvg, { width: w, height: h });
+      const backPng = await svgToPngBlob(activeCardRender.backSvg, { width: w, height: h });
+
+      zip.file(`cartao_${slug}_frente.svg`, activeCardRender.frontSvg);
+      zip.file(`cartao_${slug}_verso.svg`, activeCardRender.backSvg);
+      zip.file(`cartao_${slug}_frente_300dpi.png`, frontPng);
+      zip.file(`cartao_${slug}_verso_300dpi.png`, backPng);
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      triggerDownload(URL.createObjectURL(content), `cartao_${slug}_frente_verso_300dpi.zip`);
+      showToast('Pacote Frente + Verso (.SVG e .PNG 300 DPI) baixado em ZIP!', 'success');
+    } catch {
+      showToast('Não foi possível gerar o pacote Frente + Verso em ZIP.', 'error');
+    } finally {
+      setIsExportingZip(false);
     }
   };
 
@@ -790,12 +1005,16 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
         usedNames.add(uniqueSlug);
 
         try {
-          const svgStr = generateCardSvgForContact(c, includeCropMarks);
+          const frontSvgStr = generateCardSvgForContact(c, includeCropMarks, 'front');
+          const backSvgStr = generateCardSvgForContact(c, includeCropMarks, 'back');
           if (format === 'svg') {
-            zip.file(`cartao_${uniqueSlug}.svg`, svgStr);
+            zip.file(`cartao_${uniqueSlug}_frente.svg`, frontSvgStr);
+            zip.file(`cartao_${uniqueSlug}_verso.svg`, backSvgStr);
           } else {
-            const pngBlob = await svgToPngBlob(svgStr, { width: w, height: h });
-            zip.file(`cartao_${uniqueSlug}_300dpi.png`, pngBlob);
+            const frontPngBlob = await svgToPngBlob(frontSvgStr, { width: w, height: h });
+            const backPngBlob = await svgToPngBlob(backSvgStr, { width: w, height: h });
+            zip.file(`cartao_${uniqueSlug}_frente_300dpi.png`, frontPngBlob);
+            zip.file(`cartao_${uniqueSlug}_verso_300dpi.png`, backPngBlob);
           }
           exportedCount++;
         } catch (err) {
@@ -815,9 +1034,9 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
 
       const content = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(content);
-      triggerDownload(url, `cartoes_equipe_300dpi_${exportedCount}_${format}.zip`);
+      triggerDownload(url, `cartoes_equipe_frente_verso_300dpi_${exportedCount}_${format}.zip`);
       showToast(
-        `Pacote ZIP com ${exportedCount} ${
+        `Pacote ZIP Frente + Verso com ${exportedCount} ${
           exportedCount === 1 ? 'cartão exportado' : 'cartões exportados'
         } em ${format.toUpperCase()}!`,
         'success'
@@ -942,8 +1161,9 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
             Estúdio de Cartões Executivos · 300 DPI
           </h1>
           <p className="text-sm text-[var(--fg-muted)] mt-1">
-            Monte cartões no padrão brasileiro <strong>90×50mm</strong> com QR Code vCard ou
-            WhatsApp, sangria profissional de 3mm para gráfica ou folha A4 pronta para recortar.
+            Monte cartões dupla face (<strong>Frente &amp; Verso</strong>) no padrão brasileiro{' '}
+            <strong>90×50mm</strong> com QR Code vCard, WhatsApp, Website ou PIX, sangria de 3mm
+            para gráfica ou folha A4 pronta para recortar.
           </p>
         </div>
 
@@ -1335,6 +1555,28 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
               </div>
             </div>
 
+            {/* Slogan / Chamada do Verso (Opcional) */}
+            <div>
+              <label
+                htmlFor="card_tagline"
+                className="block font-mono-tabular text-xs font-bold uppercase mb-1"
+              >
+                Slogan ou Chamada do Verso (Opcional)
+              </label>
+              <input
+                id="card_tagline"
+                type="text"
+                maxLength={80}
+                value={activeContact.tagline || ''}
+                onChange={(e) => updateActiveContact({ tagline: e.target.value })}
+                className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm"
+                placeholder="Ex: Soluções sob medida · Escaneie o QR Code"
+              />
+              <p className="text-[11px] text-[var(--fg-muted)] mt-1">
+                Exibido em destaque no verso dupla face junto ao logotipo/empresa e QR Code.
+              </p>
+            </div>
+
             {/* Ação do QR Code e Acabamento Gráfico */}
             <div className="pt-3 border-t border-[var(--border-col)]/25 space-y-4">
               <div>
@@ -1342,35 +1584,85 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
                   O que acontece ao escanear o QR Code?
                 </span>
                 <p className="text-[11px] text-[var(--fg-muted)] mb-2">
-                  Escolha se o cliente salvará todos os dados na agenda do celular ou abrirá uma
-                  conversa direta no WhatsApp.
+                  Escolha o destino do QR Code impresso no cartão: salvar contato, WhatsApp, abrir
+                  seu site ou receber pagamento via PIX.
                 </p>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Destino do QR Code do cartão">
-                  <button
-                    type="button"
-                    aria-pressed={activeContact.qrTarget !== 'whatsapp'}
-                    onClick={() => updateActiveContact({ qrTarget: 'vcard' })}
-                    className={`brutal-btn min-h-[44px] py-2 px-3 text-xs font-bold uppercase whitespace-nowrap ${
-                      activeContact.qrTarget !== 'whatsapp'
-                        ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                        : 'bg-[var(--surface)] text-[var(--fg)]'
-                    }`}
-                  >
-                    Salvar na Agenda (vCard)
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={activeContact.qrTarget === 'whatsapp'}
-                    onClick={() => updateActiveContact({ qrTarget: 'whatsapp' })}
-                    className={`brutal-btn min-h-[44px] py-2 px-3 text-xs font-bold uppercase whitespace-nowrap ${
-                      activeContact.qrTarget === 'whatsapp'
-                        ? 'bg-[var(--accent)] text-[#0C0C0C]'
-                        : 'bg-[var(--surface)] text-[var(--fg)]'
-                    }`}
-                  >
-                    Abrir Chat WhatsApp
-                  </button>
+                <div
+                  className="grid grid-cols-2 gap-2"
+                  role="group"
+                  aria-label="Destino do QR Code do cartão"
+                >
+                  {(
+                    [
+                      { id: 'vcard', label: 'Agenda (vCard 4.0)' },
+                      { id: 'whatsapp', label: 'Chat WhatsApp' },
+                      { id: 'website', label: 'Abrir Website' },
+                      { id: 'pix', label: 'Cobrança PIX' },
+                    ] as const
+                  ).map((target) => {
+                    const isSelected =
+                      (activeContact.qrTarget || 'vcard') === target.id;
+                    return (
+                      <button
+                        key={target.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => updateActiveContact({ qrTarget: target.id })}
+                        className={`brutal-btn min-h-[44px] py-2 px-3 text-xs font-bold uppercase whitespace-nowrap ${
+                          isSelected
+                            ? 'bg-[var(--accent)] text-[#0C0C0C]'
+                            : 'bg-[var(--surface)] text-[var(--fg)]'
+                        }`}
+                      >
+                        {target.label}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {activeContact.qrTarget === 'pix' && (
+                  <div className="mt-3 p-3 bg-[var(--surface-2)] border-2 border-[var(--border-col)] space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="card_pix_key"
+                        className="block font-mono-tabular text-xs font-bold uppercase"
+                      >
+                        Chave PIX do Cartão (EMVCo Bacen)
+                      </label>
+                      {activePixKeyStatus && activeContact.pixKey?.trim() && (
+                        <span
+                          className={`font-mono-tabular text-[10px] font-bold uppercase px-2 py-0.5 border border-[var(--border-col)] ${
+                            activePixKeyStatus.valid
+                              ? 'bg-emerald-200 dark:bg-emerald-950/70 text-[#0C0C0C] dark:text-emerald-200'
+                              : 'bg-amber-200 dark:bg-amber-950/70 text-[#0C0C0C] dark:text-amber-200'
+                          }`}
+                        >
+                          {activePixKeyStatus.valid
+                            ? `${activePixKeyStatus.type} ✓`
+                            : `${activePixKeyStatus.type} · Verifique`}
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      id="card_pix_key"
+                      type="text"
+                      value={activeContact.pixKey || ''}
+                      aria-invalid={Boolean(fieldWarnings.pixKey)}
+                      onChange={(e) => updateActiveContact({ pixKey: e.target.value })}
+                      className="brutal-input w-full min-h-[44px] px-3 py-2 text-sm font-mono-tabular"
+                      placeholder="CPF, CNPJ, e-mail, celular com DDD ou chave aleatória"
+                    />
+                    {fieldWarnings.pixKey ? (
+                      <p className="text-[11px] text-[var(--warn)] font-medium">
+                        {fieldWarnings.pixKey}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-[var(--fg-muted)]">
+                        Gera BR Code estático oficial com CRC16-CCITT e valor livre no app do banco.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -1502,19 +1794,56 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
           </div>
         </div>
 
-        {/* Coluna Direita: Prova Digital do Cartão 90x50mm e Opções de Saída */}
+        {/* Coluna Direita: Prova Digital do Cartão 90x50mm (Frente & Verso) e Opções de Saída */}
         <div className="lg:col-span-7 space-y-5 lg:sticky lg:top-6">
           <div className="brutal-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--border-col)] pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[var(--border-col)] pb-3">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span className="font-mono-tabular text-xs font-bold uppercase">
-                  Prova Digital Real · 90×50mm (300 DPI)
-                </span>
+                <div>
+                  <span className="font-mono-tabular text-xs font-bold uppercase block">
+                    Prova Digital Real · 90×50mm (300 DPI)
+                  </span>
+                  <span className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
+                    Membro {selectedIndex + 1} de {contacts.length} · Lado:{' '}
+                    <strong className="text-[var(--fg)] uppercase">
+                      {activeSide === 'back' ? 'Verso' : 'Frente'}
+                    </strong>
+                  </span>
+                </div>
               </div>
-              <span className="font-mono-tabular text-xs text-[var(--fg-muted)]">
-                Exibindo {selectedIndex + 1} de {contacts.length}
-              </span>
+
+              <div
+                className="inline-flex items-center gap-1.5"
+                role="group"
+                aria-label="Alternar visualização entre frente e verso do cartão"
+              >
+                <button
+                  type="button"
+                  aria-pressed={activeSide === 'front'}
+                  onClick={() => setActiveSide('front')}
+                  className={`brutal-btn min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase ${
+                    activeSide === 'front'
+                      ? 'bg-[#FACC15] text-[#0C0C0C]'
+                      : 'bg-[var(--surface)] text-[var(--fg)]'
+                  }`}
+                >
+                  Frente
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={activeSide === 'back'}
+                  onClick={() => setActiveSide('back')}
+                  className={`brutal-btn min-h-[44px] px-3.5 py-2 text-xs font-bold uppercase flex items-center gap-1.5 ${
+                    activeSide === 'back'
+                      ? 'bg-[#FACC15] text-[#0C0C0C]'
+                      : 'bg-[var(--surface)] text-[var(--fg)]'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  Verso
+                </button>
+              </div>
             </div>
 
             <div className="w-full bg-zinc-200 dark:bg-zinc-900 border-2 border-[var(--border-col)] p-4 flex items-center justify-center overflow-hidden min-h-[260px]">
@@ -1537,16 +1866,20 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
               ) : (
                 activeCardRender.svg && (
                   <div
-                    className="w-full max-w-[600px] shadow-lg [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
+                    key={`card-proof-${activeSide}-${selectedIndex}`}
+                    className="w-full max-w-[600px] shadow-lg transition-opacity duration-200 [&>svg]:w-full [&>svg]:h-auto [&>svg]:block"
                     dangerouslySetInnerHTML={{
-                      __html: namespaceSvgIds(activeCardRender.svg, 'active-proof'),
+                      __html: namespaceSvgIds(
+                        activeCardRender.svg,
+                        activeSide === 'back' ? 'active-proof-back' : 'active-proof-front'
+                      ),
                     }}
                   />
                 )
               )}
             </div>
 
-            {/* Ações Individuais + Folha de Impressão A4 */}
+            {/* Ações Individuais (Lado Ativo) + Pacote Frente & Verso (.ZIP) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
@@ -1558,13 +1891,20 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
                       .replace(/[^a-zA-Z0-9_-]+/g, '_')
                       .replace(/^_+|_+$/g, '')
                       .toLowerCase() || 'cartao';
-                  downloadSvgString(activeCardRender.svg, `cartao_visita_${slug}.svg`);
-                  showToast('Arquivo vetorial (.SVG) pronto para gráfica baixado!', 'success');
+                  const sideSlug = activeSide === 'back' ? 'verso' : 'frente';
+                  downloadSvgString(
+                    activeCardRender.svg,
+                    `cartao_visita_${slug}_${sideSlug}.svg`
+                  );
+                  showToast(
+                    `Vetor editável (.SVG · ${activeSide === 'back' ? 'Verso' : 'Frente'}) baixado!`,
+                    'success'
+                  );
                 }}
                 className="brutal-btn min-h-[44px] py-2.5 px-4 bg-[var(--surface)] text-[var(--fg)] text-xs font-bold uppercase flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Baixar Vetor Editável (.SVG)
+                Baixar .SVG ({activeSide === 'back' ? 'Verso' : 'Frente'})
               </button>
 
               <button
@@ -1574,9 +1914,21 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
                 className="brutal-btn min-h-[44px] py-2.5 px-4 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                Baixar Imagem 300 DPI (.PNG)
+                Baixar .PNG 300 DPI ({activeSide === 'back' ? 'Verso' : 'Frente'})
               </button>
             </div>
+
+            <button
+              type="button"
+              disabled={isExportingZip || !activeCardRender.frontSvg || !activeCardRender.backSvg}
+              onClick={() => void handleDownloadDoubleSidedZip()}
+              className="brutal-btn w-full min-h-[44px] py-2.5 px-4 bg-[var(--surface-2)] text-[var(--fg)] text-xs font-bold uppercase flex items-center justify-center gap-2"
+            >
+              <Archive className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {isExportingZip
+                ? 'Preparando Pacote...'
+                : 'Baixar Pacote Frente + Verso (.ZIP · SVG + PNG 300 DPI)'}
+            </button>
 
             {/* Destaque: Imprimir Folha A4 Pronta para Corte (Grade 2x5 = 10 cartões 90x50mm) */}
             <button
@@ -1589,13 +1941,13 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
               className="brutal-btn w-full min-h-[44px] py-3 px-4 bg-[#FACC15] text-[#0C0C0C] text-xs font-bold uppercase flex items-center justify-center gap-2"
             >
               <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
-              Montar Folha A4 Pronta para Corte (10 Cartões 90×50mm · PDF / Impressora)
+              Montar Folha A4 Pronta para Corte (10 Cartões · Frente ou Dupla Face)
             </button>
 
             {/* Exportação em Lote da Equipe */}
             <div className="pt-3 border-t-2 border-[var(--border-col)] space-y-2">
               <span className="block font-mono-tabular text-[11px] font-bold uppercase text-[var(--fg-muted)]">
-                Pacote Completo da Equipe ({contacts.length}{' '}
+                Pacote Completo da Equipe · Frente + Verso ({contacts.length}{' '}
                 {contacts.length === 1 ? 'membro' : 'membros'})
               </span>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -1676,27 +2028,52 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
               </button>
             </div>
 
-            <label
-              htmlFor="a4_crop_ticks_toggle"
-              className="flex items-center gap-2.5 cursor-pointer min-h-[44px] text-xs font-mono-tabular font-bold uppercase"
-            >
-              <input
-                id="a4_crop_ticks_toggle"
-                type="checkbox"
-                checked={a4ShowCropTicks}
-                onChange={(e) => setA4ShowCropTicks(e.target.checked)}
-                className="w-4 h-4 accent-[#25D366]"
-              />
-              Guias finas de corte nos cantos
-            </label>
+            <div className="flex flex-wrap items-center gap-4">
+              <label
+                htmlFor="a4_crop_ticks_toggle"
+                className="flex items-center gap-2.5 cursor-pointer min-h-[44px] text-xs font-mono-tabular font-bold uppercase"
+              >
+                <input
+                  id="a4_crop_ticks_toggle"
+                  type="checkbox"
+                  checked={a4ShowCropTicks}
+                  onChange={(e) => setA4ShowCropTicks(e.target.checked)}
+                  className="w-4 h-4 accent-[#25D366]"
+                />
+                Guias finas de corte nos cantos
+              </label>
+
+              <label
+                htmlFor="a4_mirrored_back_toggle"
+                className="flex items-center gap-2.5 cursor-pointer min-h-[44px] text-xs font-mono-tabular font-bold uppercase"
+              >
+                <input
+                  id="a4_mirrored_back_toggle"
+                  type="checkbox"
+                  checked={a4IncludeMirroredBack}
+                  onChange={(e) => setA4IncludeMirroredBack(e.target.checked)}
+                  className="w-4 h-4 accent-[#25D366]"
+                />
+                Incluir Verso Espelhado (Dupla Face)
+              </label>
+            </div>
           </div>
+
+          {a4IncludeMirroredBack && (
+            <div className="p-3 bg-emerald-100/80 dark:bg-emerald-950/50 border-2 border-[var(--border-col)] text-xs leading-relaxed">
+              <strong>Modo Dupla Face Ativado:</strong> cada folha de <strong>Frente</strong> é
+              seguida automaticamente por sua folha de <strong>Verso Espelhado</strong> (colunas
+              esquerda/direita invertidas). Na impressora, ative{' '}
+              <strong>Frente e Verso · Virar na borda longa</strong>.
+            </div>
+          )}
 
           {/* Prévia Visual Proporcional da Primeira Folha A4 (Grade 2×5) */}
           {a4PagesRender.pages.length > 0 && (
-            <div className="p-4 bg-zinc-200 dark:bg-zinc-900 border-2 border-[var(--border-col)]">
+            <div className="p-4 bg-zinc-200 dark:bg-zinc-900 border-2 border-[var(--border-col)] space-y-4">
               <div className="bg-white text-[#0C0C0C] border border-zinc-400 shadow-md mx-auto max-w-[560px] p-4 sm:p-6 space-y-3">
                 <div className="flex items-center justify-between text-[10px] font-mono-tabular text-zinc-600 border-b border-zinc-200 pb-1.5">
-                  <span>PRÉVIA DA FOLHA A4 (210×297mm · MARGEM 10mm)</span>
+                  <span>PRÉVIA DA FOLHA A4 · FRENTE (210×297mm · MARGEM 10mm)</span>
                   <span>
                     {a4PagesRender.pages.length}{' '}
                     {a4PagesRender.pages.length === 1 ? 'PÁGINA' : 'PÁGINAS'} · GRADE 2×5
@@ -1705,7 +2082,7 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   {Array.from({ length: 10 }).map((_, slotIdx) => {
-                    const slotCard = a4PagesRender.pages[0]?.[slotIdx];
+                    const slotCard = a4PagesRender.pages[0]?.slots[slotIdx];
                     return (
                       <div
                         key={`a4_preview_slot_${slotIdx}`}
@@ -1717,7 +2094,7 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
                           <div
                             className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
                             dangerouslySetInnerHTML={{
-                              __html: namespaceSvgIds(slotCard.svg, `modal-slot-${slotIdx}`),
+                              __html: namespaceSvgIds(slotCard.svg, `modal-front-${slotIdx}`),
                             }}
                           />
                         ) : (
@@ -1730,6 +2107,42 @@ export const BusinessCardStudio: React.FC<BusinessCardStudioProps> = ({
                   })}
                 </div>
               </div>
+
+              {a4IncludeMirroredBack && a4PagesRender.pages[1]?.side === 'back' && (
+                <div className="bg-white text-[#0C0C0C] border border-zinc-400 shadow-md mx-auto max-w-[560px] p-4 sm:p-6 space-y-3">
+                  <div className="flex items-center justify-between text-[10px] font-mono-tabular text-zinc-600 border-b border-zinc-200 pb-1.5">
+                    <span>PRÉVIA DA FOLHA A4 · VERSO ESPELHADO (PÁGINA 2)</span>
+                    <span>COLUNAS INVERTIDAS (DUPLEX)</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {Array.from({ length: 10 }).map((_, slotIdx) => {
+                      const slotCard = a4PagesRender.pages[1]?.slots[slotIdx];
+                      return (
+                        <div
+                          key={`a4_preview_back_slot_${slotIdx}`}
+                          className={`aspect-[90/50] relative flex items-center justify-center ${
+                            a4ShowCropTicks ? 'outline-1 outline-dashed outline-zinc-400' : ''
+                          }`}
+                        >
+                          {slotCard ? (
+                            <div
+                              className="w-full h-full [&>svg]:w-full [&>svg]:h-full [&>svg]:block"
+                              dangerouslySetInnerHTML={{
+                                __html: namespaceSvgIds(slotCard.svg, `modal-back-${slotIdx}`),
+                              }}
+                            />
+                          ) : (
+                            <span className="font-mono-tabular text-[10px] text-zinc-400 uppercase">
+                              Espaço livre
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

@@ -5,7 +5,8 @@
  */
 
 export type ErrorCorrectionLevel = 'L' | 'M' | 'Q' | 'H';
-export type ModuleStyle = 'square' | 'rounded' | 'dots';
+export type QREncodingMode = 'numeric' | 'alphanumeric' | 'byte';
+export type ModuleStyle = 'square' | 'rounded' | 'dots' | 'diamond' | 'classy';
 export type EyeStyle = 'square' | 'rounded' | 'circle';
 export type FrameStyle = 'none' | 'badge-bottom' | 'badge-top' | 'brutalist-card' | 'minimal-card';
 
@@ -14,6 +15,7 @@ export interface QRMatrix {
   size: number;
   version: number;
   ecl: ErrorCorrectionLevel;
+  encodingMode: QREncodingMode;
 }
 
 export interface QRRenderOptions {
@@ -25,6 +27,10 @@ export interface QRRenderOptions {
   transparentBg?: boolean;
   moduleStyle?: ModuleStyle;
   eyeStyle?: EyeStyle;
+  eyeColor?: string;
+  gradientEnabled?: boolean;
+  gradientColor2?: string;
+  gradientAngle?: number;
   logoDataUrl?: string | null;
   frameStyle?: FrameStyle;
   frameText?: string;
@@ -368,16 +374,50 @@ export function utf8Encode(text: string): number[] {
   return bytes;
 }
 
+const ALPHANUMERIC_CHARSET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+
+export function detectOptimalEncodingMode(text: string): QREncodingMode {
+  if (text.length > 0 && /^\d+$/.test(text)) {
+    return 'numeric';
+  }
+  if (text.length > 0) {
+    let isAlnum = true;
+    for (let i = 0; i < text.length; i++) {
+      if (ALPHANUMERIC_CHARSET.indexOf(text[i]) === -1) {
+        isAlnum = false;
+        break;
+      }
+    }
+    if (isAlnum) return 'alphanumeric';
+  }
+  return 'byte';
+}
+
+function getCharCountIndicatorBits(mode: QREncodingMode, version: number): number {
+  if (mode === 'numeric') return version < 10 ? 10 : 12;
+  if (mode === 'alphanumeric') return version < 10 ? 9 : 11;
+  return version < 10 ? 8 : 16;
+}
+
 export function makeQR(text: string, eclInput: ErrorCorrectionLevel = 'M'): QRMatrix {
   const ecl = (eclInput || 'M').toUpperCase() as ErrorCorrectionLevel;
-  const bytes = utf8Encode(text);
+  const encodingMode = detectOptimalEncodingMode(text);
+  const bytes = encodingMode === 'byte' ? utf8Encode(text) : [];
+
+  const dataBits =
+    encodingMode === 'numeric'
+      ? Math.floor(text.length / 3) * 10 + (text.length % 3 === 2 ? 7 : text.length % 3 === 1 ? 4 : 0)
+      : encodingMode === 'alphanumeric'
+        ? Math.floor(text.length / 2) * 11 + (text.length % 2 === 1 ? 6 : 0)
+        : bytes.length * 8;
+
   let version = 1;
   for (version = 1; version <= 20; version++) {
     const raw = RS_BLOCKS[version + ecl];
     if (!raw) continue;
     const totalData = raw[1] * raw[2] + (raw[3] ? raw[3] * raw[4] : 0);
-    const headerBits = 4 + (version < 10 ? 8 : 16);
-    if (bytes.length * 8 + headerBits <= totalData * 8) break;
+    const countBits = getCharCountIndicatorBits(encodingMode, version);
+    if (dataBits + 4 + countBits <= totalData * 8) break;
   }
   if (version > 20) {
     throw new Error('Conteúdo excede a capacidade máxima do QR Code para o nível de redundância selecionado.');
@@ -393,12 +433,42 @@ export function makeQR(text: string, eclInput: ErrorCorrectionLevel = 'M'): QRMa
 
   const moduleCount = version * 4 + 17;
   const buf = new QRBitBuffer();
-  buf.put(4, 4);
-  buf.put(bytes.length, version < 10 ? 8 : 16);
-  for (let i = 0; i < bytes.length; i++) buf.put(bytes[i], 8);
+  const countBits = getCharCountIndicatorBits(encodingMode, version);
+
+  if (encodingMode === 'numeric') {
+    buf.put(0b0001, 4);
+    buf.put(text.length, countBits);
+    for (let i = 0; i < text.length; i += 3) {
+      const rem = text.length - i;
+      if (rem >= 3) {
+        buf.put(parseInt(text.slice(i, i + 3), 10), 10);
+      } else if (rem === 2) {
+        buf.put(parseInt(text.slice(i, i + 2), 10), 7);
+      } else {
+        buf.put(parseInt(text[i], 10), 4);
+      }
+    }
+  } else if (encodingMode === 'alphanumeric') {
+    buf.put(0b0010, 4);
+    buf.put(text.length, countBits);
+    for (let i = 0; i < text.length; i += 2) {
+      const a = ALPHANUMERIC_CHARSET.indexOf(text[i]);
+      if (i + 1 < text.length) {
+        const b = ALPHANUMERIC_CHARSET.indexOf(text[i + 1]);
+        buf.put(a * 45 + b, 11);
+      } else {
+        buf.put(a, 6);
+      }
+    }
+  } else {
+    buf.put(0b0100, 4);
+    buf.put(bytes.length, countBits);
+    for (let i = 0; i < bytes.length; i++) buf.put(bytes[i], 8);
+  }
 
   const totalDataBits = totalDataBytes * 8;
-  if (buf.getLengthInBits() + 4 <= totalDataBits) buf.put(0, 4);
+  const terminatorLen = Math.min(4, totalDataBits - buf.getLengthInBits());
+  if (terminatorLen > 0) buf.put(0, terminatorLen);
   while (buf.getLengthInBits() % 8 !== 0) buf.putBit(false);
   const pad = [0xec, 0x11];
   let pi = 0;
@@ -615,7 +685,7 @@ export function makeQR(text: string, eclInput: ErrorCorrectionLevel = 'M'): QRMa
   }
   writeFormatBits(bestMask);
 
-  return { modules, size: moduleCount, version, ecl };
+  return { modules, size: moduleCount, version, ecl, encodingMode };
 }
 
 export function isFinderPattern(r: number, c: number, size: number): boolean {
@@ -889,6 +959,13 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
   const transparentBg = !!options.transparentBg;
   const moduleStyle = options.moduleStyle || 'square';
   const eyeStyle = options.eyeStyle || 'square';
+  const customEyeColor = isValidHexColor(options.eyeColor) ? options.eyeColor!.trim() : null;
+  const hasGradient = Boolean(options.gradientEnabled && isValidHexColor(options.gradientColor2));
+  const gradientColor2 = hasGradient ? options.gradientColor2!.trim() : '';
+  const gradientAngle =
+    typeof options.gradientAngle === 'number' && Number.isFinite(options.gradientAngle)
+      ? ((Math.round(options.gradientAngle) % 360) + 360) % 360
+      : 45;
   const isSafeLogo = isValidLogoDataUrl(options.logoDataUrl);
   const logoDataUrl = isSafeLogo ? options.logoDataUrl!.trim() : null;
   const frameStyle = options.frameStyle || 'none';
@@ -943,6 +1020,44 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${totalHeight}" width="${width}" height="${height}">`
   );
   parts.push(`<title>QR Code${safeText ? ' - ' + safeText : ''}</title>`);
+
+  const gradId = hasGradient
+    ? `qr-grad-${color.slice(1)}-${gradientColor2.slice(1)}-${gradientAngle}`
+    : '';
+  const moduleFill = hasGradient ? `url(#${gradId})` : color;
+  const eyeFill = customEyeColor || moduleFill;
+
+  if (hasGradient) {
+    const gx0 = qrOffsetX + margin * mod;
+    const gy0 = qrOffsetY + margin * mod;
+    const gx1 = gx0 + size * mod;
+    const gy1 = gy0 + size * mod;
+    let x1 = gx0;
+    let y1 = gy0;
+    let x2 = gx1;
+    let y2 = gy1;
+    if (gradientAngle === 0) {
+      x1 = gx0; y1 = gy0; x2 = gx1; y2 = gy0;
+    } else if (gradientAngle === 45) {
+      x1 = gx0; y1 = gy0; x2 = gx1; y2 = gy1;
+    } else if (gradientAngle === 90) {
+      x1 = gx0; y1 = gy0; x2 = gx0; y2 = gy1;
+    } else if (gradientAngle === 135) {
+      x1 = gx1; y1 = gy0; x2 = gx0; y2 = gy1;
+    } else {
+      const rad = (gradientAngle * Math.PI) / 180;
+      const gcx = (gx0 + gx1) / 2;
+      const gcy = (gy0 + gy1) / 2;
+      const halfSpan = (size * mod) / 2;
+      x1 = Number((gcx - Math.cos(rad) * halfSpan).toFixed(1));
+      y1 = Number((gcy - Math.sin(rad) * halfSpan).toFixed(1));
+      x2 = Number((gcx + Math.cos(rad) * halfSpan).toFixed(1));
+      y2 = Number((gcy + Math.sin(rad) * halfSpan).toFixed(1));
+    }
+    parts.push(
+      `<defs><linearGradient id="${gradId}" gradientUnits="userSpaceOnUse" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><stop offset="0%" stop-color="${color}"/><stop offset="100%" stop-color="${gradientColor2}"/></linearGradient></defs>`
+    );
+  }
 
   if (!transparentBg) {
     if (hasFrame && frameStyle === 'brutalist-card') {
@@ -1009,19 +1124,19 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
       const cx = ex + 35;
       const cy = ey + 35;
       parts.push(
-        `<path fill="${color}" fill-rule="evenodd" d="M ${cx},${cy - 35} A 35,35 0 1,1 ${cx},${cy + 35} A 35,35 0 1,1 ${cx},${cy - 35} Z M ${cx},${cy - 25} A 25,25 0 1,0 ${cx},${cy + 25} A 25,25 0 1,0 ${cx},${cy - 25} Z"/>`
+        `<path fill="${eyeFill}" fill-rule="evenodd" d="M ${cx},${cy - 35} A 35,35 0 1,1 ${cx},${cy + 35} A 35,35 0 1,1 ${cx},${cy - 35} Z M ${cx},${cy - 25} A 25,25 0 1,0 ${cx},${cy + 25} A 25,25 0 1,0 ${cx},${cy - 25} Z"/>`
       );
-      parts.push(`<circle cx="${cx}" cy="${cy}" r="15" fill="${color}"/>`);
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="15" fill="${eyeFill}"/>`);
     } else if (eyeStyle === 'rounded') {
       parts.push(
-        `<path fill="${color}" fill-rule="evenodd" d="M ${ex + 18},${ey} h 34 a 18,18 0 0 1 18,18 v 34 a 18,18 0 0 1 -18,18 h -34 a 18,18 0 0 1 -18,-18 v -34 a 18,18 0 0 1 18,-18 Z M ${ex + 20},${ey + 10} h 30 a 10,10 0 0 1 10,10 v 30 a 10,10 0 0 1 -10,10 h -30 a 10,10 0 0 1 -10,-10 v -30 a 10,10 0 0 1 10,-10 Z"/>`
+        `<path fill="${eyeFill}" fill-rule="evenodd" d="M ${ex + 18},${ey} h 34 a 18,18 0 0 1 18,18 v 34 a 18,18 0 0 1 -18,18 h -34 a 18,18 0 0 1 -18,-18 v -34 a 18,18 0 0 1 18,-18 Z M ${ex + 20},${ey + 10} h 30 a 10,10 0 0 1 10,10 v 30 a 10,10 0 0 1 -10,10 h -30 a 10,10 0 0 1 -10,-10 v -30 a 10,10 0 0 1 10,-10 Z"/>`
       );
-      parts.push(`<rect x="${ex + 20}" y="${ey + 20}" width="30" height="30" rx="8" ry="8" fill="${color}"/>`);
+      parts.push(`<rect x="${ex + 20}" y="${ey + 20}" width="30" height="30" rx="8" ry="8" fill="${eyeFill}"/>`);
     } else {
       parts.push(
-        `<path fill="${color}" fill-rule="evenodd" d="M ${ex},${ey} h 70 v 70 h -70 Z M ${ex + 10},${ey + 10} v 50 h 50 v -50 Z"/>`
+        `<path fill="${eyeFill}" fill-rule="evenodd" d="M ${ex},${ey} h 70 v 70 h -70 Z M ${ex + 10},${ey + 10} v 50 h 50 v -50 Z"/>`
       );
-      parts.push(`<rect x="${ex + 20}" y="${ey + 20}" width="30" height="30" fill="${color}"/>`);
+      parts.push(`<rect x="${ex + 20}" y="${ey + 20}" width="30" height="30" fill="${eyeFill}"/>`);
     }
   });
 
@@ -1055,8 +1170,12 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
         const cx = mx + 5;
         const cy = my + 5;
         pathD += `M ${cx} ${cy - 4.6} a 4.6 4.6 0 1 0 0 9.2 a 4.6 4.6 0 1 0 0 -9.2 Z `;
+      } else if (moduleStyle === 'diamond') {
+        pathD += `M ${mx + 5} ${my + 0.4} L ${mx + 9.6} ${my + 5} L ${mx + 5} ${my + 9.6} L ${mx + 0.4} ${my + 5} Z `;
+      } else if (moduleStyle === 'classy') {
+        pathD += `M ${mx + 4.5} ${my} H ${mx + 10} V ${my + 5.5} A 4.5 4.5 0 0 1 ${mx + 5.5} ${my + 10} H ${mx} V ${my + 4.5} A 4.5 4.5 0 0 1 ${mx + 4.5} ${my} Z `;
       } else if (moduleStyle === 'rounded') {
-        parts.push(`<rect x="${mx}" y="${my}" width="10" height="10" rx="3.2" ry="3.2" fill="${color}"/>`);
+        parts.push(`<rect x="${mx}" y="${my}" width="10" height="10" rx="3.2" ry="3.2" fill="${moduleFill}"/>`);
       } else {
         pathD += `M ${mx} ${my} h 10 v 10 h -10 Z `;
       }
@@ -1064,7 +1183,7 @@ export function renderCustomSvg(qrData: QRMatrix, options: QRRenderOptions = {})
   }
 
   if (pathD) {
-    parts.push(`<path fill="${color}" d="${pathD.trim()}"/>`);
+    parts.push(`<path fill="${moduleFill}" d="${pathD.trim()}"/>`);
   }
 
   if (logoDataUrl) {
@@ -1100,4 +1219,37 @@ export function generateQrSvgString(payload: string, options: QRRenderOptions = 
   const ecl: ErrorCorrectionLevel = hasValidLogo ? 'H' : options.ecl || 'M';
   const qrData = makeQR(payload, ecl);
   return renderCustomSvg(qrData, options);
+}
+
+/**
+ * Calcula o tamanho físico recomendado de impressão (em centímetros) com base na regra
+ * óptica 10:1 ajustada à densidade da versão ISO/IEC 18004 (módulos = version * 4 + 17).
+ */
+export function getRecommendedPrintSizeCm(
+  version: number,
+  distanceMeters: number
+): { minCm: number; idealCm: number; moduleMm: number; densityLabel: string } {
+  const v = Math.max(1, Math.min(40, Math.round(Number.isFinite(version) ? version : 1)));
+  const dist = Math.max(0.1, Number.isFinite(distanceMeters) ? distanceMeters : 0.3);
+  const modules = v * 4 + 17;
+
+  // Regra 10:1 (10cm por metro de distância) escalada pela densidade relativa a V3 (29 módulos),
+  // respeitando o piso físico de 2.0 cm e módulo mínimo imprimível de 0.4 mm.
+  const densityScale = Math.max(1, modules / 29);
+  const opticalMinCm = dist * 10 * densityScale;
+  const physicalMinCm = (modules * 0.4) / 10;
+  const minCm = Number(Math.max(2.0, opticalMinCm, physicalMinCm).toFixed(1));
+  const idealCm = Number((minCm * 1.3).toFixed(1));
+  const moduleMm = Number(((idealCm * 10) / modules).toFixed(2));
+
+  let densityLabel = 'Baixa (Leitura Ultra-Rápida)';
+  if (v > 14) {
+    densityLabel = 'Muito Alta (Impressão Grande Obrigatória)';
+  } else if (v > 9) {
+    densityLabel = 'Alta (Requer Boa Impressão)';
+  } else if (v > 4) {
+    densityLabel = 'Moderada (Padrão Comercial)';
+  }
+
+  return { minCm, idealCm, moduleMm, densityLabel };
 }

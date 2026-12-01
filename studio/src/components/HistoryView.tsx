@@ -1,10 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Search,
   Copy,
   Edit3,
   Trash2,
   Download,
+  Upload,
   History as HistoryIcon,
   AlertTriangle,
   Star,
@@ -32,6 +33,7 @@ interface HistoryViewProps {
   onDelete: (id: string) => void;
   onClearAll: (keepPinned?: boolean) => void;
   onExportJson: () => void;
+  onImportJson: (rawJson: string) => void;
   onExportCsv?: () => void;
   showToast: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
@@ -48,7 +50,12 @@ const PROTOCOL_HUMAN_NAMES: Record<QRProtocolType, string> = {
   tel: 'Telefone',
   geo: 'Local / Mapa',
   text: 'Texto',
+  social: 'Redes Sociais',
+  review: 'Avaliação Google',
+  utm: 'Campanha UTM',
 };
+
+const MAX_IMPORT_JSON_BYTES = 2 * 1024 * 1024;
 
 export const HistoryView: React.FC<HistoryViewProps> = ({
   items,
@@ -58,6 +65,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   onDelete,
   onClearAll,
   onExportJson,
+  onImportJson,
   onExportCsv,
   showToast,
 }) => {
@@ -65,8 +73,40 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [showConfirmClearModal, setShowConfirmClearModal] = useState(false);
   const [keepPinnedOnClear, setKeepPinnedOnClear] = useState(true);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
-  const pinnedCount = useMemo(() => items.filter((x) => Boolean(x.pinned)).length, [items]);
+  const stats = useMemo(() => {
+    let genCount = 0;
+    let scanCount = 0;
+    let pinCount = 0;
+    const typeCounts = new Map<QRProtocolType, number>();
+
+    for (const item of items) {
+      if (item.source === 'scan') scanCount++;
+      else genCount++;
+      if (item.pinned) pinCount++;
+      typeCounts.set(item.type, (typeCounts.get(item.type) || 0) + 1);
+    }
+
+    let topType: QRProtocolType | null = null;
+    let topCount = 0;
+    typeCounts.forEach((cnt, t) => {
+      if (cnt > topCount) {
+        topCount = cnt;
+        topType = t;
+      }
+    });
+
+    return {
+      genCount,
+      scanCount,
+      pinCount,
+      topProtocolLabel: topType ? PROTOCOL_HUMAN_NAMES[topType] || topType : '—',
+      topProtocolCount: topCount,
+    };
+  }, [items]);
+
+  const pinnedCount = stats.pinCount;
 
   const sortedAndFiltered = useMemo(() => {
     const matching = items.filter((item) => {
@@ -74,7 +114,9 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       if (activeFilter === 'scan' && item.source !== 'scan') return false;
       if (activeFilter === 'gen' && item.source !== 'gen') return false;
       if (
-        ['whatsapp', 'pix', 'wifi', 'url', 'vcard', 'event'].includes(activeFilter) &&
+        ['whatsapp', 'pix', 'wifi', 'url', 'vcard', 'event', 'social', 'review', 'utm'].includes(
+          activeFilter
+        ) &&
         item.type !== activeFilter
       ) {
         return false;
@@ -101,15 +143,37 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const filters = [
     { id: 'all', label: `Todos (${items.length})` },
     { id: 'pinned', label: `★ Fixados (${pinnedCount})` },
-    { id: 'gen', label: `Criados (${items.filter((x) => x.source === 'gen').length})` },
-    { id: 'scan', label: `Escaneados (${items.filter((x) => x.source === 'scan').length})` },
+    { id: 'gen', label: `Criados (${stats.genCount})` },
+    { id: 'scan', label: `Escaneados (${stats.scanCount})` },
     { id: 'whatsapp', label: 'WhatsApp' },
     { id: 'pix', label: 'PIX' },
     { id: 'vcard', label: 'Contato' },
     { id: 'event', label: 'Evento' },
     { id: 'wifi', label: 'Wi-Fi' },
     { id: 'url', label: 'Site / Link' },
+    { id: 'social', label: 'Redes' },
+    { id: 'review', label: 'Avaliação' },
+    { id: 'utm', label: 'UTM' },
   ];
+
+  const handleImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_IMPORT_JSON_BYTES) {
+      showToast('Arquivo de backup excede o limite de 2 MB.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = String(ev.target?.result || '');
+      onImportJson(text);
+    };
+    reader.onerror = () => {
+      showToast('Não foi possível ler o arquivo de backup JSON.', 'error');
+    };
+    reader.readAsText(file);
+  };
 
   const handleCopyPayload = async (payload: string) => {
     const ok = await copyTextSafe(payload);
@@ -134,6 +198,22 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="brutal-btn min-h-[44px] px-3.5 py-2 bg-[var(--accent)] text-[#0C0C0C] text-xs font-bold uppercase flex items-center gap-1.5 whitespace-nowrap"
+          >
+            <Upload className="w-4 h-4" />
+            Importar Backup .JSON
+          </button>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            aria-label="Selecionar arquivo de backup JSON para restaurar histórico"
+            onChange={handleImportFileChange}
+          />
           <button
             type="button"
             onClick={onExportJson}
@@ -166,6 +246,45 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             <Trash2 className="w-4 h-4" />
             Limpar Histórico
           </button>
+        </div>
+      </div>
+
+      {/* Mini Painel de Estatísticas Locais */}
+      <div
+        role="region"
+        aria-label="Resumo estatístico do histórico local"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3"
+      >
+        <div className="brutal-card p-3.5 bg-[var(--surface)]">
+          <div className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)] font-bold">
+            Gerados
+          </div>
+          <div className="font-display text-2xl mt-0.5">{stats.genCount}</div>
+        </div>
+        <div className="brutal-card p-3.5 bg-[var(--surface)]">
+          <div className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)] font-bold">
+            Lidos (Scanner)
+          </div>
+          <div className="font-display text-2xl mt-0.5">{stats.scanCount}</div>
+        </div>
+        <div className="brutal-card p-3.5 bg-[var(--surface)]">
+          <div className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)] font-bold">
+            Fixados ★
+          </div>
+          <div className="font-display text-2xl mt-0.5">{stats.pinCount}</div>
+        </div>
+        <div className="brutal-card p-3.5 bg-[var(--surface)]">
+          <div className="font-mono-tabular text-[11px] uppercase text-[var(--fg-muted)] font-bold">
+            Top Protocolo
+          </div>
+          <div className="font-display text-base sm:text-lg mt-1 truncate" title={stats.topProtocolLabel}>
+            {stats.topProtocolLabel}
+          </div>
+          {stats.topProtocolCount > 0 && (
+            <div className="font-mono-tabular text-[11px] text-[var(--fg-muted)]">
+              {stats.topProtocolCount} registro{stats.topProtocolCount === 1 ? '' : 's'}
+            </div>
+          )}
         </div>
       </div>
 

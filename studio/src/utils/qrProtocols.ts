@@ -14,7 +14,21 @@ export type QRProtocolType =
   | 'sms'
   | 'tel'
   | 'geo'
-  | 'text';
+  | 'text'
+  | 'social'
+  | 'review'
+  | 'utm';
+
+export type SocialPlatform = 'instagram' | 'linkedin' | 'tiktok' | 'youtube' | 'x' | 'custom';
+
+export interface UtmInput {
+  url: string;
+  source: string;
+  medium?: string;
+  campaign?: string;
+  content?: string;
+  term?: string;
+}
 
 export interface PixInput {
   key: string;
@@ -60,7 +74,9 @@ export interface BusinessCardContact {
   website: string;
   accentColor?: string;
   cardTheme?: 'brutalist-light' | 'executive-dark' | 'industrial-yellow' | 'emerald-studio';
-  qrTarget?: 'vcard' | 'whatsapp';
+  qrTarget?: 'vcard' | 'whatsapp' | 'website' | 'pix';
+  tagline?: string;
+  pixKey?: string;
 }
 
 export function isSafeUrlScheme(url: string): boolean {
@@ -117,6 +133,106 @@ export function buildWhatsappUrl(rawPhone: string, message?: string): string {
   const clean = normalizeWhatsappNumber(rawPhone);
   const msg = (message || '').trim();
   return `https://wa.me/${clean}${msg ? '?text=' + encodeURIComponent(msg) : ''}`;
+}
+
+export function buildSocialUrl(platform: SocialPlatform, handleOrUrl: string): string {
+  const raw = String(handleOrUrl || '').trim();
+  if (!raw) return '';
+
+  if (platform === 'custom') {
+    if (!isSafeUrlScheme(raw)) return '';
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    return isSafeUrlScheme(raw) ? raw : '';
+  }
+
+  // Bloqueia esquemas inseguros (javascript:, data:, etc.) mesmo em plataformas conhecidas
+  const cleanedScheme = raw.replace(/[\u0000-\u0020\u007F]+/g, '');
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleanedScheme) && !isSafeUrlScheme(raw)) {
+    return '';
+  }
+
+  const handle = raw.replace(/^@+/, '').replace(/^\/+/, '').trim();
+  if (!handle) return '';
+
+  switch (platform) {
+    case 'instagram':
+      return `https://instagram.com/${handle}`;
+    case 'linkedin':
+      if (/^(?:in|company|school)\//i.test(handle)) {
+        return `https://linkedin.com/${handle}`;
+      }
+      return `https://linkedin.com/in/${handle}`;
+    case 'tiktok':
+      return `https://tiktok.com/@${handle}`;
+    case 'youtube':
+      if (/^(?:c|channel|user)\//i.test(handle)) {
+        return `https://youtube.com/${handle}`;
+      }
+      return `https://youtube.com/@${handle}`;
+    case 'x':
+      return `https://x.com/${handle}`;
+    default:
+      return isSafeUrlScheme(raw) ? `https://${handle}` : '';
+  }
+}
+
+export function buildGoogleReviewUrl(placeIdOrUrl: string): string {
+  const raw = String(placeIdOrUrl || '').trim();
+  if (!raw) return '';
+
+  if (/^https?:\/\//i.test(raw)) {
+    return isSafeUrlScheme(raw) ? raw : '';
+  }
+
+  const cleanedScheme = raw.replace(/[\u0000-\u0020\u007F]+/g, '');
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleanedScheme)) {
+    return '';
+  }
+
+  if (/^(?:www\.)?(?:search\.google\.com\/local\/writereview|g\.page\/r\/|maps\.google\.com\/)/i.test(raw)) {
+    return `https://${raw}`;
+  }
+
+  const cleanPlaceId = raw.replace(/\s+/g, '');
+  if (!cleanPlaceId) return '';
+  return `https://search.google.com/local/writereview?placeid=${encodeURIComponent(cleanPlaceId)}`;
+}
+
+export function buildUtmUrl(input: UtmInput): string {
+  const rawUrl = String(input?.url || '').trim();
+  if (!rawUrl || !isSafeUrlScheme(rawUrl)) return '';
+
+  const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+  let urlObj: URL;
+  try {
+    urlObj = new URL(normalized);
+  } catch {
+    return '';
+  }
+
+  if (urlObj.protocol !== 'http:' && urlObj.protocol !== 'https:') {
+    return '';
+  }
+
+  const params: Array<[string, string | undefined]> = [
+    ['utm_source', input.source],
+    ['utm_medium', input.medium],
+    ['utm_campaign', input.campaign],
+    ['utm_content', input.content],
+    ['utm_term', input.term],
+  ];
+
+  for (const [key, val] of params) {
+    const cleanVal = String(val || '').trim();
+    if (cleanVal) {
+      urlObj.searchParams.set(key, cleanVal);
+    }
+  }
+
+  return urlObj.toString();
 }
 
 export function buildVCard({
@@ -447,7 +563,21 @@ export function detectPayloadType(str: string): QRProtocolType {
   if (/^sms(to)?:/i.test(s)) return 'sms';
   if (/^geo:/i.test(s)) return 'geo';
   if (/^(?:https?:\/\/)?(?:www\.)?(?:wa\.me\/|api\.whatsapp\.com\/)/i.test(s)) return 'whatsapp';
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i.test(s) || /^(https?:\/\/|www\.)/i.test(s)) return 'url';
+  if (/^(?:https?:\/\/)?(?:www\.)?(?:search\.google\.com\/local\/writereview|g\.page\/r\/)/i.test(s)) {
+    return 'review';
+  }
+  const isUrlLike = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//i.test(s) || /^(https?:\/\/|www\.)/i.test(s);
+  if (isUrlLike && /[?&]utm_source=[^&]+/i.test(s)) {
+    return 'utm';
+  }
+  if (
+    /^(?:https?:\/\/)?(?:www\.|m\.)?(?:instagram\.com|linkedin\.com|tiktok\.com|youtube\.com|youtu\.be|x\.com|twitter\.com)\//i.test(
+      s
+    )
+  ) {
+    return 'social';
+  }
+  if (isUrlLike) return 'url';
   return 'text';
 }
 
@@ -696,6 +826,90 @@ export function parseScannedPayloadToFields(payload: string): ParsedPayloadField
       fields: {
         geo_lat: coords[0] || '',
         geo_lng: coords[1] || '',
+      },
+    };
+  }
+
+  if (type === 'review') {
+    const placeIdMatch = s.match(/[?&]placeid=([^&]+)/i);
+    const placeId = placeIdMatch ? safeDecodeURIComponent(placeIdMatch[1]) : '';
+    return {
+      type: 'review',
+      fields: {
+        review_input: placeId || s,
+        review_url: s,
+      },
+    };
+  }
+
+  if (type === 'utm') {
+    let baseUrl = s;
+    let source = '';
+    let medium = '';
+    let campaign = '';
+    let content = '';
+    let term = '';
+    try {
+      const normalized = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+      const u = new URL(normalized);
+      source = u.searchParams.get('utm_source') || '';
+      medium = u.searchParams.get('utm_medium') || '';
+      campaign = u.searchParams.get('utm_campaign') || '';
+      content = u.searchParams.get('utm_content') || '';
+      term = u.searchParams.get('utm_term') || '';
+      ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach((k) =>
+        u.searchParams.delete(k)
+      );
+      baseUrl = u.toString();
+    } catch {
+      // mantém baseUrl original se malformada
+    }
+    return {
+      type: 'utm',
+      fields: {
+        utm_url: baseUrl,
+        utm_source: source,
+        utm_medium: medium,
+        utm_campaign: campaign,
+        utm_content: content,
+        utm_term: term,
+      },
+    };
+  }
+
+  if (type === 'social') {
+    let platform: SocialPlatform = 'custom';
+    let handle = s;
+    try {
+      const normalized = /^https?:\/\//i.test(s) ? s : `https://${s}`;
+      const u = new URL(normalized);
+      const host = u.hostname.toLowerCase().replace(/^(?:www\.|m\.)/, '');
+      const cleanPath = u.pathname.replace(/^\/+|\/+$/g, '');
+      if (host === 'instagram.com') {
+        platform = 'instagram';
+        handle = cleanPath.split('/')[0] || '';
+      } else if (host === 'linkedin.com') {
+        platform = 'linkedin';
+        handle = cleanPath.replace(/^in\//i, '') || '';
+      } else if (host === 'tiktok.com') {
+        platform = 'tiktok';
+        handle = cleanPath.replace(/^@/, '').split('/')[0] || '';
+      } else if (host === 'youtube.com' || host === 'youtu.be') {
+        platform = 'youtube';
+        handle = cleanPath.replace(/^@/, '') || '';
+      } else if (host === 'x.com' || host === 'twitter.com') {
+        platform = 'x';
+        handle = cleanPath.split('/')[0] || '';
+      }
+    } catch {
+      platform = 'custom';
+    }
+    return {
+      type: 'social',
+      fields: {
+        social_platform: platform,
+        social_handle: handle,
+        social_url: s,
       },
     };
   }
@@ -994,7 +1208,13 @@ export function renderBusinessCardSvg(
 
   // Legenda abaixo do QR Code com contraste WCAG >= 4.5:1 garantido
   const ctaLabel =
-    contact.qrTarget === 'whatsapp' ? 'CHAME NO WHATSAPP' : 'SALVAR CONTATO NA AGENDA';
+    contact.qrTarget === 'whatsapp'
+      ? 'CHAME NO WHATSAPP'
+      : contact.qrTarget === 'website'
+        ? 'ACESSE NOSSO SITE'
+        : contact.qrTarget === 'pix'
+          ? 'PAGAR COM PIX'
+          : 'SALVAR CONTATO NA AGENDA';
   const ctaTextCol = hexLuminance(t.accent) > 0.179 ? '#0C0C0C' : '#F4F4EF';
   parts.push(
     `<rect x="${qrX}" y="${qrY + qrSize + 18}" width="${qrSize}" height="42" fill="${t.accent}" stroke="#0C0C0C" stroke-width="3"/>`
@@ -1038,6 +1258,353 @@ export function renderBusinessCardSvg(
 
   parts.push('</svg>');
   return parts.join('');
+}
+
+/**
+ * Renderiza o VERSO de um Cartão de Visita Vetorial (90x50mm = 1063x591px @ 300 DPI)
+ * mantendo a identidade visual do tema escolhido, marca/empresa em destaque,
+ * tagline opcional, QR Code centralizado e CTA com contraste WCAG AA.
+ */
+export function renderBusinessCardBackSvg(
+  contact: BusinessCardContact,
+  qrSvgInner: string,
+  includeCropMarks = true
+): string {
+  const escXml = (s: string) =>
+    String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const safeHex = (col: string | undefined, fallback: string) =>
+    col && /^#[0-9a-f]{3,8}$/i.test(col.trim()) ? col.trim() : fallback;
+
+  const hexLuminance = (hexColor: string): number => {
+    let hex = (hexColor || '#000000').replace('#', '').trim();
+    if (hex.length === 3) {
+      hex = hex
+        .split('')
+        .map((c) => c + c)
+        .join('');
+    }
+    if (hex.length < 6) return 0;
+    const r = parseInt(hex.substring(0, 2), 16) / 255;
+    const g = parseInt(hex.substring(2, 4), 16) / 255;
+    const b = parseInt(hex.substring(4, 6), 16) / 255;
+    const [R, G, B] = [r, g, b].map((v) =>
+      v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    );
+    return R * 0.2126 + G * 0.7152 + B * 0.0722;
+  };
+
+  const truncateText = (str: string, maxChars: number): string => {
+    const s = String(str || '').trim();
+    return s.length > maxChars ? s.slice(0, maxChars - 1).trimEnd() + '…' : s;
+  };
+
+  const cardW = 1063;
+  const cardH = 591;
+  const bleed = includeCropMarks ? 36 : 0;
+  const totalW = cardW + bleed * 2;
+  const totalH = cardH + bleed * 2;
+
+  const themes = {
+    'brutalist-light': {
+      bg: '#F4F4EF',
+      fg: '#0C0C0C',
+      muted: '#52524E',
+      accent: safeHex(contact.accentColor, '#25D366'),
+      qrBoxBg: '#FFFFFF',
+      borderCol: '#0C0C0C',
+    },
+    'executive-dark': {
+      bg: '#0E0E11',
+      fg: '#F4F4EF',
+      muted: '#A1A1AA',
+      accent: safeHex(contact.accentColor, '#32BCAD'),
+      qrBoxBg: '#FFFFFF',
+      borderCol: '#27272A',
+    },
+    'industrial-yellow': {
+      bg: '#FACC15',
+      fg: '#0C0C0C',
+      muted: '#27272A',
+      accent: '#0C0C0C',
+      qrBoxBg: '#FFFFFF',
+      borderCol: '#0C0C0C',
+    },
+    'emerald-studio': {
+      bg: '#064E3B',
+      fg: '#ECFDF5',
+      muted: '#A7F3D0',
+      accent: '#34D399',
+      qrBoxBg: '#FFFFFF',
+      borderCol: '#047857',
+    },
+  };
+
+  const t = themes[contact.cardTheme || 'brutalist-light'] || themes['brutalist-light'];
+
+  const vbMatch = qrSvgInner.match(/viewBox="([^"]+)"/);
+  const qrViewBox = vbMatch ? escXml(vbMatch[1]) : '0 0 330 330';
+  const innerSvgContent = qrSvgInner
+    .replace(/^[\s\S]*?<svg[^>]*>/i, '')
+    .replace(/<\/svg>\s*$/i, '');
+
+  const centerX = totalW / 2;
+  const hasTagline = Boolean(contact.tagline && contact.tagline.trim());
+  const brandTitle = truncateText((contact.company || contact.fullName || 'QR PRO').toUpperCase(), 32);
+  const brandFontSize = brandTitle.length > 24 ? 30 : brandTitle.length > 18 ? 34 : 38;
+
+  const qrSize = 276;
+  const qrX = Math.round(centerX - qrSize / 2);
+  const qrY = bleed + (hasTagline ? 156 : 138);
+
+  const ctaLabel =
+    contact.qrTarget === 'whatsapp'
+      ? 'CHAME NO WHATSAPP'
+      : contact.qrTarget === 'website'
+        ? 'ACESSE NOSSO SITE'
+        : contact.qrTarget === 'pix'
+          ? 'PAGAR COM PIX'
+          : 'ESCANEIE PARA CONECTAR';
+  const ctaTextCol = hexLuminance(t.accent) > 0.179 ? '#0C0C0C' : '#F4F4EF';
+
+  const parts: string[] = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}">`
+  );
+  parts.push(`<title>Verso Cartão de Visita - ${escXml(contact.company || contact.fullName)}</title>`);
+
+  // Fundo + borda estrutural
+  parts.push(`<rect x="0" y="0" width="${totalW}" height="${totalH}" fill="${t.bg}"/>`);
+  parts.push(
+    `<rect x="${bleed}" y="${bleed}" width="${cardW}" height="${cardH}" fill="${t.bg}" stroke="${t.borderCol}" stroke-width="4"/>`
+  );
+
+  // Barras superior e inferior de destaque Neo-Brutalista
+  parts.push(`<rect x="0" y="${bleed}" width="${totalW}" height="18" fill="${t.accent}"/>`);
+  parts.push(`<rect x="0" y="${bleed + cardH - 10}" width="${totalW}" height="10" fill="${t.accent}"/>`);
+
+  // Nome da empresa / marca em destaque
+  parts.push(
+    `<text x="${centerX}" y="${bleed + 86}" fill="${t.fg}" font-family="'Archivo Black', 'Space Grotesk', sans-serif" font-weight="900" font-size="${brandFontSize}" text-anchor="middle" letter-spacing="2px">${escXml(
+      brandTitle
+    )}</text>`
+  );
+
+  // Tagline opcional
+  if (hasTagline) {
+    const safeTagline = truncateText(contact.tagline!.trim(), 56);
+    parts.push(
+      `<text x="${centerX}" y="${bleed + 124}" fill="${t.muted}" font-family="'Space Grotesk', sans-serif" font-weight="600" font-size="20" text-anchor="middle" letter-spacing="0.5px">${escXml(
+        safeTagline
+      )}</text>`
+    );
+  }
+
+  // QR Code centralizado com sombra dura Neo-Brutalista
+  parts.push(
+    `<rect x="${qrX + 8}" y="${qrY + 8}" width="${qrSize}" height="${qrSize}" fill="#0C0C0C" opacity="0.85"/>`
+  );
+  parts.push(
+    `<rect x="${qrX}" y="${qrY}" width="${qrSize}" height="${qrSize}" fill="${t.qrBoxBg}" stroke="#0C0C0C" stroke-width="4"/>`
+  );
+  parts.push(
+    `<svg x="${qrX + 12}" y="${qrY + 12}" width="${qrSize - 24}" height="${qrSize - 24}" viewBox="${qrViewBox}">`
+  );
+  parts.push(innerSvgContent);
+  parts.push(`</svg>`);
+
+  // CTA centralizado abaixo do QR
+  const ctaW = 380;
+  const ctaX = Math.round(centerX - ctaW / 2);
+  const ctaY = qrY + qrSize + 20;
+  parts.push(
+    `<rect x="${ctaX}" y="${ctaY}" width="${ctaW}" height="42" fill="${t.accent}" stroke="#0C0C0C" stroke-width="3"/>`
+  );
+  parts.push(
+    `<text x="${centerX}" y="${ctaY + 28}" fill="${ctaTextCol}" font-family="'JetBrains Mono', monospace" font-weight="800" font-size="18" text-anchor="middle" letter-spacing="1px">${ctaLabel}</text>`
+  );
+
+  // Marcas de Corte Profissionais (Crop Marks 90x50mm)
+  if (includeCropMarks) {
+    const cCol = hexLuminance(t.bg) > 0.25 ? '#0C0C0C' : '#F4F4EF';
+    parts.push(`<line x1="0" y1="${bleed}" x2="${bleed - 6}" y2="${bleed}" stroke="${cCol}" stroke-width="2"/>`);
+    parts.push(`<line x1="${bleed}" y1="0" x2="${bleed}" y2="${bleed - 6}" stroke="${cCol}" stroke-width="2"/>`);
+    parts.push(
+      `<line x1="${totalW - bleed + 6}" y1="${bleed}" x2="${totalW}" y2="${bleed}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<line x1="${totalW - bleed}" y1="0" x2="${totalW - bleed}" y2="${bleed - 6}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<line x1="0" y1="${totalH - bleed}" x2="${bleed - 6}" y2="${totalH - bleed}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<line x1="${bleed}" y1="${totalH - bleed + 6}" x2="${bleed}" y2="${totalH}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<line x1="${totalW - bleed + 6}" y1="${totalH - bleed}" x2="${totalW}" y2="${totalH - bleed}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<line x1="${totalW - bleed}" y1="${totalH - bleed + 6}" x2="${totalW - bleed}" y2="${totalH}" stroke="${cCol}" stroke-width="2"/>`
+    );
+    parts.push(
+      `<text x="${bleed}" y="${bleed - 10}" fill="${cCol}" opacity="0.75" font-family="monospace" font-size="13">VERSO · FORMATO FINAL: 90x50mm · 300 DPI · SANGRIA + MARCAS DE CORTE</text>`
+    );
+  }
+
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+const VALID_PROTOCOL_TYPES = new Set<QRProtocolType>([
+  'whatsapp',
+  'url',
+  'pix',
+  'wifi',
+  'vcard',
+  'event',
+  'email',
+  'sms',
+  'tel',
+  'geo',
+  'text',
+  'social',
+  'review',
+  'utm',
+]);
+
+/**
+ * Valida e sanitiza um backup JSON do Histórico do QR PRO (até 200 itens).
+ */
+export function validateHistoryImportJson(rawJson: string): {
+  valid: boolean;
+  items: Array<{
+    id: string;
+    type: QRProtocolType;
+    source: 'gen' | 'scan';
+    label: string;
+    payload: string;
+    timestamp: number;
+    pinned?: boolean;
+  }>;
+  error?: string;
+} {
+  if (!rawJson || typeof rawJson !== 'string') {
+    return { valid: false, items: [], error: 'Conteúdo JSON vazio ou inválido.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { valid: false, items: [], error: 'Arquivo JSON malformado ou corrompido.' };
+  }
+
+  let rawList: unknown;
+  if (Array.isArray(parsed)) {
+    rawList = parsed;
+  } else if (parsed && typeof parsed === 'object') {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.items)) rawList = obj.items;
+    else if (Array.isArray(obj.history)) rawList = obj.history;
+  }
+
+  if (!Array.isArray(rawList)) {
+    return {
+      valid: false,
+      items: [],
+      error: 'Formato de backup inválido: esperado uma lista de itens de histórico.',
+    };
+  }
+
+  const MAX_IMPORT_ITEMS = 200;
+  const now = Date.now();
+  const seenIds = new Set<string>();
+  const cleanItems: Array<{
+    id: string;
+    type: QRProtocolType;
+    source: 'gen' | 'scan';
+    label: string;
+    payload: string;
+    timestamp: number;
+    pinned?: boolean;
+  }> = [];
+
+  for (let idx = 0; idx < rawList.length && cleanItems.length < MAX_IMPORT_ITEMS; idx++) {
+    const entry = rawList[idx];
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+
+    if (typeof rec.payload !== 'string') continue;
+    const payload = rec.payload.trim().slice(0, 4096);
+    if (!payload) continue;
+
+    let id =
+      typeof rec.id === 'string' && rec.id.trim()
+        ? rec.id
+            .trim()
+            .replace(/[\u0000-\u001F\u007F]/g, '')
+            .slice(0, 80)
+        : `imp_${now}_${idx}`;
+    if (seenIds.has(id)) {
+      id = `${id}_${idx}`;
+    }
+    seenIds.add(id);
+
+    const rawType = typeof rec.type === 'string' ? (rec.type.trim().toLowerCase() as QRProtocolType) : null;
+    const type: QRProtocolType =
+      rawType && VALID_PROTOCOL_TYPES.has(rawType) ? rawType : detectPayloadType(payload);
+
+    const source: 'gen' | 'scan' = rec.source === 'scan' ? 'scan' : 'gen';
+
+    const rawLabel = typeof rec.label === 'string' ? rec.label : '';
+    const label =
+      rawLabel
+        .replace(/[\u0000-\u001F\u007F]/g, ' ')
+        .trim()
+        .slice(0, 160) || payload.slice(0, 60);
+
+    const rawTs = Number(rec.timestamp);
+    const timestamp = Number.isFinite(rawTs) && rawTs > 0 ? Math.floor(rawTs) : now;
+
+    const item: {
+      id: string;
+      type: QRProtocolType;
+      source: 'gen' | 'scan';
+      label: string;
+      payload: string;
+      timestamp: number;
+      pinned?: boolean;
+    } = {
+      id,
+      type,
+      source,
+      label,
+      payload,
+      timestamp,
+    };
+
+    if (typeof rec.pinned === 'boolean') {
+      item.pinned = rec.pinned;
+    }
+
+    cleanItems.push(item);
+  }
+
+  if (rawList.length > 0 && cleanItems.length === 0) {
+    return {
+      valid: false,
+      items: [],
+      error: 'Nenhum item válido encontrado no arquivo de backup.',
+    };
+  }
+
+  return { valid: true, items: cleanItems };
 }
 
 /**
@@ -1363,8 +1930,15 @@ export function analyzePayloadSecurity(payload: string): PayloadSecurityReport {
     };
   }
 
-  // 2. Inspeção de URLs, Deep Links e Links de WhatsApp
-  if (type === 'url' || type === 'whatsapp' || isHttpLike) {
+  // 2. Inspeção de URLs, Deep Links, Redes Sociais, Avaliações, UTM e Links de WhatsApp
+  if (
+    type === 'url' ||
+    type === 'whatsapp' ||
+    type === 'social' ||
+    type === 'review' ||
+    type === 'utm' ||
+    isHttpLike
+  ) {
     if (
       explicitScheme &&
       explicitScheme !== 'http:' &&

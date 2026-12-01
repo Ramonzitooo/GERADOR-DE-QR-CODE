@@ -7,6 +7,7 @@ import {
   calculateContrastRatio,
   generateQrSvgString,
   validateQrMatrixIntegrity,
+  getRecommendedPrintSizeCm,
   sanitizeSvg,
   utf8Encode,
   escapeXml,
@@ -26,6 +27,9 @@ import {
   buildICalendar,
   buildWifi,
   buildWhatsappUrl,
+  buildSocialUrl,
+  buildGoogleReviewUrl,
+  buildUtmUrl,
   buildMailto,
   buildSms,
   isSafeUrlScheme,
@@ -33,6 +37,8 @@ import {
   parseScannedPayloadToFields,
   parseBatchItemsFromText,
   renderBusinessCardSvg,
+  renderBusinessCardBackSvg,
+  validateHistoryImportJson,
   sanitizeCsvCell,
   formatHistoryCsv,
   analyzePayloadSecurity,
@@ -277,7 +283,7 @@ test('Optical round-trip decoding with jsQR across V1, V7, V20 x L/M/Q/H and UTF
     },
     {
       label: 'V20 large (~370 bytes)',
-      text: 'QRPRO-V20-STRESS:' + 'A1B2C3D4E5F6G7H8I9J0'.repeat(17) + ':END',
+      text: 'qrpro-v20-stress:' + 'a1b2c3d4e5f6g7h8i9j0'.repeat(17) + ':end',
     },
   ];
 
@@ -304,7 +310,7 @@ test('Optical round-trip decoding with jsQR across V1, V7, V20 x L/M/Q/H and UTF
     ).version,
     7
   );
-  assert.equal(makeQR('QRPRO-V20-STRESS:' + 'A1B2C3D4E5F6G7H8I9J0'.repeat(17) + ':END', 'H').version, 20);
+  assert.equal(makeQR('qrpro-v20-stress:' + 'a1b2c3d4e5f6g7h8i9j0'.repeat(17) + ':end', 'H').version, 20);
 
   // Round-trip UTF-8 multibyte e emojis
   const utf8Text = 'Olá São Paulo! Pagamento PIX R$ 150,50 — Café & Pão 🚀✨';
@@ -764,5 +770,275 @@ test('SVG Sanitizer Hardening: blocks inline style url()/@import/expression(), f
   assert.ok(sanitized.includes('href="data:image/png;base64,iVBORw0KGgo="'));
   assert.ok(sanitized.includes('href="#safe-local-id"'));
   assert.ok(!sanitized.includes('<use href="data:'));
+});
+
+test('ISO 18004 automatic encoding modes (numeric, alphanumeric, byte) with jsQR optical round-trip & version compression', () => {
+  const levels: ErrorCorrectionLevel[] = ['L', 'M', 'Q', 'H'];
+
+  // 1. Numeric mode (remainders 1, 2, 0 and long V10+ numeric string)
+  const numericSamples = [
+    '5511999998888', // 13 digits (rem 1)
+    '55119999988880', // 14 digits (rem 2)
+    '551199999888800', // 15 digits (rem 0)
+    '0123456789'.repeat(30), // 300 digits -> exercises V10+ (12-bit count indicator)
+  ];
+  for (const numText of numericSamples) {
+    for (const ecl of levels) {
+      const qr = makeQR(numText, ecl);
+      assert.equal(qr.encodingMode, 'numeric');
+      assert.equal(validateQrMatrixIntegrity(qr).valid, true);
+      const { data, width, height } = rasterizeQrMatrixToRgba(qr, 3, 4);
+      const decoded = jsQR(data, width, height);
+      assert.ok(decoded, `jsQR failed numeric (${numText.length} digits, ${ecl})`);
+      assert.equal(decoded.data, numText);
+    }
+  }
+  // 34 digits fits in V1-M in numeric mode (114 data + 14 header = 128 bits = 16 bytes),
+  // whereas byte mode would require V3-M!
+  const compactNum = makeQR('1234567890123456789012345678901234', 'M');
+  assert.equal(compactNum.encodingMode, 'numeric');
+  assert.equal(compactNum.version, 1);
+
+  // 2. Alphanumeric mode (even, odd, all special chars, and real PIX EMVCo payload)
+  const pixPayload = buildPix({
+    key: '(11) 98765-4321',
+    name: 'Ramon Cavalcanti',
+    city: 'São Paulo',
+    amount: '150,50',
+    txid: 'PEDIDO2026',
+  });
+  const alnumSamples = [
+    'HTTPS://QRPRO.APP/PIX-2026', // even length
+    'QRPRO*2026$%+-./: 9', // odd length + all special alphanumeric symbols
+    pixPayload, // real PIX EMVCo (100% uppercase/digits/allowed symbols -> alphanumeric!)
+    'QRPRO-ALNUM-V10:' + 'A1B2C3D4E5F6G7H8I9J0'.repeat(17) + ':END', // V10+ (11-bit count)
+  ];
+  for (const alnumText of alnumSamples) {
+    for (const ecl of levels) {
+      const qr = makeQR(alnumText, ecl);
+      assert.equal(qr.encodingMode, 'alphanumeric', `Expected alphanumeric for ${alnumText.slice(0, 30)}`);
+      assert.equal(validateQrMatrixIntegrity(qr).valid, true);
+      const { data, width, height } = rasterizeQrMatrixToRgba(qr, 3, 4);
+      const decoded = jsQR(data, width, height);
+      assert.ok(decoded, `jsQR failed alphanumeric (${alnumText.slice(0, 24)}, ${ecl})`);
+      assert.equal(decoded.data, alnumText);
+    }
+  }
+  // Prove PIX EMVCo compresses to a smaller version in alphanumeric vs byte mode
+  const pixQrH = makeQR(pixPayload, 'H');
+  assert.equal(pixQrH.encodingMode, 'alphanumeric');
+  // At ECC H, pixPayload (~140 chars) in byte mode needs V11 (151B), while alphanumeric fits in V8/V9!
+  assert.ok(pixQrH.version <= 9, `Expected PIX ECC H version <= 9 via alphanumeric, got V${pixQrH.version}`);
+
+  // 3. Byte mode (UTF-8 accents + emojis)
+  const byteText = 'Olá Recife! Café ☕ & QR PRO 🚀';
+  const qrByte = makeQR(byteText, 'M');
+  assert.equal(qrByte.encodingMode, 'byte');
+  const rgbaByte = rasterizeQrMatrixToRgba(qrByte, 4, 4);
+  const decodedByte = jsQR(rgbaByte.data, rgbaByte.width, rgbaByte.height);
+  assert.ok(decodedByte);
+  assert.equal(decodedByte.data, byteText);
+});
+
+test('Advanced SVG rendering: gradients, custom eyeColor, diamond & classy modules + sanitizeSvg compatibility', () => {
+  const qr = makeQR('HTTPS://QRPRO.APP/STUDIO', 'M');
+
+  const angles = [0, 45, 90, 135];
+  for (const angle of angles) {
+    const svgGrad = renderCustomSvg(qr, {
+      color: '#0C0C0C',
+      background: '#FFFFFF',
+      gradientEnabled: true,
+      gradientColor2: '#25D366',
+      gradientAngle: angle,
+      eyeColor: '#FF0066',
+      moduleStyle: 'diamond',
+      eyeStyle: 'rounded',
+    });
+    assert.ok(svgGrad.includes('<defs><linearGradient id="qr-grad-'));
+    assert.ok(svgGrad.includes('stop-color="#25D366"'));
+    assert.ok(svgGrad.includes('fill="url(#qr-grad-'));
+    assert.ok(svgGrad.includes('fill="#FF0066"'));
+
+    // sanitizeSvg must preserve linearGradient & url(#...) fill
+    const cleanGrad = sanitizeSvg(svgGrad);
+    assert.ok(cleanGrad.includes('<defs>'));
+    assert.ok(cleanGrad.includes('<linearGradient'));
+    assert.ok(cleanGrad.includes('fill="url(#qr-grad-'));
+    assert.ok(cleanGrad.includes('fill="#FF0066"'));
+  }
+
+  // Classy module style + rounded style with gradient
+  const svgClassy = renderCustomSvg(qr, {
+    color: '#111111',
+    moduleStyle: 'classy',
+    eyeStyle: 'circle',
+    gradientEnabled: true,
+    gradientColor2: '#32BCAD',
+    gradientAngle: 45,
+  });
+  assert.ok(svgClassy.includes('A 4.5 4.5 0 0 1'));
+  assert.ok(svgClassy.includes('fill="url(#qr-grad-'));
+
+  // Unsafe color injection attempts must be ignored cleanly
+  const svgInject = renderCustomSvg(qr, {
+    color: '#000000',
+    eyeColor: '#000" onload="alert(1)',
+    gradientEnabled: true,
+    gradientColor2: 'url(https://evil.tld)',
+  });
+  assert.ok(!svgInject.includes('onload'));
+  assert.ok(!svgInject.includes('evil.tld'));
+  assert.ok(!svgInject.includes('<linearGradient'));
+});
+
+test('Optical print size calculator (getRecommendedPrintSizeCm) scales with version and distance', () => {
+  const nearV1 = getRecommendedPrintSizeCm(1, 0.2);
+  const farV1 = getRecommendedPrintSizeCm(1, 2.0);
+  const nearV15 = getRecommendedPrintSizeCm(15, 0.2);
+
+  assert.ok(nearV1.minCm >= 2.0);
+  assert.ok(nearV1.idealCm > nearV1.minCm);
+  assert.ok(nearV1.moduleMm > 0);
+  assert.ok(nearV1.densityLabel.includes('Baixa'));
+
+  assert.ok(farV1.minCm >= 20.0);
+  assert.ok(farV1.idealCm > nearV1.idealCm);
+
+  assert.ok(nearV15.minCm > nearV1.minCm);
+  assert.ok(nearV15.densityLabel.includes('Muito Alta'));
+});
+
+test('New protocols (social, review, utm): builders, security guards, detection priority, and reverse parsing', () => {
+  // Social URLs
+  assert.equal(buildSocialUrl('instagram', '@qrpro.studio'), 'https://instagram.com/qrpro.studio');
+  assert.equal(buildSocialUrl('linkedin', 'ramon-cavalcanti'), 'https://linkedin.com/in/ramon-cavalcanti');
+  assert.equal(buildSocialUrl('linkedin', 'company/qrpro'), 'https://linkedin.com/company/qrpro');
+  assert.equal(buildSocialUrl('tiktok', '@qrpro'), 'https://tiktok.com/@qrpro');
+  assert.equal(buildSocialUrl('youtube', 'qrpro'), 'https://youtube.com/@qrpro');
+  assert.equal(buildSocialUrl('x', '@qrpro_app'), 'https://x.com/qrpro_app');
+  assert.equal(buildSocialUrl('custom', 'meusite.com.br/bio'), 'https://meusite.com.br/bio');
+  assert.equal(buildSocialUrl('custom', 'javascript:alert(1)'), '');
+  assert.equal(buildSocialUrl('instagram', 'javascript:alert(1)'), '');
+
+  // Google Review URLs
+  const revFromId = buildGoogleReviewUrl('ChIJN1t_tDeuEmsRUsoyG83frY4');
+  assert.equal(revFromId, 'https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4');
+  assert.equal(buildGoogleReviewUrl('https://g.page/r/CaBcDeFgHiJk/review'), 'https://g.page/r/CaBcDeFgHiJk/review');
+  assert.equal(buildGoogleReviewUrl('javascript:alert(1)'), '');
+
+  // UTM Builder
+  const utmUrl = buildUtmUrl({
+    url: 'qrpro.studio/promo?ref=card',
+    source: 'cartao_visita',
+    medium: 'print',
+    campaign: 'lancamento_2026',
+    content: 'verso',
+    term: 'qr',
+  });
+  assert.ok(utmUrl.startsWith('https://qrpro.studio/promo?'));
+  assert.ok(utmUrl.includes('ref=card'));
+  assert.ok(utmUrl.includes('utm_source=cartao_visita'));
+  assert.ok(utmUrl.includes('utm_medium=print'));
+  assert.ok(utmUrl.includes('utm_campaign=lancamento_2026'));
+  assert.equal(buildUtmUrl({ url: 'javascript:alert(1)', source: 'x' }), '');
+
+  // Detection priority & reverse parsing
+  assert.equal(detectPayloadType(revFromId), 'review');
+  const parsedRev = parseScannedPayloadToFields(revFromId);
+  assert.equal(parsedRev.type, 'review');
+  assert.equal(parsedRev.fields.review_input, 'ChIJN1t_tDeuEmsRUsoyG83frY4');
+
+  assert.equal(detectPayloadType(utmUrl), 'utm');
+  const parsedUtm = parseScannedPayloadToFields(utmUrl);
+  assert.equal(parsedUtm.type, 'utm');
+  assert.equal(parsedUtm.fields.utm_source, 'cartao_visita');
+  assert.equal(parsedUtm.fields.utm_medium, 'print');
+  assert.equal(parsedUtm.fields.utm_campaign, 'lancamento_2026');
+  assert.ok(!parsedUtm.fields.utm_url.includes('utm_source'));
+
+  const igUrl = 'https://instagram.com/qrpro.studio';
+  assert.equal(detectPayloadType(igUrl), 'social');
+  const parsedSocial = parseScannedPayloadToFields(igUrl);
+  assert.equal(parsedSocial.type, 'social');
+  assert.equal(parsedSocial.fields.social_platform, 'instagram');
+  assert.equal(parsedSocial.fields.social_handle, 'qrpro.studio');
+});
+
+test('Business Card Back SVG (90x50mm @ 300 DPI) & History JSON backup validator', () => {
+  const qrSvg = renderCustomSvg(makeQR('HTTPS://QRPRO.STUDIO', 'M'));
+  const backSvg = renderBusinessCardBackSvg(
+    {
+      fullName: 'Ramon Cavalcanti',
+      jobTitle: 'Founder',
+      company: 'QR PRO Studio',
+      phone: '5511999998888',
+      email: 'ramon@qrpro.studio',
+      website: 'https://qrpro.studio',
+      cardTheme: 'executive-dark',
+      qrTarget: 'pix',
+      tagline: 'Design Industrial & QR Codes de Alta Precisão',
+      pixKey: 'ramon@qrpro.studio',
+    },
+    qrSvg,
+    true
+  );
+  assert.ok(backSvg.startsWith('<svg'));
+  assert.ok(backSvg.includes('QR PRO STUDIO'));
+  assert.ok(backSvg.includes('Design Industrial &amp; QR Codes de Alta Precisão'));
+  assert.ok(backSvg.includes('PAGAR COM PIX'));
+  assert.ok(backSvg.includes('VERSO · FORMATO FINAL: 90x50mm'));
+  assert.ok(backSvg.endsWith('</svg>'));
+
+  // History JSON backup validation
+  const validBackup = JSON.stringify({
+    items: [
+      {
+        id: 'h_1',
+        type: 'social',
+        source: 'gen',
+        label: 'Instagram\u0000Oficial',
+        payload: 'https://instagram.com/qrpro',
+        timestamp: 1730980000000,
+        pinned: true,
+      },
+      {
+        id: 'h_1', // duplicate id should be deduplicated
+        type: 'invalid_type',
+        source: 'scan',
+        label: '',
+        payload: 'https://search.google.com/local/writereview?placeid=ChIJ123',
+        timestamp: -5,
+      },
+      { id: 'bad_no_payload' },
+    ],
+  });
+  const res = validateHistoryImportJson(validBackup);
+  assert.equal(res.valid, true);
+  assert.equal(res.items.length, 2);
+  assert.equal(res.items[0].pinned, true);
+  assert.ok(!res.items[0].label.includes('\u0000'));
+  assert.notEqual(res.items[1].id, res.items[0].id);
+  assert.equal(res.items[1].type, 'review'); // inferred automatically
+  assert.equal(res.items[1].source, 'scan');
+  assert.ok(res.items[1].timestamp > 0);
+
+  // Limit to 200 items
+  const hugeList = Array.from({ length: 250 }, (_, i) => ({
+    id: `item_${i}`,
+    type: 'text',
+    source: 'gen',
+    label: `Item ${i}`,
+    payload: `QRPRO-${i}`,
+    timestamp: 1730980000000 + i,
+  }));
+  const capped = validateHistoryImportJson(JSON.stringify(hugeList));
+  assert.equal(capped.valid, true);
+  assert.equal(capped.items.length, 200);
+
+  // Invalid inputs
+  assert.equal(validateHistoryImportJson('{broken json').valid, false);
+  assert.equal(validateHistoryImportJson('{"foo":"bar"}').valid, false);
+  assert.equal(validateHistoryImportJson('[{"noPayload":true}]').valid, false);
 });
 

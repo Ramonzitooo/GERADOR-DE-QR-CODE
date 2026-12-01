@@ -4,7 +4,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-25D366?style=for-the-badge&logo=githubpages&logoColor=white)](https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/)
 [![Release](https://img.shields.io/badge/Download-Latest_Release-00CFFF?style=for-the-badge&logo=github&logoColor=black)](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest)
-![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.0-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.2-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![React 19](https://img.shields.io/badge/React_19-TypeScript_%2B_Vite_8-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![WCAG 2.2](https://img.shields.io/badge/WCAG_2.2-AA_Compliant-15803D?style=for-the-badge)
 ![Offline First](https://img.shields.io/badge/PWA-Offline_First-A855F7?style=for-the-badge)
@@ -26,32 +26,35 @@
 
 O **QR PRO** reúne **5 estações de trabalho** integradas em uma interface Neo-Brutalista de alto contraste com paridade completa entre **Vanilla PWA (`./src`)** e **React 19 Studio (`./studio`)**:
 
-### 1. `[01] GERADOR` — Motor ISO/IEC 18004, 11 Protocolos & Placa de Balcão
+### 1. `[01] GERADOR` — Motor ISO/IEC 18004 Multi-Modo, 14 Protocolos, Kits 1-Clique & Regra 10:1
+- **Motor ISO/IEC 18004 Inteligente (`makeQR`)**: Detecção automática do modo mais compacto (**Numérico `0b0001`**, **Alfanumérico `0b0010`** ou **Byte UTF-8 `0b0100`**), reduzindo o número de módulos em até 35% para códigos numéricos, URLs em maiúsculas e etiquetas patrimoniais, com badge em tempo real (`encodingMode`) e **Calculadora de Tamanho Mínimo de Impressão (Regra 10:1)** (`getRecommendedPrintSizeCm` para Mesa 30cm, Balcão 1m, Vitrine 3m e Banner 5m).
+- **Kits Prontos de Negócio (1 Clique)**: *Placa PIX Balcão*, *Wi-Fi Clientes*, *Avalie no Google 5★*, *Instagram / Bio* e *WhatsApp Comercial* — aplicam protocolo, paleta, olhos, moldura CTA e exemplo coerentes com 1 clique.
 - **WhatsApp**: Formata `https://wa.me/...` removendo caracteres não numéricos, aplicando DDI `55` automático em números brasileiros de 10 ou 11 dígitos (`normalizeWhatsappNumber`), frases prontas e botão **"Sugerir com IA"**.
 - **URL / Deep Links**: Prefixação automática de `https://` e bloqueio de esquemas inseguros (`javascript:`, `data:`, `vbscript:`, `file:`, `about:`) via `isSafeUrlScheme`.
 - **PIX (Banco Central / EMVCo BR Code)**: Validação de chaves (CPF, CNPJ, E-mail, Telefone, EVP), normalização ASCII, `txId` e cálculo de checksum polinomial **CRC16-CCITT (`0xFFFF`, polinômio `0x1021`)**.
 - **Wi-Fi**: Sintaxe padrão `WIFI:T:WPA;S:...;P:...;H:...;;` com suporte a WPA/WPA2, WEP, rede aberta (`nopass`) e SSID oculto; senha isolada em `sessionStorage`.
 - **vCard 4.0 (RFC 6350)**: Cartão de contato digital completo com download direto **`.VCF`** e atalho para o Studio de Cartões (`prefillCardFromContact`).
 - **Evento / Calendário (iCalendar RFC 5545)**: Geração de blocos `VCALENDAR` / `VEVENT` em UTC ou dia inteiro (`VALUE=DATE`), com download direto **`.ICS`**.
+- **Redes Sociais (`social`), Avaliação Google (`review`) & Campanha UTM (`utm`)**: Normalização de `@usuario` para Instagram, LinkedIn, TikTok, YouTube e X (`buildSocialUrl`), link direto de avaliação por Place ID ou `g.page/r/` (`buildGoogleReviewUrl`) e construtor de links rastreáveis `utm_source`/`utm_medium`/`utm_campaign`/`utm_content` (`buildUtmUrl`).
 - **E-mail (`mailto:`), SMS (`SMSTO:`), Telefone (`tel:`), Localização GPS (`geo:lat,lng`) e Texto Livre**.
-- **Customização Gráfica, Verificação Óptica & Impressão**: Módulos (`square`, `rounded`, `dots`), olhos (`square`, `rounded`, `circle`), 5 estilos de moldura, 6 presets visuais (`StylePresets`), inversão rápida de cores, restauração em 1 clique, logotipo central com elevação automática para ECC `'H'`, verificador real de leitura óptica, compartilhamento nativo (`navigator.share`), **Impressão de Placa de Balcão (PIX / Wi-Fi / Cardápio)**, SVG vetorial, PNG até `3600px` e cópia direta para a área de transferência.
+- **Customização Gráfica Avançada, Verificação Óptica & Impressão**: Módulos (`square`, `rounded`, `dots`, **`diamond`** e **`classy`**), olhos (`square`, `rounded`, `circle`) com **Cor Independente dos Olhos (`eyeColor`)**, **Gradiente Linear (`gradientEnabled`, `gradientColor2`, ângulos `0°/45°/90°/135°`)** com contraste WCAG calculado pela pior cor, 5 estilos de moldura, 6 presets visuais (`StylePresets`), logotipo central com elevação automática para ECC `'H'`, verificador óptico, compartilhamento nativo (`navigator.share`), **Impressão de Placa de Balcão**, SVG vetorial, PNG até `3600px` e atalhos `Ctrl+S` (baixar) e `Ctrl+Shift+C` (copiar PNG).
 
-### 2. `[02] CARTÕES` — Studio de Cartões de Visita (90×50mm @ 300 DPI + Folha A4)
-- **Pronto para Gráfica & Impressão Caseira**: Canvas exato de `1063×591px` (90×50mm a 300 DPI) ou `1135×663px` com sangria técnica de 3mm e marcas de corte vetoriais (`includeCropMarks`), além de **Folha A4 pronta para impressão e corte com 10 cartões (grade 2×5 em escala real 90×50mm)**.
+### 2. `[02] CARTÕES` — Studio de Cartões de Visita Frente & Verso (90×50mm @ 300 DPI + Folha A4)
+- **Frente & Verso (Dupla Face) Pronto para Gráfica & Impressão Caseira**: Alternância ao vivo entre **Frente** (`renderBusinessCardSvg`) e **Verso** (`renderBusinessCardBackSvg`, com marca em destaque, `tagline` opcional e QR centralizado) em `1063×591px` (90×50mm @ 300 DPI) ou `1135×663px` com sangria técnica de 3mm e marcas de corte vetoriais (`includeCropMarks`), além de **Folha A4 pronta para impressão e corte com 10 cartões (Frente ou Verso, grade 2×5 em escala real 90×50mm)**.
 - **4 Temas Predefinidos (`CARD_THEMES`)**: `brutalist-light`, `executive-dark`, `industrial-yellow` e `emerald-studio`, com cor de destaque customizável.
-- **Alvo Dinâmico & Equipes em Lote**: Alterna o QR entre vCard 4.0 e link direto de WhatsApp, duplica cartões em 1 clique, baixa modelo `.CSV` pronto, importa CSV/TXT e exporta todos os cartões em `.zip` (`cartoes_equipe_300dpi.zip`).
+- **4 Alvos Dinâmicos de QR & Equipes em Lote**: Alterna o QR entre **vCard 4.0**, **WhatsApp**, **Website** e **PIX**, duplica cartões em 1 clique, baixa modelo `.CSV` pronto, importa CSV/TXT e exporta todos os cartões em `.zip` (`cartoes_equipe_300dpi.zip`).
 
 ### 3. `[03] SCANNER` — Leitor Óptico, Escudo Anti-Golpe & Inspetor PIX Transparente
 - **Câmera ao Vivo, lanterna/torch & Fallbacks Offline**: Leitura contínua via `getUserMedia` (`BarcodeDetector` / `Html5Qrcode` no Vanilla PWA e `BarcodeDetector` + `jsQR` no React Studio), fallback garantido de captura nativa (`<input capture="environment">`) para contextos `file:///` e `content://`, leitura por upload / *drag & drop* e colagem de imagem (`Ctrl+V`).
-- **Escudo Anti-Phishing Local (`analyzePayloadSecurity`)**: Inspeção 100% offline antes de abrir qualquer link — detecta domínios homógrafos Punycode (`xn--`), credenciais enganosas com `@` na URL, IPs numéricos diretos, HTTP sem criptografia, encurtadores opacos, downloads executáveis (`.apk`, `.exe`, `.msi`, `.scr`, `.bat`) e redes Wi-Fi abertas/WEP.
+- **Escudo Anti-Phishing Local (`analyzePayloadSecurity`)**: Inspeção 100% offline antes de abrir qualquer link (incluindo `url`, `whatsapp`, `social`, `review` e `utm`) — detecta domínios homógrafos Punycode (`xn--`), credenciais enganosas com `@` na URL, IPs numéricos diretos, HTTP sem criptografia, encurtadores opacos, downloads executáveis (`.apk`, `.exe`, `.msi`, `.scr`, `.bat`) e redes Wi-Fi abertas/WEP.
 - **Inspetor PIX Transparente com CRC16-CCITT**: Decompõe qualquer QR Code PIX lido exibindo **Recebedor, Cidade, Valor em R$, Chave ou URL Dinâmica, TxID** e valida matematicamente a assinatura **`CRC16 Válido ✓`** vs **`CRC16 Adulterado ✗`** antes do pagamento.
-- **Ações Inteligentes de 1 Clique**: Botões contextuais pós-leitura para **Salvar Contato (`.VCF`)**, **Salvar Evento (`.ICS`)**, **Copiar Senha Wi-Fi**, **Copiar PIX Copia e Cola**, **Compartilhar**, **Explicar com IA** e **Autopreenchimento Reverso no Gerador**.
+- **Ações Inteligentes de 1 Clique**: Botões contextuais pós-leitura para **Salvar Contato (`.VCF`)**, **Salvar Evento (`.ICS`)**, **Copiar Senha Wi-Fi**, **Copiar PIX Copia e Cola**, **Compartilhar**, **Explicar com IA** e **Autopreenchimento Reverso no Gerador** (todos os 14 protocolos).
 
-### 4. `[04] HISTÓRICO` — Favoritos Fixados, Exportação CSV/JSON & Modo Privacidade
-- Armazena até 100 códigos gerados e escaneados em `localStorage` (`qrpro_history_v1`), com suporte a **Fixar no Topo (`pinned`)** (protegido contra descarte automático e opcionalmente preservado na limpeza), busca instantânea, filtros completos (`Todos`, `Fixados`, `Gerados`, `Lidos`, `WhatsApp`, `PIX`, `Contato`, `Wi-Fi`, `Evento`, `Links`), download individual em PNG, exportação **`.CSV`** (protegida contra CSV Formula Injection via `sanitizeCsvCell`) e **`.JSON`**, além de bloqueio total de gravação com banner visível quando o **Modo Privacidade (Incógnito)** está ativo.
+### 4. `[04] HISTÓRICO` — Favoritos Fixados, Estatísticas, Backup/Restore `.JSON` & CSV OWASP
+- Armazena até 100 códigos gerados e escaneados em `localStorage` (`qrpro_history_v1`), com **Mini Estatísticas Locais** (Gerados, Lidos, Fixados e Top Protocolo), **Fixar no Topo (`pinned`)**, busca instantânea, filtros completos (`Todos`, `Fixados`, `Gerados`, `Lidos`, `WhatsApp`, `PIX`, `Contato`, `Wi-Fi`, `Evento`, `Links`, `Redes`, `Avaliação`, `UTM`), download individual em PNG, exportação **`.CSV`** (protegida contra CSV Formula Injection via `sanitizeCsvCell`), exportação **`.JSON`** e **Importação/Restauração de Backup `.JSON`** validada por `validateHistoryImportJson` (mesclando sem duplicar e preservando fixados), além de bloqueio total quando o **Modo Privacidade (Incógnito)** está ativo.
 
-### 5. `[05] LOTE` — Entrada Rápida, Modelos CSV & Processamento Assíncrono
-- Permite colar listas diretamente na **Caixa de Entrada Rápida** com contador ao vivo de itens válidos ou importar arquivos `.csv`/`.txt` (até 2 MB e 5.000 linhas deduplicadas), baixar **Modelo `.CSV`** por protocolo, gerar códigos em background via **Web Worker inline (`#qr-engine-core`)** no Vanilla PWA ou em chunks não-bloqueantes no React Studio, renderizar grades grandes sob demanda via `IntersectionObserver` e empacotar tudo em `.zip`.
+### 5. `[05] LOTE` — Entrada Rápida, Folhas de Etiquetas A4 & Processamento Assíncrono
+- Permite colar listas diretamente na **Caixa de Entrada Rápida** com contador ao vivo de itens válidos ou importar arquivos `.csv`/`.txt` (até 2 MB e 5.000 linhas deduplicadas), baixar **Modelo `.CSV`** por protocolo, gerar códigos em background via **Web Worker inline (`#qr-engine-core`)** no Vanilla PWA ou em chunks não-bloqueantes no React Studio, renderizar grades grandes sob demanda via `IntersectionObserver`, empacotar em `.zip` e **Imprimir Folhas de Etiquetas Adesivas A4** multi-página com 3 presets (`2×5 Grande`, `3×7 Pimaco`, `4×10 Patrimônio`).
 
 ### 6. Assistente de IA Opcional & Privado (`ai-helper.js` / `aiHelper.ts`)
 - Integração client-side opcional com a API **Google Gemini (`gemini-2.5-flash`)** para explicar payloads escaneados e sugerir mensagens de WhatsApp. **Zero chaves embutidas**: por padrão a chave do usuário fica restrita apenas à aba atual (`sessionStorage`, com opção explícita de `localStorage`), **mascara automaticamente senhas de Wi-Fi (`P:...`) e tokens secretos (`redactSensitivePayload`)** antes do envio e respeita integralmente o Modo Privacidade.
@@ -78,10 +81,10 @@ O repositório **QR PRO** mantém duas apresentações sincronizadas sobre o mes
 
 ## Subdirectories & System Boundaries
 
-- **[Vanilla PWA (`./src`)](./src/README.md)**: Aplicação completa single-file (`qr-pro.html`) com Web Worker inline, 11 protocolos RFC/EMVCo, Escudo Anti-Phishing & Inspetor PIX CRC16, Studio de Cartões 90×50mm @ 300 DPI + Folha A4, Scanner Óptico resiliente e módulo de IA opcional (`ai-helper.js`).
+- **[Vanilla PWA (`./src`)](./src/README.md)**: Aplicação completa single-file (`qr-pro.html`) com Web Worker inline, motor ISO multi-modo, 14 protocolos RFC/EMVCo, Escudo Anti-Phishing & Inspetor PIX CRC16, Studio de Cartões Frente & Verso 90×50mm @ 300 DPI + Folha A4, Etiquetas Adesivas A4, Scanner Óptico resiliente e módulo de IA opcional (`ai-helper.js`).
 - **[React 19 Studio (`./studio`)](./studio/README.md)**: Arquitetura modular React 19 + TypeScript (`./studio/src`), componentes de visualização ([`./studio/src/components`](./studio/src/components/README.md)), motor puro ISO/IEC 18004 e protocolos ([`./studio/src/utils`](./studio/src/utils/README.md)) e assets PWA ([`./studio/public`](./studio/public/README.md)).
 - **Design Tokens (`./tokens`)**: Tokens JSON multi-plataforma (Style Dictionary) para cores (`color/base.json`, `color/semantic.json`), espaçamento e touch targets (`spacing/base.json`), tipografia (`typography/base.json`) e elevação Neo-Brutalista (`elevation/base.json`).
-- **Verification Suites (`./tests`)**: Suíte de regressão automatizada no navegador (`test_suite.html`, 21 casos) e auditor multi-viewport (`visual_consistency_runner.html`, 360px a 1280px).
+- **Verification Suites (`./tests`)**: Suíte de regressão automatizada no navegador (`test_suite.html`, 25 casos) e auditor multi-viewport (`visual_consistency_runner.html`, 360px a 1280px).
 - **Architecture & Verification Docs (`./docs`)**: Especificações de arquitetura ([`./docs/designs`](./docs/designs/README.md)) e relatório consolidado de revisão ([`./docs/verification`](./docs/verification/README.md)).
 
 ---
@@ -139,7 +142,7 @@ QR CODE/
 │
 ├── src/                        # Código-fonte da aplicação ativa (Vanilla PWA)
 │   ├── README.md               # Contrato de pacote EGM (Peanut) para src/
-│   ├── qr-pro.html             # Aplicação completa (v4.0 PRO com Escudo Anti-Golpe + Cartões + IA)
+│   ├── qr-pro.html             # Aplicação completa (v4.2 PRO com Motor Multi-Modo, 14 Protocolos, Etiquetas A4, Frente/Verso + IA)
 │   └── ai-helper.js            # Módulo de IA opcional (Gemini 2.5 Flash com redaction e sessionStorage)
 │
 ├── studio/                     # Implementação modular em React 19 + TypeScript + Vite + Tailwind v4
@@ -154,7 +157,7 @@ QR CODE/
 │   └── elevation/              # Bordas secas e sombras duras sem blur
 │
 ├── tests/                      # Suíte de verificação automatizada
-│   ├── test_suite.html         # Testes de regressão (21 casos), Escudo PIX/URL, CSV OWASP, WCAG e Cartões
+│   ├── test_suite.html         # Testes de regressão (25 casos), Motor Multi-Modo, 14 Protocolos, Escudo PIX/URL, Backup JSON e Cartões
 │   └── visual_consistency_runner.html # Auditoria multi-viewport (360px a 1280px)
 │
 └── docs/                       # Documentação de arquitetura e auditoria EGM
