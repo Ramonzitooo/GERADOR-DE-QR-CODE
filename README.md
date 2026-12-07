@@ -4,10 +4,23 @@
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-25D366?style=for-the-badge&logo=githubpages&logoColor=white)](https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/)
 [![Release](https://img.shields.io/badge/Download-Latest_Release-00CFFF?style=for-the-badge&logo=github&logoColor=black)](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest)
-![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.2-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.1-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![React 19](https://img.shields.io/badge/React_19-TypeScript_%2B_Vite_8-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![WCAG 2.2](https://img.shields.io/badge/WCAG_2.2-AA_Compliant-15803D?style=for-the-badge)
 ![Offline First](https://img.shields.io/badge/PWA-Offline_First-A855F7?style=for-the-badge)
+
+---
+
+## 🆕 v4.1 — Interface Enxuta & Progressive Disclosure
+
+Revisão de UX com a identidade Neo-Brutalista preservada (detalhes completos em [`MELHORIAS-v4.1.md`](./MELHORIAS-v4.1.md)):
+
+- **Topo enxuto**: controles técnicos (Grade Guia / ECC / DPI) agora ficam em painel **colapsável por padrão**, com resumo vivo `ECC M · 300 DPI · GRADE ON` e estado persistente (`qrpro-advPanelOpen`).
+- **Card único de criação**: Kits 1-clique + os 14 protocolos reunidos em um só card, com grupos por categoria (**Populares**, **Contato & Eventos**, **Redes & Marketing**, **Local & Extras**) em ritmo único de 7 colunas (14 = 2×7).
+- **Acessibilidade reforçada**: skip link "Pular para o conteúdo", marcador não-cromático (barra inferior) na aba de tipo ativa (WCAG 1.4.1), painel colapsável com `aria-expanded`/`aria-controls` e microcopy do header reduzida a uma linha.
+- **Feedback visual**: toasts com ícones por severidade, animação de surgimento do QR de prévia (respeitando `prefers-reduced-motion`) e confirmação transitória "Baixado!" no download SVG.
+- **Hardening**: `buildSocialUrl('custom', …)` agora rejeita identificadores com esquema embutido (`javascript:`, `data:` etc.) — corrige o caso 23 da suíte de testes.
+- **Service Worker**: cache atualizado para `qr-pro-pwa-v4.1`, forçando a atualização da PWA instalada.
 
 ---
 
