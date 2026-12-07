@@ -349,11 +349,11 @@
                     const cspMeta = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || '';
                     const hasFormActionNone = cspMeta.includes("form-action 'none'");
                     const hasNewControls = Boolean(
-                        doc.getElementById('aiConfigBtn') &&
-                        doc.getElementById('batchQuickTextarea') &&
-                        doc.getElementById('cardDuplicateContactBtn') &&
-                        doc.getElementById('cardPrintA4SheetBtn') &&
-                        doc.getElementById('exportHistoryCsvBtn') &&
+                        doc.getElementById('aiConfigBtn') &amp;&amp;
+                        doc.getElementById('batchQuickTextarea') &amp;&amp;
+                        doc.getElementById('cardDuplicateContactBtn') &amp;&amp;
+                        doc.getElementById('cardPrintA4SheetBtn') &amp;&amp;
+                        doc.getElementById('exportHistoryCsvBtn') &amp;&amp;
                         doc.getElementById('printCounterSignBtn')
                     );
                     recordTest(21, 'Hardening &amp; UX v4.0', 'CSP form-action none, sanitizeSvg contra CSS url() e novos controles de IA/Lote/Cartões/CSV', Boolean(svgHardened && hasFormActionNone && hasNewControls), 'CSP, sanitizeSvg e controles v4.0 verificados');
@@ -432,11 +432,11 @@
                     const resBad = win.validateHistoryImportJson('{"not":"an-array"}');
                     const resBroken = win.validateHistoryImportJson('{malformed');
                     const hasV42Dom = Boolean(
-                        doc.getElementById('businessKitsBar') &&
-                        doc.getElementById('printSizeCalcWrap') &&
-                        doc.getElementById('printBatchLabelsA4Btn') &&
-                        doc.getElementById('cardSideBackBtn') &&
-                        doc.getElementById('importHistoryJsonBtn') &&
+                        doc.getElementById('businessKitsBar') &amp;&amp;
+                        doc.getElementById('printSizeCalcWrap') &amp;&amp;
+                        doc.getElementById('printBatchLabelsA4Btn') &amp;&amp;
+                        doc.getElementById('cardSideBackBtn') &amp;&amp;
+                        doc.getElementById('importHistoryJsonBtn') &amp;&amp;
                         doc.getElementById('gradientEnabledToggle')
                     );
                     const okBackup = resOk.valid && resOk.items.length === 2 && resOk.items[1].type === 'social'
