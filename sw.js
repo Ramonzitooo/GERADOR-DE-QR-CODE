@@ -4,7 +4,7 @@
    Fallback de Navegação Offline e Bloqueio Estrito contra Cache Poisoning
 ========================================================== */
 
-const CACHE_NAME = 'qr-pro-pwa-v4.0';
+const CACHE_NAME = 'qr-pro-pwa-v4.1';
 
 const LOCAL_ASSETS = [
   './',
