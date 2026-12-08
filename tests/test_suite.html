@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>QR PRO — Suíte de Verificação &amp; Testes de Engenharia (ECC + WCAG 2.2)</title>
+    <title>QR PRO — Suíte de Verificação & Testes de Engenharia (ECC + WCAG 2.2)</title>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -73,7 +73,7 @@
     </style>
 </head>
 <body>
-    <h1>🧪 Suíte de Validação &amp; Verificação QR PRO</h1>
+    <h1>🧪 Suíte de Validação & Verificação QR PRO</h1>
     <p>Testes de regressão, builders de protocolos, conformidade WCAG 2.2 e resiliência offline.</p>
 
     <div class="stats-box">
@@ -209,7 +209,7 @@
                     recordTest(10, 'Gerenciamento de Memória', 'Rotina de limpeza de memória', false, e.message);
                 }
 
-                // Teste 11: Central de Ajuda &amp; Modal de Atalhos (openHelpModal)
+                // Teste 11: Central de Ajuda & Modal de Atalhos (openHelpModal)
                 const helpBtn = doc.getElementById('helpF1Btn');
                 const hasHelpFn = typeof win.openHelpModal === 'function';
                 recordTest(11, 'Central de Ajuda', 'Botão #helpF1Btn e função openHelpModal() definidos e operacionais', !!helpBtn && hasHelpFn, 'Modal com guia de atalhos e suporte a câmera offline');
@@ -277,12 +277,12 @@
                     const v2 = win.validateQrMatrixIntegrity(qrPix11H);
                     // Verifica se o Alignment Pattern na linha 6 / coluna 6 (Versão >= 7) foi preservado em (6, 30) para v11
                     const hasAlignRow6 = qrPix11H.modules[6][30] === true && qrPix11H.modules[5][30] === false && qrPix11H.modules[4][30] === true;
-                    recordTest(16, 'Motor ISO/IEC 18004', 'Validação estrutural de Format Info, Alignment Patterns (v>=7) e blocos Reed-Solomon (11H)', v1.valid && v2.valid && hasAlignRow6, `v${v1.version} (${v1.size}x${v1.size}) &amp; v${v2.version} (${v2.size}x${v2.size}) 100% íntegros`);
+                    recordTest(16, 'Motor ISO/IEC 18004', 'Validação estrutural de Format Info, Alignment Patterns (v>=7) e blocos Reed-Solomon (11H)', v1.valid && v2.valid && hasAlignRow6, `v${v1.version} (${v1.size}x${v1.size}) & v${v2.version} (${v2.size}x${v2.size}) 100% íntegros`);
                 } catch(e) {
                     recordTest(16, 'Motor ISO/IEC 18004', 'Validação estrutural ISO/IEC 18004', false, e.message);
                 }
 
-                // Teste 17: Escudo Anti-Phishing &amp; Inspetor PIX (CRC16 válido vs adulterado)
+                // Teste 17: Escudo Anti-Phishing & Inspetor PIX (CRC16 válido vs adulterado)
                 try {
                     const validPix = win.buildPix({ key: '52998224725', name: 'Loja Segura', city: 'Recife', amount: '99.90', txid: 'PEDIDO01' });
                     const tamperedPix = validPix.slice(0, -4) + (validPix.slice(-4) === 'FFFF' ? '0000' : 'FFFF');
@@ -336,9 +336,9 @@
                         && csvText.includes('"ID";"Data_Hora_ISO";"Fixado";"Origem";"Protocolo";"Rotulo";"Payload"')
                         && csvText.includes('"\'=SUM(1,2)"')
                         && csvText.includes(';"SIM";');
-                    recordTest(20, 'Histórico &amp; CSV OWASP', 'Proteção contra CSV Formula Injection (sanitizeCsvCell) e formatação formatHistoryCsv', Boolean(isCsvSafe), `Célula neutralizada: ${cellSafe}`);
+                    recordTest(20, 'Histórico & CSV OWASP', 'Proteção contra CSV Formula Injection (sanitizeCsvCell) e formatação formatHistoryCsv', Boolean(isCsvSafe), `Célula neutralizada: ${cellSafe}`);
                 } catch(e) {
-                    recordTest(20, 'Histórico &amp; CSV OWASP', 'Exportação CSV protegida', false, e.message);
+                    recordTest(20, 'Histórico & CSV OWASP', 'Exportação CSV protegida', false, e.message);
                 }
 
                 // Teste 21: Endurecimento de SVG/CSP e Controles de UX v4.0
@@ -349,19 +349,19 @@
                     const cspMeta = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') || '';
                     const hasFormActionNone = cspMeta.includes("form-action 'none'");
                     const hasNewControls = Boolean(
-                        doc.getElementById('aiConfigBtn') &amp;&amp;
-                        doc.getElementById('batchQuickTextarea') &amp;&amp;
-                        doc.getElementById('cardDuplicateContactBtn') &amp;&amp;
-                        doc.getElementById('cardPrintA4SheetBtn') &amp;&amp;
-                        doc.getElementById('exportHistoryCsvBtn') &amp;&amp;
+                        doc.getElementById('aiConfigBtn') &&
+                        doc.getElementById('batchQuickTextarea') &&
+                        doc.getElementById('cardDuplicateContactBtn') &&
+                        doc.getElementById('cardPrintA4SheetBtn') &&
+                        doc.getElementById('exportHistoryCsvBtn') &&
                         doc.getElementById('printCounterSignBtn')
                     );
-                    recordTest(21, 'Hardening &amp; UX v4.0', 'CSP form-action none, sanitizeSvg contra CSS url() e novos controles de IA/Lote/Cartões/CSV', Boolean(svgHardened && hasFormActionNone && hasNewControls), 'CSP, sanitizeSvg e controles v4.0 verificados');
+                    recordTest(21, 'Hardening & UX v4.0', 'CSP form-action none, sanitizeSvg contra CSS url() e novos controles de IA/Lote/Cartões/CSV', Boolean(svgHardened && hasFormActionNone && hasNewControls), 'CSP, sanitizeSvg e controles v4.0 verificados');
                 } catch(e) {
-                    recordTest(21, 'Hardening &amp; UX v4.0', 'Verificação de CSP, sanitizeSvg e controles v4.0', false, e.message);
+                    recordTest(21, 'Hardening & UX v4.0', 'Verificação de CSP, sanitizeSvg e controles v4.0', false, e.message);
                 }
 
-                // Teste 22: Motor ISO/IEC 18004 Multi-Modo Automático (Numeric / Alphanumeric / Byte) &amp; Regra 10:1
+                // Teste 22: Motor ISO/IEC 18004 Multi-Modo Automático (Numeric / Alphanumeric / Byte) & Regra 10:1
                 try {
                     const qrNum = win.makeQR('123456789012345678901234567890', 'M');
                     const qrAlpha = win.makeQR('HTTPS://QRPRO.STUDIO/PIX-2026', 'M');
@@ -378,7 +378,7 @@
                     recordTest(22, 'Motor Multi-Modo ISO 18004', 'Auto-seleção Numeric / Alphanumeric / Byte', false, e.message);
                 }
 
-                // Teste 23: Novos Protocolos v4.2 (Redes Sociais, Avaliação Google, Campanha UTM) &amp; Detecção Reversa
+                // Teste 23: Novos Protocolos v4.2 (Redes Sociais, Avaliação Google, Campanha UTM) & Detecção Reversa
                 try {
                     const socialUrl = win.buildSocialUrl('instagram', '@qrpro.studio');
                     const reviewUrl = win.buildGoogleReviewUrl('ChIJN1t_tDeuEmsRUsoyG83frY4');
@@ -417,12 +417,12 @@
                         && svgDiamond.includes('fill="#D97706"') && sanitizedGrad.includes('<linearGradient')
                         && svgClassy.includes('A 4.2 4.2')
                         && backSvg.includes('viewBox="0 0 1135 663"') && backSvg.includes('PAGUE COM PIX');
-                    recordTest(24, 'SVG Avançado &amp; Verso 300 DPI', 'Gradiente linear, eyeColor, módulos diamond/classy sanitizados e Verso do Cartão', Boolean(styleOk), 'Gradiente + eyeColor + diamond/classy + Verso 1135x663 verificados');
+                    recordTest(24, 'SVG Avançado & Verso 300 DPI', 'Gradiente linear, eyeColor, módulos diamond/classy sanitizados e Verso do Cartão', Boolean(styleOk), 'Gradiente + eyeColor + diamond/classy + Verso 1135x663 verificados');
                 } catch(e) {
-                    recordTest(24, 'SVG Avançado &amp; Verso 300 DPI', 'Gradiente, eyeColor, diamond/classy e Verso', false, e.message);
+                    recordTest(24, 'SVG Avançado & Verso 300 DPI', 'Gradiente, eyeColor, diamond/classy e Verso', false, e.message);
                 }
 
-                // Teste 25: Validação Estrita de Importação de Backup JSON &amp; Controles v4.2 (Kits / Etiquetas A4 / Import)
+                // Teste 25: Validação Estrita de Importação de Backup JSON & Controles v4.2 (Kits / Etiquetas A4 / Import)
                 try {
                     const validJson = JSON.stringify([
                         { id: 'b1', type: 'pix', source: 'gen', label: 'PIX Loja', payload: '000201PIX', timestamp: 1764000000000, pinned: true },
@@ -432,18 +432,18 @@
                     const resBad = win.validateHistoryImportJson('{"not":"an-array"}');
                     const resBroken = win.validateHistoryImportJson('{malformed');
                     const hasV42Dom = Boolean(
-                        doc.getElementById('businessKitsBar') &amp;&amp;
-                        doc.getElementById('printSizeCalcWrap') &amp;&amp;
-                        doc.getElementById('printBatchLabelsA4Btn') &amp;&amp;
-                        doc.getElementById('cardSideBackBtn') &amp;&amp;
-                        doc.getElementById('importHistoryJsonBtn') &amp;&amp;
+                        doc.getElementById('businessKitsBar') &&
+                        doc.getElementById('printSizeCalcWrap') &&
+                        doc.getElementById('printBatchLabelsA4Btn') &&
+                        doc.getElementById('cardSideBackBtn') &&
+                        doc.getElementById('importHistoryJsonBtn') &&
                         doc.getElementById('gradientEnabledToggle')
                     );
                     const okBackup = resOk.valid && resOk.items.length === 2 && resOk.items[1].type === 'social'
                         && !resBad.valid && !resBroken.valid && hasV42Dom;
-                    recordTest(25, 'Backup JSON &amp; Controles v4.2', 'validateHistoryImportJson (válido/inválido/malformado) + UI Kits/10:1/Etiquetas A4/Verso', Boolean(okBackup), `Importação validada (${resOk.items.length} itens, fallback tipo=${resOk.items[1]?.type}) + controles v4.2 OK`);
+                    recordTest(25, 'Backup JSON & Controles v4.2', 'validateHistoryImportJson (válido/inválido/malformado) + UI Kits/10:1/Etiquetas A4/Verso', Boolean(okBackup), `Importação validada (${resOk.items.length} itens, fallback tipo=${resOk.items[1]?.type}) + controles v4.2 OK`);
                 } catch(e) {
-                    recordTest(25, 'Backup JSON &amp; Controles v4.2', 'Validação de backup JSON e controles v4.2', false, e.message);
+                    recordTest(25, 'Backup JSON & Controles v4.2', 'Validação de backup JSON e controles v4.2', false, e.message);
                 }
 
             } catch(err) {
