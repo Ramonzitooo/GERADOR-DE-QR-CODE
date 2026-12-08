@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#0C0C0C">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>QR PRO — Gerador, Cartões 300 DPI & Scanner Seguro de QR Codes v4.0</title>
+    <title>QR PRO — Gerador, Cartões 300 DPI & Scanner Seguro de QR Codes v4.1</title>
     <meta name="description" content="Crie, personalize e escaneie QR Codes com proteção anti-golpe e conferência PIX CRC16: WhatsApp, URL, PIX, Wi-Fi, Contato vCard, Evento, Cartões 90x50mm a 300 DPI e Lote offline.">
 
     <!-- Bibliotecas externas protegidas com SRI (Subresource Integrity) -->
@@ -211,7 +211,7 @@
         /* ======================================================
            LAYOUT & HERO
         ====================================================== */
-        .app { max-width: 1240px; margin: 0 auto; padding: 2rem 1.5rem 5rem; }
+        .app { max-width: 1240px; margin: 0 auto; padding: 1.4rem 1.5rem 5rem; }
 
         .display-title {
             font-family: var(--font-display);
@@ -223,27 +223,67 @@
         .tagline {
             font-family: var(--font-mono); font-size: 0.72rem; color: var(--fg-muted);
             text-transform: uppercase; letter-spacing: 0.05em;
-            margin-bottom: 2rem;
+            margin-bottom: 1.25rem;
             border-left: 4px solid var(--accent); padding-left: 0.65rem;
             transition: border-color var(--tr);
         }
 
         /* ======================================================
-           TYPE TABS — GRID FLUIDO DE 11 TIPOS
+           CARD ÚNICO DE CRIAÇÃO — KITS + TIPOS AGRUPADOS (v4.1)
         ====================================================== */
-        .type-tabs {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        .creation-card {
+            background: var(--surface);
             border: var(--border) solid var(--border-col);
             box-shadow: 6px 6px 0 var(--shadow-col);
-            background: var(--surface);
-            margin-bottom: 1.75rem;
-            overflow: hidden;
+            margin-bottom: 1.5rem;
+            padding: 0.9rem 1rem 1rem;
+        }
+        .creation-card-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 0.75rem; flex-wrap: wrap;
+            padding-bottom: 0.6rem; margin-bottom: 0.7rem;
+            border-bottom: var(--border-sm) solid var(--border-col);
+        }
+        .creation-head-title {
+            font-family: var(--font-mono); font-size: 0.7rem; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-2);
+            display: inline-flex; align-items: center; gap: 0.3rem;
+        }
+        .creation-head-hint {
+            font-family: var(--font-mono); font-size: 0.58rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg-muted);
+        }
+        .business-kits-bar {
+            display: flex; align-items: stretch; gap: 0.45rem; flex-wrap: wrap;
+        }
+        .business-kit-btn { flex: 1 1 0; min-width: 128px; }
+
+        .type-tabs {
+            display: flex; flex-direction: column; gap: 0.8rem;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: var(--border-sm) solid var(--border-col);
+        }
+        .type-group { display: flex; flex-direction: column; gap: 0.4rem; }
+        .type-group-label {
+            font-family: var(--font-mono); font-size: 0.58rem; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.1em; color: var(--fg-muted);
+            display: inline-flex; align-items: center; gap: 0.4rem;
+        }
+        .type-group-label::after {
+            content: ""; flex: 1; height: 1px; background: var(--border-col); opacity: 0.35;
+        }
+        .type-group-grid {
+            display: grid;
+            /* Ritmo único de 7 colunas para TODOS os grupos: células de largura
+               idêntica em todas as linhas (14 protocolos = 2×7) */
+            grid-template-columns: repeat(7, minmax(0, 1fr));
         }
         .type-tabs:empty, .block:empty { display: none; }
         .type-tab {
+            position: relative;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 0.25rem; padding: 0.85rem 0.35rem;
+            gap: 0.25rem; padding: 0.8rem 0.35rem;
             background: var(--surface); border: 0;
             outline: 1px solid var(--border-col); outline-offset: -1px;
             font-family: var(--font-mono); font-size: 0.62rem; font-weight: 700;
@@ -253,6 +293,11 @@
         }
         .type-tab:hover { background: var(--surface-2); color: var(--fg); }
         .type-tab.active { background: var(--tab-accent, var(--accent)); color: #0C0C0C; font-weight: 800; }
+        /* Marcador não-cromático de estado ativo (WCAG 1.4.1) */
+        .type-tab.active::after {
+            content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+            height: 4px; background: #0C0C0C;
+        }
         .type-tab .material-symbols-outlined { font-size: 20px; }
 
         /* ======================================================
@@ -454,6 +499,13 @@
             background-position: 0 0, 8px 8px; background-size: 16px 16px;
         }
         .preview-qr svg { display: block; width: 100%; height: auto; }
+        /* Animação de surgimento do QR (v4.1 — só quando passa de inválido para válido) */
+        @keyframes qrPopIn {
+            0%   { opacity: 0; transform: scale(0.86); }
+            60%  { opacity: 1; transform: scale(1.05); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        .preview-qr.qr-pop { animation: qrPopIn 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
         .preview-label { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; text-transform: uppercase; color: var(--fg-muted); margin-bottom: 0.5rem; }
 
         .density-info {
@@ -719,7 +771,29 @@
         }
         .suggestion-btn:hover { background: var(--accent); color: #0C0C0C; transform: translate(-2px,-2px); box-shadow: 4px 4px 0 var(--shadow-col); }
 
+        /* Pular direto para o conteúdo (acessibilidade de teclado) */
+        .skip-link {
+            position: fixed; top: 0.5rem; left: 0.5rem; z-index: 9999;
+            transform: translateY(-200%);
+            background: var(--fg); color: var(--bg);
+            font-family: var(--font-mono); font-size: 0.75rem; font-weight: 800;
+            text-transform: uppercase; text-decoration: none;
+            padding: 0.75rem 1rem; border: var(--border-sm) solid var(--border-col);
+            box-shadow: 4px 4px 0 var(--shadow-col);
+            transition: transform 0.1s ease-out;
+        }
+        .skip-link:focus { transform: translateY(0); outline: 3px solid var(--accent); outline-offset: 2px; }
+
         .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 200; display: flex; flex-direction: column; gap: 0.4rem; pointer-events: none; }
+        .toast-ic { font-size: 20px !important; flex-shrink: 0; }
+        [data-theme="light"] .toast-ic-toast_success { color: #4ADE80; }
+        [data-theme="light"] .toast-ic-toast_error { color: #F87171; }
+        [data-theme="light"] .toast-ic-toast_warn, [data-theme="light"] .toast-ic-toast_warning { color: #FBBF24; }
+        [data-theme="light"] .toast-ic-toast_info { color: #00CFFF; }
+        [data-theme="dark"] .toast-ic-toast_success { color: #15803D; }
+        [data-theme="dark"] .toast-ic-toast_error { color: #E53535; }
+        [data-theme="dark"] .toast-ic-toast_warn, [data-theme="dark"] .toast-ic-toast_warning { color: #B45309; }
+        [data-theme="dark"] .toast-ic-toast_info { color: #0090A8; }
         .toast {
             pointer-events: auto; display: flex; align-items: center; gap: 0.65rem;
             background: var(--fg); color: var(--bg); border: var(--border-sm) solid var(--border-col);
@@ -737,6 +811,16 @@
             text-transform: uppercase; cursor: pointer; flex-shrink: 0;
         }
         .toast-action:hover { opacity: 0.85; }
+        .toast-close {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-inline-size: 24px; min-block-size: 24px;
+            background: transparent; color: inherit; border: none; cursor: pointer;
+            flex-shrink: 0; padding: 0; opacity: 0.65;
+        }
+        .toast-close:hover { opacity: 1; }
+        .toast-close .material-symbols-outlined { font-size: 18px; }
+        /* Garante que o atributo hidden (usado no fluxo de instalação) sempre vence o display das classes */
+        [hidden] { display: none !important; }
 
         .animate-spin { animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -993,6 +1077,46 @@
         .font-telemetry-sm { font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
         .font-badge-caption { font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 
+        /* Painel de Ajustes Técnicos Colapsável (v4.1) */
+        .adv-settings-wrap {
+            background: var(--surface-2);
+            border-bottom: 2px solid var(--border-col);
+        }
+        .adv-summary-row {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 0.65rem; flex-wrap: wrap;
+            padding: 0.45rem 1.5rem;
+            font-family: var(--font-mono);
+            font-size: 0.7rem;
+        }
+        .adv-toggle {
+            display: inline-flex; align-items: center; gap: 0.45rem;
+            min-height: 44px;
+            background: var(--surface);
+            border: 2px solid var(--border-col);
+            box-shadow: 2px 2px 0 var(--shadow-col);
+            color: var(--fg);
+            font-family: var(--font-mono); font-size: 0.65rem; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.05em;
+            padding: 0.25rem 0.7rem;
+            cursor: pointer;
+            transition: all var(--tr-fast);
+        }
+        .adv-toggle:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--shadow-col); }
+        .adv-toggle:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow-col); }
+        .adv-toggle-label { color: var(--fg-2); }
+        .adv-state {
+            background: var(--surface-2);
+            border: 1.5px solid var(--border-col);
+            color: var(--fg);
+            padding: 0.14rem 0.6rem;
+            font-size: 0.6rem;
+            font-weight: 800;
+            white-space: nowrap;
+        }
+        .adv-chevron { font-size: 20px !important; color: var(--fg-muted); }
+        .adv-settings-wrap .hardware-status-badge { background: var(--surface); }
+
         /* Barra de Hardware Superior (Top Hardware Strip) */
         .top-hardware-strip {
             display: flex;
@@ -1002,10 +1126,11 @@
             gap: 0.65rem;
             padding: 0.45rem 1.5rem;
             background: var(--surface-2);
-            border-bottom: 2px solid var(--border-col);
+            border-top: 1px dashed var(--border-col);
             font-family: var(--font-mono);
             font-size: 0.7rem;
         }
+        .top-hardware-strip.is-collapsed { display: none; }
         .hardware-group {
             display: flex;
             align-items: center;
@@ -1710,30 +1835,33 @@
                 padding: 0.08rem 0.35rem;
             }
 
-            /* Abas de Tipos: Carrossel Horizontal Tátil com Snap */
+            /* Abas de Tipos: grupos em grade fluida (v4.1) */
             .type-tabs {
-                display: flex;
-                overflow-x: auto;
-                scroll-snap-type: x mandatory;
-                -webkit-overflow-scrolling: touch;
-                scrollbar-width: none;
-                padding: 0.35rem;
-                gap: 0.35rem;
-                margin-bottom: 1.15rem;
-                background: var(--surface);
-                border: var(--border-sm) solid var(--border-col);
-                box-shadow: 3px 3px 0 var(--shadow-col);
+                gap: 0.6rem;
+                padding-top: 0.6rem;
+                margin-top: 0.6rem;
             }
-            .type-tabs::-webkit-scrollbar { display: none; }
+            .type-group-grid {
+                grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+                gap: 0.3rem;
+            }
             .type-tab {
-                flex: 0 0 auto;
-                min-width: 74px;
-                scroll-snap-align: start;
                 padding: 0.5rem 0.3rem;
                 font-size: 0.58rem;
-                border: 1px solid var(--border-col);
-                outline: none;
+                outline: 1px solid var(--border-col);
+                outline-offset: -1px;
             }
+            .creation-card {
+                padding: 0.75rem 0.6rem 0.85rem;
+                margin-bottom: 1.15rem;
+            }
+            .creation-card-head { gap: 0.4rem; padding-bottom: 0.5rem; margin-bottom: 0.55rem; }
+            .creation-head-title { font-size: 0.62rem; }
+            .creation-head-hint { display: none; }
+            .creation-card .business-kit-btn { flex: 1 1 auto; min-width: 46%; }
+            .adv-summary-row { padding: 0.25rem 0.55rem; }
+            .adv-toggle { padding: 0.25rem 0.5rem; }
+            .adv-state { display: none; }
 
             /* Cards e Blocos */
             .block {
@@ -2343,6 +2471,11 @@
         /* ======================================================
            REFINAMENTO DE LEGIBILIDADE & NAVEGAÇÃO — v4.0.1
            Mantém os tokens visuais e aumenta apenas a clareza operacional.
+           v4.1 — TOPO ENXUTO & PROGRESSIVE DISCLOSURE:
+           header com microcopy única, ajustes técnicos (grade/ECC/DPI)
+           colapsáveis por padrão, kits + 14 protocolos agrupados em
+           4 categorias, marcador não-cromático na aba ativa (WCAG 1.4.1),
+           skip link, ícones nos toasts e animação do QR de prévia.
         ====================================================== */
         .brand-tag,
         .block-badge,
@@ -2366,10 +2499,6 @@
         .form-hint { line-height: 1.55; }
         .type-tab { min-height: 60px; }
 
-        @media (min-width: 992px) {
-            .type-tabs { grid-template-columns: repeat(11, minmax(0, 1fr)); }
-        }
-
         @media (max-width: 640px) {
             .app { padding-bottom: max(4rem, calc(4rem + env(safe-area-inset-bottom))); }
             .toast-container { bottom: max(0.75rem, env(safe-area-inset-bottom)); }
@@ -2386,7 +2515,9 @@
             .viewport-tab-btn {
                 font-size: 0.75rem;
             }
-            .type-tab { min-width: 82px; min-height: 58px; }
+            .type-tab { min-height: 58px; }
+            /* v4.1: 4 colunas cabem em telas de 360px sem órfã em 'Populares' */
+            .creation-card .type-group-grid { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -2395,7 +2526,8 @@
             .qr-card,
             .toast,
             .toast.out,
-            .design-card-body { animation: none !important; }
+            .design-card-body,
+            .qr-pop { animation: none !important; }
         }
 
         .sr-only {
@@ -2412,6 +2544,8 @@
     </style>
 </head>
 <body>
+
+<a class="skip-link" href="#mainApp">Pular para o conteúdo principal</a>
 
 <noscript>
     <style>
@@ -2445,9 +2579,9 @@
         <div style="display:flex; flex-direction:column; min-width:0;">
             <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
                 <span class="brand-name">QR PRO</span>
-                <span class="brand-tag">v4.0 OFFLINE SEGURO</span>
+                <span class="brand-tag">v4.1</span>
             </div>
-            <span class="brand-sub" style="font-family:var(--font-mono); font-size:0.6rem; color:var(--fg-muted); letter-spacing:0.04em;">GERADOR, CARTÕES 300 DPI &amp; ESCUDO ANTI-GOLPE</span>
+            <span class="brand-sub" style="font-family:var(--font-mono); font-size:0.6rem; color:var(--fg-muted); letter-spacing:0.04em;">GERADOR · CARTÕES · SCANNER · LOTE — TUDO NO SEU APARELHO</span>
         </div>
     </div>
 
@@ -2456,9 +2590,10 @@
             <span class="pulse-led"></span>
             <span>PRONTO OFFLINE · 100% LOCAL</span>
         </div>
-        <button class="btn btn-secondary btn-sm" id="installPwaBtn" style="display:none;" title="Instalar aplicativo no dispositivo" aria-label="Instalar aplicativo QR PRO no dispositivo">
+        <button class="btn btn-secondary btn-sm" id="installPwaBtn" hidden title="Instalar aplicativo no dispositivo" aria-label="Instalar aplicativo QR PRO no dispositivo">
             <span class="material-symbols-outlined">install_desktop</span> <span class="btn-help-text">Instalar App</span>
         </button>
+        <span id="installStatus" class="sr-only" role="status" tabindex="-1"></span>
         <button class="btn btn-secondary btn-sm" id="aiConfigBtn" title="Configurar Assistente de IA Opcional (Google Gemini)" aria-label="Configurar Assistente de IA Opcional Google Gemini">
             <span class="material-symbols-outlined">auto_awesome</span>
             <span class="ai-status-dot" id="aiKeyStatusDot" aria-hidden="true"></span>
@@ -2473,43 +2608,50 @@
     </div>
 </header>
 
-<!-- BARRA DE AJUSTES TÉCNICOS RÁPIDOS -->
-<div class="top-hardware-strip" id="topHardwareStrip">
-    <div class="hardware-group">
-        <!-- Switch Grade Guia -->
-        <div class="hardware-switch-box">
-            <span class="hardware-switch-label">GRADE GUIA:</span>
-            <button type="button" class="hardware-btn active" id="btnGridOn" aria-label="Mostrar grade guia de alinhamento na prévia">ON</button>
-            <button type="button" class="hardware-btn" id="btnGridOff" aria-label="Ocultar grade guia de alinhamento na prévia">OFF</button>
-        </div>
-
-        <!-- Seletor ECC (Proteção de Leitura / Correção de Erros) -->
-        <div class="hardware-switch-box">
-            <span class="hardware-switch-label" title="Nível de proteção contra manchas, dobras ou logotipo no centro">PROTEÇÃO (ECC):</span>
-            <button type="button" class="hardware-btn" data-ecc="L" title="Leve (7%) — código mais simples para links longos" aria-label="Proteção de leitura nível L (Leve 7% de recuperação)">L</button>
-            <button type="button" class="hardware-btn active" data-ecc="M" title="Padrão (15%) — equilíbrio ideal para o dia a dia" aria-label="Proteção de leitura nível M (Padrão 15% de recuperação)">M</button>
-            <button type="button" class="hardware-btn" data-ecc="Q" title="Alta (25%) — ótimo para embalagens e adesivos externos" aria-label="Proteção de leitura nível Q (Alta 25% de recuperação)">Q</button>
-            <button type="button" class="hardware-btn" data-ecc="H" title="Máxima (30%) — recomendada para uso com logotipo" aria-label="Proteção de leitura nível H (Máxima 30% de recuperação)">H</button>
-        </div>
-
-        <!-- Seletor Rápido DPI -->
-        <div class="hardware-switch-box">
-            <span class="hardware-switch-label" title="Densidade de pontos para tela ou impressão gráfica">IMPRESSÃO:</span>
-            <button type="button" class="hardware-btn" data-dpi="72" title="Uso em telas e redes sociais (72 DPI)" aria-label="Nitidez 72 DPI para telas digitais">72</button>
-            <button type="button" class="hardware-btn active" data-dpi="300" title="Impressão gráfica profissional (300 DPI)" aria-label="Nitidez 300 DPI para impressão gráfica padrão">300</button>
-            <button type="button" class="hardware-btn" data-dpi="600" title="Gráfica de altíssima definição (600 DPI)" aria-label="Nitidez 600 DPI para gráfica de alta definição">600</button>
-        </div>
-    </div>
-
-    <div class="hardware-group">
+<!-- AJUSTES TÉCNICOS RÁPIDOS (COLAPSÁVEL — v4.1: jargão técnico fora da dobra por padrão) -->
+<div class="adv-settings-wrap" id="advSettingsWrap">
+    <div class="adv-summary-row">
+        <button type="button" class="adv-toggle" id="advPanelToggle" aria-expanded="false" aria-controls="topHardwareStrip" title="Mostrar ou ocultar os ajustes técnicos (grade guia, proteção ECC e DPI de impressão)">
+            <span class="material-symbols-outlined">tune</span>
+            <span class="adv-toggle-label">AJUSTES TÉCNICOS</span>
+            <span class="adv-state" id="advSummaryText">ECC M · 300 DPI · GRADE ON</span>
+            <span class="material-symbols-outlined adv-chevron" id="advChevron" aria-hidden="true">expand_more</span>
+        </button>
         <div class="hardware-status-badge" id="privacyTopChip" title="Seus códigos e leituras ficam apenas no seu aparelho">
             <span class="pulse-led"></span>
             <span id="privacyTopChipText">100% LOCAL · SEM NUVEM</span>
         </div>
     </div>
+    <div class="top-hardware-strip is-collapsed" id="topHardwareStrip">
+        <div class="hardware-group">
+            <!-- Switch Grade Guia -->
+            <div class="hardware-switch-box">
+                <span class="hardware-switch-label">GRADE GUIA:</span>
+                <button type="button" class="hardware-btn active" id="btnGridOn" aria-label="Mostrar grade guia de alinhamento na prévia">ON</button>
+                <button type="button" class="hardware-btn" id="btnGridOff" aria-label="Ocultar grade guia de alinhamento na prévia">OFF</button>
+            </div>
+
+            <!-- Seletor ECC (Proteção de Leitura / Correção de Erros) -->
+            <div class="hardware-switch-box">
+                <span class="hardware-switch-label" title="Nível de proteção contra manchas, dobras ou logotipo no centro">PROTEÇÃO (ECC):</span>
+                <button type="button" class="hardware-btn" data-ecc="L" title="Leve (7%) — código mais simples para links longos" aria-label="Proteção de leitura nível L (Leve 7% de recuperação)">L</button>
+                <button type="button" class="hardware-btn active" data-ecc="M" title="Padrão (15%) — equilíbrio ideal para o dia a dia" aria-label="Proteção de leitura nível M (Padrão 15% de recuperação)">M</button>
+                <button type="button" class="hardware-btn" data-ecc="Q" title="Alta (25%) — ótimo para embalagens e adesivos externos" aria-label="Proteção de leitura nível Q (Alta 25% de recuperação)">Q</button>
+                <button type="button" class="hardware-btn" data-ecc="H" title="Máxima (30%) — recomendada para uso com logotipo" aria-label="Proteção de leitura nível H (Máxima 30% de recuperação)">H</button>
+            </div>
+
+            <!-- Seletor Rápido DPI -->
+            <div class="hardware-switch-box">
+                <span class="hardware-switch-label" title="Densidade de pontos para tela ou impressão gráfica">IMPRESSÃO:</span>
+                <button type="button" class="hardware-btn" data-dpi="72" title="Uso em telas e redes sociais (72 DPI)" aria-label="Nitidez 72 DPI para telas digitais">72</button>
+                <button type="button" class="hardware-btn active" data-dpi="300" title="Impressão gráfica profissional (300 DPI)" aria-label="Nitidez 300 DPI para impressão gráfica padrão">300</button>
+                <button type="button" class="hardware-btn" data-dpi="600" title="Gráfica de altíssima definição (600 DPI)" aria-label="Nitidez 600 DPI para gráfica de alta definição">600</button>
+            </div>
+        </div>
+    </div>
 </div>
 
-<main class="app">
+<main class="app" id="mainApp">
     <!-- AVISO DE MODO PRIVACIDADE QUANDO ATIVO -->
     <div id="privacyActiveBanner" class="privacy-banner" role="status" aria-live="polite">
         <div style="display:flex; align-items:center; gap:0.5rem;">
@@ -2554,20 +2696,21 @@
         <h1 class="display-title">GERADOR<br>QR UNIVERSAL<span class="dot">.</span></h1>
         <p class="tagline">CRIE QR CODES NÍTIDOS PARA PIX, WHATSAPP, WI-FI, CONTATOS E IMPRESSÃO GRÁFICA — 100% NO SEU APARELHO</p>
 
-        <!-- KITS PRONTOS DE NEGÓCIO (1 CLIQUE — v4.2) -->
-        <div class="business-kits-bar" id="businessKitsBar" role="group" aria-label="Kits prontos de negócio (1 clique)" style="display:flex; align-items:center; gap:0.45rem; flex-wrap:wrap; margin-bottom:0.85rem; padding:0.6rem 0.75rem; background:var(--surface); border:2px solid var(--border-col); box-shadow:3px 3px 0 var(--shadow-col);">
-            <span style="font-family:var(--font-mono); font-size:0.68rem; font-weight:800; text-transform:uppercase; color:var(--fg-muted); margin-right:0.25rem; display:inline-flex; align-items:center; gap:0.25rem;">
-                <span class="material-symbols-outlined" style="font-size:16px; color:var(--accent);">bolt</span> Kits 1-Clique:
-            </span>
-            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="pix-balcao" style="min-height:44px;">Placa PIX Balcão</button>
-            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="wifi-clientes" style="min-height:44px;">Wi-Fi Clientes</button>
-            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="google-review" style="min-height:44px;">Avalie no Google 5★</button>
-            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="instagram-bio" style="min-height:44px;">Instagram / Bio</button>
-            <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="whatsapp-comercial" style="min-height:44px;">WhatsApp Comercial</button>
+        <!-- CARD ÚNICO DE CRIAÇÃO (v4.1): Kits 1-clique + 14 protocolos agrupados por categoria -->
+        <div class="creation-card">
+            <div class="creation-card-head">
+                <span class="creation-head-title"><span class="material-symbols-outlined" style="font-size:16px; color:var(--accent);">bolt</span> COMECE RÁPIDO — KITS 1-CLIQUE:</span>
+                <span class="creation-head-hint">OU ESCOLHA UM TIPO ABAIXO</span>
+            </div>
+            <div class="business-kits-bar" id="businessKitsBar" role="group" aria-label="Kits prontos de negócio (1 clique)">
+                <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="pix-balcao" style="min-height:44px;">Placa PIX Balcão</button>
+                <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="wifi-clientes" style="min-height:44px;">Wi-Fi Clientes</button>
+                <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="google-review" style="min-height:44px;">Avalie no Google 5★</button>
+                <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="instagram-bio" style="min-height:44px;">Instagram / Bio</button>
+                <button type="button" class="btn btn-secondary btn-sm business-kit-btn" data-kit="whatsapp-comercial" style="min-height:44px;">WhatsApp Comercial</button>
+            </div>
+            <nav id="typeTabs" class="type-tabs" aria-label="Tipos de QR Code"></nav>
         </div>
-
-        <!-- ABAS DE NAVEGAÇÃO DE TIPOS (14 TIPOS) -->
-        <nav id="typeTabs" class="type-tabs" role="tablist" aria-label="Tipos de QR Code"></nav>
 
     <!-- WORKSPACE SPLIT-VIEW (2 COLUNAS NO DESKTOP / 1 COLUNA NO MOBILE) -->
     <div class="workspace-grid">
@@ -3619,7 +3762,7 @@
     </div>
 </div>
 
-<div id="toastContainer" class="toast-container" aria-live="polite"></div>
+<div id="toastContainer" class="toast-container" role="region" aria-label="Notificações"></div>
 <div id="a11yAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
 <footer class="footer">
@@ -5543,12 +5686,23 @@ function analyzePayloadSecurity(payload) {
     };
 }
 
+const TOAST_HAS_ARIANOTIFY = typeof document !== 'undefined' &&
+    typeof document.documentElement?.ariaNotify === 'function';
+
+function dismissToast(t) {
+    if (!t || !t.isConnected) return;
+    t.classList.add('out');
+    setTimeout(() => t.remove(), 200);
+}
+window.dismissToast = dismissToast;
+
 function showToast(message, type = 'info', options = {}) {
     const opts = typeof options === 'number' ? { duration: options } : (options || {});
     const cont = $('toastContainer');
     const t = document.createElement('div');
     t.className = `toast toast-${esc(type || 'info')}`;
-    t.setAttribute('role', 'status');
+    /* Região viva é o fallback; com ariaNotify() disponível o anúncio sai da API (sem duplicar). */
+    if (!TOAST_HAS_ARIANOTIFY) t.setAttribute('role', 'status');
     const borderColMap = {
         success: 'var(--success)',
         error: 'var(--error)',
@@ -5556,15 +5710,44 @@ function showToast(message, type = 'info', options = {}) {
         warning: 'var(--warn)',
         info: 'var(--accent)'
     };
+    const iconMap = {
+        success: 'check_circle',
+        error: 'error',
+        warn: 'warning',
+        warning: 'warning',
+        info: 'info'
+    };
     t.style.boxShadow = `6px 6px 0 ${borderColMap[type] || 'var(--accent)'}`;
-    t.innerHTML = `<span>${esc(message)}</span>`;
+    t.innerHTML = `<span class="material-symbols-outlined toast-ic toast-ic-toast_${esc(type || 'info')}" aria-hidden="true">${iconMap[type] || 'info'}</span><span class="toast-msg">${esc(message)}</span>`;
     if (opts.actionLabel && opts.onAction) {
         const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'toast-action'; btn.textContent = opts.actionLabel;
-        btn.addEventListener('click', () => { opts.onAction(); t.remove(); }); t.appendChild(btn);
+        btn.addEventListener('click', () => { opts.onAction(); dismissToast(t); }); t.appendChild(btn);
     }
+    /* Botão de fechar explícito: dispensível por teclado, sem roubar foco ao aparecer. */
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'toast-close';
+    closeBtn.setAttribute('aria-label', 'Fechar notificação');
+    closeBtn.title = 'Fechar notificação';
+    closeBtn.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
+    closeBtn.addEventListener('click', () => dismissToast(t));
+    t.appendChild(closeBtn);
     cont.appendChild(t);
+
+    if (TOAST_HAS_ARIANOTIFY) {
+        try { document.documentElement.ariaNotify(String(message)); } catch (e) { /* silencioso */ }
+    }
+
     const dur = typeof opts.duration === 'number' && opts.duration > 0 ? opts.duration : 3500;
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 200); }, dur);
+    const dismissIfUnfocused = () => {
+        /* Pausar o descarte enquanto o foco do teclado estiver dentro do toast (ação/fechar). */
+        if (t.isConnected && t.contains(document.activeElement)) {
+            setTimeout(dismissIfUnfocused, 400);
+            return;
+        }
+        dismissToast(t);
+    };
+    setTimeout(dismissIfUnfocused, dur);
 }
 
 function normalizeWhatsappNumber(raw) {
@@ -5596,6 +5779,9 @@ function buildSocialUrl(platform, handleOrUrl) {
         return `https://youtube.com/@${clean}`;
     }
     if (p === 'x') return `https://x.com/${clean}`;
+    /* v4.1 — Hardening: plataforma personalizada recusa identificadores com
+       esquema embutido (ex.: "javascript:alert(1)") antes de montar a URL */
+    if (/^[a-zA-Z][a-zA-Z0-9+.\-]*:/.test(clean)) return '';
     const candidate = `https://${clean}`;
     return isSafeUrlScheme(candidate) ? candidate : '';
 }
@@ -6383,14 +6569,34 @@ const Types = {
 /* ==========================================================
    RENDERIZAÇÃO DAS ABAS DE TIPO
 ========================================================== */
+/* Agrupamento dos 14 protocolos por categoria (v4.1) */
+const TYPE_GROUPS = [
+    { label: 'Populares', keys: ['whatsapp', 'pix', 'url', 'wifi'] },
+    { label: 'Contato & Eventos', keys: ['vcard', 'event', 'email', 'sms', 'tel'] },
+    { label: 'Redes & Marketing', keys: ['social', 'review', 'utm'] },
+    { label: 'Local & Extras', keys: ['geo', 'text'] }
+];
+
 function renderTypeTabs() {
-    $('typeTabs').innerHTML = Object.entries(Types).map(([key, t]) => `
+    $('typeTabs').innerHTML = TYPE_GROUPS.map(group => {
+        const tabs = group.keys.filter(key => Types[key]).map(key => {
+            const t = Types[key];
+            return `
         <button type="button" class="type-tab" data-type="${key}" role="tab"
             aria-selected="${key === currentType}"
+            title="${esc(t.label)}"
             style="--tab-accent: ${t.accent}">
             <span class="material-symbols-outlined">${t.icon}</span>
             <span>${t.label}</span>
-        </button>`).join('');
+        </button>`;
+        }).join('');
+        if (!tabs) return '';
+        return `
+        <div class="type-group" role="tablist" aria-label="${esc(group.label)}">
+            <span class="type-group-label">${esc(group.label)}</span>
+            <div class="type-group-grid">${tabs}</div>
+        </div>`;
+    }).join('');
 
     const tabButtons = Array.from($('typeTabs').querySelectorAll('.type-tab'));
     tabButtons.forEach((b, idx) => {
@@ -6508,6 +6714,7 @@ function fillSampleForCurrentType() {
 ========================================================== */
 function triggerPreview() { clearTimeout(previewDebounceTimer); previewDebounceTimer = setTimeout(updatePreview, 180); }
 
+let lastPreviewValid = false;
 function updatePreview() {
     const payload = Types[currentType].previewPayload();
     if (!payload) {
@@ -6517,6 +6724,7 @@ function updatePreview() {
         $('pixPreviewBar').style.display = 'none';
         const oldEl = $('previewArea').querySelector('.density-info');
         if (oldEl) oldEl.remove();
+        lastPreviewValid = false;
         return;
     }
     try {
@@ -6550,6 +6758,17 @@ function updatePreview() {
         $('previewPlaceholder').style.display = 'none';
         $('previewQr').style.display = 'block';
         $('previewArea').classList.add('active');
+
+        // Animação de surgimento (v4.1): apenas na transição de inválido para válido
+        if (!lastPreviewValid && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            const pq = $('previewQrContainer');
+            if (pq) {
+                pq.classList.remove('qr-pop');
+                void pq.offsetWidth; /* reinicia a animação */
+                pq.classList.add('qr-pop');
+            }
+        }
+        lastPreviewValid = true;
 
         // Botão PIX dedicado no Preview
         if (currentType === 'pix') {
@@ -6970,6 +7189,8 @@ function downloadCurrentPreviewSvg() {
         showToast('Preencha os dados primeiro para baixar o SVG.', 'warn');
         return;
     }
+    const svgBtn = $('downloadSvgQuickBtn');
+    const svgOrig = svgBtn ? svgBtn.innerHTML : '';
     try {
         const svgStr = generateLocalSvg(payload, {
             width: 800, margin: 2,
@@ -6990,8 +7211,13 @@ function downloadCurrentPreviewSvg() {
         const filename = `qrcode-${currentType}-${Date.now()}.svg`;
         triggerDownload(URL.createObjectURL(blob), filename);
         showToast('✓ Vetor SVG baixado com sucesso!', 'success');
+        if (svgBtn) {
+            svgBtn.innerHTML = '<span class="material-symbols-outlined">check</span> Baixado!';
+            setTimeout(() => { if (svgBtn) svgBtn.innerHTML = svgOrig; }, 1600);
+        }
     } catch(err) {
         showToast('Erro ao baixar vetor SVG.', 'error');
+        if (svgBtn) svgBtn.innerHTML = svgOrig;
     }
 }
 
@@ -8374,19 +8600,29 @@ async function handleGenerate() {
 async function runLocalFallbackGeneration(items, options, btn, progressFill, runtimeErrors = []) {
     generatedQrCodesData = [];
     const total = items.length;
+    /* Ceder a thread por prazo de tempo (guia modern-web-guidance / break-up-long-tasks):
+       50ms é o limite de uma long task; scheduler.yield() quando suportado, setTimeout como fallback. */
+    let deadline = performance.now() + 50;
     for (let i = 0; i < total; i++) {
-        if (i % 5 === 0) {
-            const pct = Math.round(((i + 1) / total) * 100);
-            progressFill.style.width = `${pct}%`;
-            btn.innerHTML = `<span class="material-symbols-outlined animate-spin">sync</span> Gerando (${pct}%)`;
-            await new Promise(r => setTimeout(r, 0));
-        }
         try {
             const svgStr = generateLocalSvg(items[i].payload, options);
             generatedQrCodesData.push({ name: items[i].filename, svgData: svgStr, label: items[i].label, payload: items[i].payload, renderOptions: { ...options } });
         } catch(e) {
             console.error(e);
             runtimeErrors.push({ label: items[i].label, msg: e.message || 'Erro ao codificar QR' });
+        }
+        if (i % 5 === 0 || i === total - 1) {
+            const pct = Math.round(((i + 1) / total) * 100);
+            progressFill.style.width = `${pct}%`;
+            btn.innerHTML = `<span class="material-symbols-outlined animate-spin">sync</span> Gerando (${pct}%)`;
+        }
+        if (performance.now() >= deadline) {
+            if ('scheduler' in window && 'yield' in window.scheduler) {
+                await scheduler.yield();
+            } else {
+                await new Promise(r => setTimeout(r, 0));
+            }
+            deadline = performance.now() + 50;
         }
     }
     generatedQrCodesData = deduplicateBatchFilenames(generatedQrCodesData);
@@ -11206,27 +11442,67 @@ function setupPwa() {
         });
     }
 
+    /* Instalação (guia modern-web-guidance / install-web-app):
+       1) Web Install API (navigator.install) quando suportada;
+       2) beforeinstallprompt capturado como fallback;
+       3) aria-disabled em vez de disabled para não derrubar o foco;
+       4) foco movido para a região de status ANTES de ocultar o botão (WCAG 2.4.3);
+       5) cancelamento mantém o botão disponível para nova tentativa. */
+    const supportsWebInstall = typeof Navigator.prototype.install === 'function';
+    const installBtn = $('installPwaBtn');
+    const installStatus = $('installStatus');
+
+    const revealInstallBtn = () => { if (installBtn) installBtn.hidden = false; };
+    const hideInstallBtn = (moveFocus) => {
+        if (!installBtn) return;
+        if (moveFocus && installStatus) installStatus.focus();
+        installBtn.hidden = true;
+    };
+
+    if (supportsWebInstall) revealInstallBtn();
+
     window.addEventListener('beforeinstallprompt', e => {
         e.preventDefault();
         deferredPwaPrompt = e;
-        const installBtn = $('installPwaBtn');
-        if (installBtn) installBtn.style.display = 'inline-flex';
+        if (!supportsWebInstall) revealInstallBtn();
     });
 
-    $('installPwaBtn')?.addEventListener('click', async () => {
-        if (!deferredPwaPrompt) return;
-        deferredPwaPrompt.prompt();
-        const choice = await deferredPwaPrompt.userChoice;
-        if (choice && choice.outcome === 'accepted') {
-            showToast('QR PRO instalado com sucesso!', 'success');
+    installBtn?.addEventListener('click', async () => {
+        if (installBtn.getAttribute('aria-disabled') === 'true') return;
+        installBtn.setAttribute('aria-disabled', 'true');
+        try {
+            if (supportsWebInstall) {
+                /* Chamada direta no handler: a ativação transitória do usuário é exigida. */
+                await navigator.install();
+                if (installStatus) installStatus.textContent = 'QR PRO instalado ou aberto.';
+                hideInstallBtn(true);
+            } else if (deferredPwaPrompt) {
+                /* Evento de uso único: guardar e limpar antes de aguardar a escolha. */
+                const promptEvent = deferredPwaPrompt;
+                deferredPwaPrompt = null;
+                await promptEvent.prompt();
+                const { outcome } = await promptEvent.userChoice;
+                if (installStatus) installStatus.textContent = outcome === 'accepted' ? 'QR PRO instalado com sucesso.' : 'Instalação cancelada ou não concluída.';
+                if (!deferredPwaPrompt) hideInstallBtn(true);
+            } else if (installStatus) {
+                installStatus.textContent = 'Instalação indisponível neste navegador.';
+            }
+        } catch (error) {
+            if (error && error.name === 'AbortError') {
+                /* Cancelamento é uma escolha válida: manter o botão para nova tentativa. */
+                if (installStatus) installStatus.textContent = 'Instalação cancelada ou não concluída.';
+            } else {
+                if (installStatus) installStatus.textContent = 'Não foi possível iniciar a instalação.';
+                console.error(error);
+            }
+        } finally {
+            installBtn.removeAttribute('aria-disabled');
         }
-        deferredPwaPrompt = null;
-        if ($('installPwaBtn')) $('installPwaBtn').style.display = 'none';
     });
 
     window.addEventListener('appinstalled', () => {
         deferredPwaPrompt = null;
-        if ($('installPwaBtn')) $('installPwaBtn').style.display = 'none';
+        hideInstallBtn(false);
     });
 }
 
@@ -11266,6 +11542,30 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* --- Switches de Hardware Industrial no Topo --- */
     // Grade Guia
+    /* --- Painel de Ajustes Técnicos Colapsável (v4.1) --- */
+    const advToggle = $('advPanelToggle');
+    const advBody = $('topHardwareStrip');
+    const updateAdvSummary = () => {
+        const el = $('advSummaryText');
+        if (!el) return;
+        const gridOn = $('btnGridOn')?.classList.contains('active');
+        el.textContent = `ECC ${currentEcl || 'M'} · ${currentDpi || 300} DPI · GRADE ${gridOn ? 'ON' : 'OFF'}`;
+    };
+    if (advToggle && advBody) {
+        const setAdvOpen = (open, persist = true) => {
+            advBody.classList.toggle('is-collapsed', !open);
+            advToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            const chev = $('advChevron');
+            if (chev) chev.textContent = open ? 'expand_less' : 'expand_more';
+            if (persist) saveState('advPanelOpen', open ? 'true' : 'false');
+        };
+        setAdvOpen(loadState('advPanelOpen') === 'true', false);
+        advToggle.addEventListener('click', () => {
+            setAdvOpen(advBody.classList.contains('is-collapsed'));
+        });
+    }
+    updateAdvSummary();
+
     $('btnGridOn')?.addEventListener('click', () => {
         $('btnGridOn').classList.add('active');
         $('btnGridOff').classList.remove('active');
@@ -11274,6 +11574,7 @@ document.addEventListener('DOMContentLoaded', () => {
             area.style.backgroundImage = 'radial-gradient(var(--border-col) 1.2px, transparent 1.2px)';
             area.style.backgroundSize = '16px 16px';
         }
+        updateAdvSummary();
         showToast('Grade Guia Técnica Ativada', 'info', 1500);
     });
     $('btnGridOff')?.addEventListener('click', () => {
@@ -11283,6 +11584,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (area) {
             area.style.backgroundImage = 'none';
         }
+        updateAdvSummary();
     });
 
     // Correção de Erro ECC (L, M, Q, H)
@@ -11299,6 +11601,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentEcl = btn.dataset.ecc;
             const eccTxt = $('vpEccText');
             if (eccTxt) eccTxt.textContent = `Proteção: ${currentEcl}`;
+            updateAdvSummary();
             triggerPreview();
             showToast(eccHumanHints[currentEcl] || `Proteção de leitura: Nível ${currentEcl}`, 'info', 2000);
         });
@@ -11312,6 +11615,7 @@ document.addEventListener('DOMContentLoaded', () => {
             currentDpi = parseInt(btn.dataset.dpi);
             const dpiTxt = $('vpDpiText');
             if (dpiTxt) dpiTxt.textContent = `Impressão: ${currentDpi} DPI`;
+            updateAdvSummary();
             showToast(`Densidade ajustada para ${currentDpi} DPI`, 'info', 1600);
         });
     });

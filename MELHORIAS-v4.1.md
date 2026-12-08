@@ -81,3 +81,47 @@ Avaliação visual inicial: **6,5/10 de profissionalismo** — identidade forte,
 - **Nenhuma funcionalidade foi removida**; todos os IDs, handlers, protocolos, atalhos (F1, Ctrl+S, Ctrl+Shift+C), Web Worker e rotinas de segurança continuam operando.
 - `localStorage` antigo continua válido (chaves `qrpro-*` preservadas); a única chave nova é `qrpro-advPanelOpen`.
 - PWA instalada em v4.0: ao receber a v4.1 servida por HTTP(S), o novo nome de cache força o download dos arquivos novos no próximo carregamento.
+
+---
+
+# QR PRO v4.1.1 — Modernização guiada por `modern-web-guidance`
+
+Data: 2026-12-08 · Base: v4.1 · Fonte: guias oficiais do repositório [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance)
+
+Auditoria do catálogo de guias contra o código do QR PRO identificou 3 padrões modernos ausentes. Todos aplicados com fallback progressivo — nenhuma funcionalidade removida.
+
+## 1. Instalação PWA (`pwa/install-web-app.md`)
+
+- **Web Install API primeiro**: `navigator.install()` quando suportado; `beforeinstallprompt` capturado permanece como fallback (uma das duas vias, nunca as duas no mesmo clique).
+- Botão revelado **apenas quando um mecanismo de instalação existe** (nunca um botão não funcional).
+- `aria-disabled` em vez de `disabled` durante a tentativa — ativar o botão não derruba o foco do teclado.
+- **Foco movido para a região de status `#installStatus`** (`role="status"`, `tabindex="-1"`) antes de ocultar o botão (WCAG 2.4.3 Ordem de Foco).
+- Cancelamento (`AbortError`) mantém o botão disponível para nova tentativa.
+- Evento de uso único (`beforeinstallprompt`) é guardado e limpo antes de aguardar a escolha do usuário.
+- Feedback migra de toast para a região de status (toast + redirecionamento de foco simultâneos se anulam para leitores de tela).
+
+## 2. Ceder a thread em tarefas longas (`performance/break-up-long-tasks.md`)
+
+- Fallback local de geração em lote (quando o Web Worker falha): o laço agora cede a thread **por prazo de 50 ms** (`performance.now()`), não mais a cada 5 itens fixos.
+- `scheduler.yield()` quando suportado (Chrome/Edge 129+, Firefox 142+); `setTimeout(0)` como fallback (Safari e anteriores) — recurso detectado a cada volta.
+
+## 3. Toasts persistentes acessíveis (`ui-components/persistent-toast-notifications.md`)
+
+- **Botão "Fechar" explícito em cada toast** (alvo ≥ 24×24px, `aria-label`="Fechar notificação") — dispensável por teclado.
+- **Descarte automático pausado** enquanto o foco do teclado estiver dentro do toast (ação/fechar), retomando quando o foco sai.
+- **`ariaNotify()` progressivo**: quando a API existe (Chrome 141+), o anúncio sai dela e o toast dispensa `role="status"` para não anunciar duas vezes; sem a API, cada toast continua sendo a região viva de sempre.
+- Contêiner promovido a **região nomeada**: `role="region"` + `aria-label="Notificações"` — localizável de forma consistente por leitores de tela.
+
+## Infra de release
+
+- Service Worker: cache `qr-pro-pwa-v4.1` → **`qr-pro-pwa-v4.1.1`**; `package.json` → `4.1.1`.
+- Regra CSS `[hidden] { display: none !important; }` garante que o atributo `hidden` (novo fluxo de instalação) sempre vença o `display` das classes de botão.
+
+## Verificação
+
+| Verificação | Resultado |
+| :--- | :--- |
+| Suíte de regressão `tests/test_suite.html` (25 casos) | 25/25 PASS |
+| Checagem de sintaxe (`node --check`) de `sw.js` | OK |
+| App carregado no navegador sem erros de console (Gerador/Lote/Histórico) | OK |
+| Toast com botão fechar + descarte pausado em foco | OK |

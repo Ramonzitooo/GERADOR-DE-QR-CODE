@@ -11,6 +11,17 @@
 
 ---
 
+## 🆕 v4.1.1 — Modernização guiada por `modern-web-guidance`
+
+Padrões modernos aplicados a partir dos guias oficiais do [GoogleChrome/modern-web-guidance](https://github.com/GoogleChrome/modern-web-guidance), sempre com fallback progressivo (detalhes em [`MELHORIAS-v4.1.md`](./MELHORIAS-v4.1.md)):
+
+- **Instalação PWA (Web Install API)**: `navigator.install()` quando suportado, com `beforeinstallprompt` como fallback; botão revelado só quando a instalação é possível; `aria-disabled` em vez de `disabled` (não derruba o foco); foco movido para a região de status antes de ocultar o botão (WCAG 2.4.3); cancelamento mantém o botão para nova tentativa.
+- **Ceder a thread em tarefas longas**: o fallback de geração em lote agora usa prazo de 50 ms + `scheduler.yield()` (Chrome/Edge 129+, Firefox 142+) com `setTimeout` como fallback (Safari e demais) — UI responsiva durante lotes grandes.
+- **Toasts persistentes acessíveis**: botão "Fechar" explícito em cada toast (≥ 24×24px), descarte automático **pausado** enquanto o foco do teclado está dentro do toast, `ariaNotify()` progressivo (Chrome 141+) com região viva como fallback e contêiner promovido a região nomeada (`role="region"` + `aria-label="Notificações"`).
+- **Infra**: cache do Service Worker `qr-pro-pwa-v4.1.1`; `package.json` 4.1.1.
+
+---
+
 ## 🆕 v4.1 — Interface Enxuta & Progressive Disclosure
 
 Revisão de UX com a identidade Neo-Brutalista preservada (detalhes completos em [`MELHORIAS-v4.1.md`](./MELHORIAS-v4.1.md)):
