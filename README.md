@@ -4,7 +4,7 @@
 
 [![Live Demo](https://img.shields.io/badge/Live_Demo-GitHub_Pages-25D366?style=for-the-badge&logo=githubpages&logoColor=white)](https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/)
 [![Release](https://img.shields.io/badge/Download-Latest_Release-00CFFF?style=for-the-badge&logo=github&logoColor=black)](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest)
-![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.1-E34F26?style=for-the-badge&logo=html5&logoColor=white)
+![HTML5](https://img.shields.io/badge/HTML5-Vanilla_PWA_v4.1.1-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![React 19](https://img.shields.io/badge/React_19-TypeScript_%2B_Vite_8-61DAFB?style=for-the-badge&logo=react&logoColor=black)
 ![WCAG 2.2](https://img.shields.io/badge/WCAG_2.2-AA_Compliant-15803D?style=for-the-badge)
 ![Offline First](https://img.shields.io/badge/PWA-Offline_First-A855F7?style=for-the-badge)
@@ -41,7 +41,7 @@ Revisão de UX com a identidade Neo-Brutalista preservada (detalhes completos em
 | :--- | :--- | :--- |
 | **Aplicação Web (GitHub Pages)** | Execute direto no navegador ou instale como PWA no desktop/celular | [Abrir QR PRO Online](https://ramonzitooo.github.io/GERADOR-DE-QR-CODE/) |
 | **React 19 Studio (Standalone HTML)** | Build compilado em arquivo HTML único (`qr-pro-studio-standalone.html`), pronto para abrir localmente | [Download Studio Standalone](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest/download/qr-pro-studio-standalone.html) |
-| **Vanilla PWA Offline (Pacote ZIP)** | `src/qr-pro.html` + `src/ai-helper.js` + manifesto e Service Worker sem etapa de build | [Download Vanilla PWA (.zip)](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest/download/qr-pro-vanilla-pwa-v3.8.zip) |
+| **Vanilla PWA Offline (Pacote ZIP)** | `src/qr-pro.html` + `src/ai-helper.js` + manifesto e Service Worker sem etapa de build | [Download Vanilla PWA (.zip)](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases/latest/download/qr-pro-vanilla-pwa-v4.1.1.zip) |
 | **Todas as Versões & Pacotes** | Histórico de releases, código-fonte compactado e artefatos oficiais | [Ver Releases no GitHub](https://github.com/Ramonzitooo/GERADOR-DE-QR-CODE/releases) |
 
 ---
