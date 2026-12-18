@@ -11,6 +11,17 @@
   "background_color": "#F4F4EF",
   "theme_color": "#0C0C0C",
   "orientation": "any",
+  "share_target": {
+    "action": "./src/qr-pro.html",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [{ "name": "media", "accept": ["image/*"] }]
+    }
+  },
   "icons": [
     {
       "src": "./icon.svg",

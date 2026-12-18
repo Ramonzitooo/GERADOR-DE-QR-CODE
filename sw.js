@@ -1,10 +1,14 @@
 /* ==========================================================
-   QR PRO — SERVICE WORKER OFFLINE (PWA v4.0)
+   QR PRO — SERVICE WORKER OFFLINE (PWA v4.2)
    Estratégia: Cache First / Stale-While-Revalidate para assets verificados,
    Fallback de Navegação Offline e Bloqueio Estrito contra Cache Poisoning
 ========================================================== */
 
-const CACHE_NAME = 'qr-pro-pwa-v4.1.1';
+const CACHE_NAME = 'qr-pro-pwa-v4.2';
+
+// Cache de uso único do Web Share Target (v4.2): guarda o conteúdo
+// compartilhado até o app consumi-lo e apagá-lo ao abrir.
+const SHARE_TARGET_CACHE = 'qr-pro-share-target-v1';
 
 const LOCAL_ASSETS = [
   './',
@@ -106,14 +110,77 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))
+        keys.filter(key => key !== CACHE_NAME && key !== SHARE_TARGET_CACHE).map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
 });
 
+/* ==========================================================
+   WEB SHARE TARGET (v4.2)
+   O compartilhamento chega como POST multipart/form-data para
+   src/qr-pro.html. Guardamos title/text/url e a primeira imagem no
+   SHARE_TARGET_CACHE e redirecionamos (303) para o app, que consome
+   e apaga o cache ao abrir (consumeWebShareTarget).
+========================================================== */
+const SHARE_MAX_FILE_BYTES = 15 * 1024 * 1024;
+
+async function discardSharedContent() {
+  try { await caches.delete(SHARE_TARGET_CACHE); } catch { /* sem Cache Storage: nada a apagar */ }
+}
+
+async function handleShareTargetPost(request) {
+  // Base = pasta deste Service Worker; a URL do POST já está dentro de src/
+  const appUrl = new URL('src/qr-pro.html', self.location.href).href;
+  try {
+    const formData = await request.formData();
+    const shared = {
+      title: String(formData.get('title') || ''),
+      text: String(formData.get('text') || ''),
+      url: String(formData.get('url') || ''),
+      files: [],
+      ts: Date.now()
+    };
+
+    // Um compartilhamento substitui o anterior: nada antigo fica para trás
+    await discardSharedContent();
+    const cache = await caches.open(SHARE_TARGET_CACHE);
+
+    const file = formData.getAll('media').find(f => f && typeof f.size === 'number' && f.size > 0 && f.size <= SHARE_MAX_FILE_BYTES);
+    if (file) {
+      await cache.put('shared-file', new Response(file, {
+        headers: {
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-Qrpro-Share-Name': encodeURIComponent(file.name || 'compartilhado.png')
+        }
+      }));
+      shared.files.push({ name: file.name || 'compartilhado.png', type: file.type || '' });
+    }
+    await cache.put('share-meta', new Response(JSON.stringify(shared), {
+      headers: { 'Content-Type': 'application/json' }
+    }));
+
+    return Response.redirect(`${appUrl}#share-target`, 303);
+  } catch (err) {
+    console.warn('[SW] Falha ao receber compartilhamento:', err);
+    await discardSharedContent();
+    return Response.redirect(appUrl, 303);
+  }
+}
+
 self.addEventListener('fetch', event => {
   const { request } = event;
+
+  // Web Share Target (v4.2): intercepta apenas o POST de compartilhamento para src/qr-pro.html
+  if (request.method === 'POST') {
+    try {
+      const url = new URL(request.url);
+      if (url.origin === self.location.origin && url.pathname === new URL('src/qr-pro.html', self.location.href).pathname) {
+        event.respondWith(handleShareTargetPost(request));
+      }
+    } catch { /* URL inválida: segue sem interceptar */ }
+    return;
+  }
 
   // Ignora requisições não-GET
   if (request.method !== 'GET') return;

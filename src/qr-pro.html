@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#0C0C0C">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>QR PRO — Gerador, Cartões 300 DPI & Scanner Seguro de QR Codes v4.1</title>
+    <title>QR PRO — Gerador, Cartões 300 DPI & Scanner Seguro de QR Codes v4.2</title>
     <meta name="description" content="Crie, personalize e escaneie QR Codes com proteção anti-golpe e conferência PIX CRC16: WhatsApp, URL, PIX, Wi-Fi, Contato vCard, Evento, Cartões 90x50mm a 300 DPI e Lote offline.">
 
     <!-- Bibliotecas externas protegidas com SRI (Subresource Integrity) -->
@@ -2579,7 +2579,7 @@
         <div style="display:flex; flex-direction:column; min-width:0;">
             <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:nowrap;">
                 <span class="brand-name">QR PRO</span>
-                <span class="brand-tag">v4.1</span>
+                <span class="brand-tag">v4.2</span>
             </div>
             <span class="brand-sub" style="font-family:var(--font-mono); font-size:0.6rem; color:var(--fg-muted); letter-spacing:0.04em;">GERADOR · CARTÕES · SCANNER · LOTE — TUDO NO SEU APARELHO</span>
         </div>
@@ -3697,6 +3697,35 @@
                     <button type="button" class="btn btn-ghost btn-sm" id="batchClearTextBtn">
                         <span class="material-symbols-outlined">backspace</span> Limpar Lista
                     </button>
+                </div>
+                <!-- Gerador de Sequências Numéricas (v4.2): MESA-01 a MESA-40, PAT-0001 a PAT-0500 -->
+                <div class="form-group" style="margin-top:1rem; border:2px dashed var(--border-col); padding:0.9rem 1rem;">
+                    <label class="form-label" for="seqPrefixInput" style="display:flex; align-items:center; gap:0.35rem;">
+                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">format_list_numbered</span>
+                        Gerar Sequência Numérica (mesas, patrimônio, ingressos…)
+                    </label>
+                    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:0.5rem;">
+                        <input type="text" id="seqPrefixInput" class="form-input" style="grid-column:1 / -1;" placeholder="Prefixo fixo antes do número (ex.: MESA-)" aria-label="Prefixo fixo antes do número" autocomplete="off">
+                        <input type="number" id="seqStartInput" class="form-input" placeholder="Primeiro nº" min="0" max="999999999" inputmode="numeric" aria-label="Primeiro número da sequência">
+                        <input type="number" id="seqEndInput" class="form-input" placeholder="Último nº" min="0" max="999999999" inputmode="numeric" aria-label="Último número da sequência">
+                        <input type="number" id="seqStepInput" class="form-input" placeholder="Passo (1)" min="1" inputmode="numeric" aria-label="Passo de incremento entre os números">
+                        <input type="text" id="seqSuffixInput" class="form-input" placeholder="Sufixo (opcional)" aria-label="Sufixo fixo depois do número" autocomplete="off">
+                    </div>
+                    <div class="btn-row" style="margin-top:0.65rem; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                        <button type="button" id="seqGenerateBtn" class="btn btn-secondary btn-sm">
+                            <span class="material-symbols-outlined" style="font-size:16px;">library_add</span> Adicionar Sequência à Lista
+                        </button>
+                        <select id="seqPadSelect" class="form-input" style="flex:1 1 190px; min-width:0;" aria-label="Largura do número, com zeros à esquerda">
+                            <option value="auto">Número: largura automática</option>
+                            <option value="0">Número: sem zero à esquerda</option>
+                            <option value="2">Número: sempre 2 dígitos (01)</option>
+                            <option value="3">Número: sempre 3 dígitos (001)</option>
+                            <option value="4">Número: sempre 4 dígitos (0001)</option>
+                            <option value="5">Número: sempre 5 dígitos (00001)</option>
+                        </select>
+                        <span id="seqPreviewBadge" class="badge" aria-live="polite" style="max-width:100%; word-break:break-all; background:var(--surface-2); color:var(--fg); border:1.5px solid var(--border-col); padding:0.25rem 0.6rem; font-family:var(--font-mono); font-size:0.72rem;">Informe o número inicial e o final</span>
+                    </div>
+                    <p class="form-hint" style="margin-top:0.5rem;">Exemplo: prefixo <strong>MESA-</strong>, de 1 até 40, gera <strong>MESA-01</strong> até <strong>MESA-40</strong>. Para <strong>MESA-001</strong>, escolha a largura de 3 dígitos. Em links, coloque o endereço no prefixo (ex.: <strong>https://seusite.com/cardapio?mesa=</strong>).</p>
                 </div>
             </div>
 
@@ -8320,6 +8349,119 @@ function updateBatchCounter(typeKey) {
     }
 }
 
+/* ==========================================================
+   GERADOR DE SEQUÊNCIAS NUMÉRICAS EM LOTE (v4.2)
+   Ex.: prefixo MESA-, de 1 a 40 → MESA-01 … MESA-40
+========================================================== */
+const BATCH_SEQUENCE_MAX_ITEMS = 5000;
+
+function parseSequenceInt(raw, fallback = NaN) {
+    const text = String(raw ?? '').trim();
+    if (text === '') return fallback;
+    return /^\d{1,9}$/.test(text) ? parseInt(text, 10) : NaN;
+}
+
+/* Função pura: recebe os valores do formulário e devolve a lista, ou o motivo da recusa. */
+function buildBatchSequence({ prefix = '', suffix = '', start, end, step, pad = 'auto' } = {}) {
+    const readFixedPart = (value, label) => {
+        const text = String(value ?? '').replace(/[\r\n]+/g, ' ').trim();
+        return /[;,"\t]/.test(text)
+            ? { error: `${label} não pode ter vírgula, ponto e vírgula, aspas ou tabulação: esses caracteres separam os itens da lista.` }
+            : { text };
+    };
+    const fixedPrefix = readFixedPart(prefix, 'Prefixo');
+    if (fixedPrefix.error) return { ok: false, message: fixedPrefix.error };
+    const fixedSuffix = readFixedPart(suffix, 'Sufixo');
+    if (fixedSuffix.error) return { ok: false, message: fixedSuffix.error };
+
+    const startNum = parseSequenceInt(start);
+    const endNum = parseSequenceInt(end);
+    const stepNum = parseSequenceInt(step, 1);
+    if (!Number.isInteger(startNum) || !Number.isInteger(endNum)) {
+        return { ok: false, message: 'Informe o número inicial e o final usando apenas dígitos.' };
+    }
+    if (!Number.isInteger(stepNum) || stepNum < 1) {
+        return { ok: false, message: 'O passo deve ser 1 ou mais.' };
+    }
+    if (endNum < startNum) {
+        return { ok: false, message: 'O último número deve ser maior ou igual ao primeiro.' };
+    }
+    const count = Math.floor((endNum - startNum) / stepNum) + 1;
+    if (count > BATCH_SEQUENCE_MAX_ITEMS) {
+        return { ok: false, message: `Sequência muito grande: ${count.toLocaleString('pt-BR')} itens (o limite é ${BATCH_SEQUENCE_MAX_ITEMS.toLocaleString('pt-BR')}).` };
+    }
+
+    /* Largura automática = quantidade de dígitos do maior número. */
+    const width = pad === 'auto' ? String(endNum).length : parseSequenceInt(pad, 0);
+    const items = [];
+    for (let n = startNum; n <= endNum; n += stepNum) {
+        items.push(fixedPrefix.text + String(n).padStart(width, '0') + fixedSuffix.text);
+    }
+    return { ok: true, items, count, first: items[0], last: items[count - 1] };
+}
+
+function readBatchSequenceForm() {
+    return {
+        prefix: $('seqPrefixInput')?.value || '',
+        suffix: $('seqSuffixInput')?.value || '',
+        start: $('seqStartInput')?.value || '',
+        end: $('seqEndInput')?.value || '',
+        step: $('seqStepInput')?.value || '',
+        pad: $('seqPadSelect')?.value || 'auto'
+    };
+}
+
+function updateBatchSequencePreview() {
+    const badge = $('seqPreviewBadge');
+    if (!badge) return;
+    const res = buildBatchSequence(readBatchSequenceForm());
+    if (!res.ok) {
+        const blank = !$('seqStartInput')?.value && !$('seqEndInput')?.value;
+        badge.textContent = blank ? 'Informe o número inicial e o final' : res.message;
+        badge.style.background = 'var(--surface-2)';
+        badge.style.color = 'var(--fg)';
+        return;
+    }
+    badge.textContent = res.count === 1 ? res.first : `${res.first} → ${res.last} (${res.count} itens)`;
+    badge.style.background = 'var(--accent)';
+    badge.style.color = 'var(--accent-fg)';
+}
+
+function applyBatchSequence() {
+    const ta = $('batchQuickTextarea');
+    const res = buildBatchSequence(readBatchSequenceForm());
+    if (!ta) return;
+    if (!res.ok) {
+        showToast(res.message, 'warning');
+        return;
+    }
+
+    const lines = ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const present = new Set(lines);
+    let fresh = res.items.filter(item => !present.has(item));
+    if (!fresh.length) {
+        showToast('Todos os itens desta sequência já estão na lista.', 'info');
+        return;
+    }
+    if (lines.length + fresh.length > BATCH_SEQUENCE_MAX_ITEMS) {
+        const room = Math.max(0, BATCH_SEQUENCE_MAX_ITEMS - lines.length);
+        fresh = fresh.slice(0, room);
+        showToast(`Lista cheia: apenas ${room} item(ns) desta sequência couberam (limite de ${BATCH_SEQUENCE_MAX_ITEMS.toLocaleString('pt-BR')}).`, 'warning');
+    }
+    if (!fresh.length) return;
+
+    lines.push(...fresh);
+    ta.value = lines.join('\n');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+
+    const activeType = document.querySelector('.batch-target-type-btn.active')?.dataset.type || 'whatsapp';
+    if (!parseBatchItemsFromText(ta.value, activeType).length) {
+        showToast(`Atenção: o tipo de lote é ${Types[activeType]?.label || activeType} e nenhum item da lista vale para ele. Troque o tipo acima: Texto / Patrimônio para etiquetas, URL / Site para links.`, 'warning', 7000);
+        return;
+    }
+    showToast(`✓ ${fresh.length} item(ns) na lista: ${res.first}${res.count > 1 ? ' → ' + res.last : ''}`, 'success');
+}
+
 function handleClearWithUndo(typeKey = currentType) {
     const fieldMap = {
         whatsapp: { id: 'f_numbers', key: 'wa_numbers', btn: 'f_clear' },
@@ -9022,7 +9164,10 @@ function playScanBeep() {
         setTimeout(() => ctx.close(), 150);
     } catch(e){}
     try {
-        if ('vibrate' in navigator) navigator.vibrate([40, 20, 40]);
+        /* A vibração exige que o usuário já tenha tocado na página (o app aberto por um
+           compartilhamento ainda não teve toque): sem isso o navegador bloqueia a chamada. */
+        const hasTapped = !navigator.userActivation || navigator.userActivation.hasBeenActive;
+        if (hasTapped && 'vibrate' in navigator) navigator.vibrate([40, 20, 40]);
     } catch(e){}
 }
 
@@ -10360,58 +10505,220 @@ function runCameraDetectionLoop() {
     });
 }
 
+/* ==========================================================
+   SCANNER TOLERANTE (v4.2) — LEITURA DE ARQUIVO COM RETENTATIVAS
+   A imagem original é tentada primeiro, como sempre. Se nada for
+   lido, versões corrigidas em canvas são tentadas na sequência:
+   cinza com contraste, cores invertidas (captura de tela em modo
+   escuro), preto e branco (Otsu) e ampliação 2× para imagens pequenas.
+========================================================== */
+const SCAN_VARIANT_MAX_DIM = 1500;
+const SCAN_UPSCALE_MAX_DIM = 750;
+
+function yieldToMainThread() {
+    /* Mesmo padrão do fallback de lote: scheduler.yield() ou setTimeout. */
+    if ('scheduler' in window && 'yield' in window.scheduler) return scheduler.yield();
+    return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function otsuThreshold(grays) {
+    const histogram = new Uint32Array(256);
+    for (let p = 0; p < grays.length; p++) histogram[grays[p]]++;
+    const total = grays.length;
+    if (!total) return 127;
+
+    let sumAll = 0;
+    for (let t = 0; t < 256; t++) sumAll += t * histogram[t];
+
+    let sumDark = 0, weightDark = 0, bestVariance = -1, threshold = 127;
+    for (let t = 0; t < 256; t++) {
+        weightDark += histogram[t];
+        if (!weightDark) continue;
+        const weightLight = total - weightDark;
+        if (!weightLight) break;
+        sumDark += t * histogram[t];
+        const meanDark = sumDark / weightDark;
+        const meanLight = (sumAll - sumDark) / weightLight;
+        /* Pesos normalizados preservam a precisão em imagens grandes. */
+        const variance = (weightDark / total) * (weightLight / total) * (meanDark - meanLight) * (meanDark - meanLight);
+        if (variance > bestVariance) { bestVariance = variance; threshold = t; }
+    }
+    return threshold;
+}
+
+function buildScanVariantCanvas(source, srcW, srcH, mode, scale) {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(srcW * scale));
+    canvas.height = Math.max(1, Math.round(srcH * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    /* Fundo branco sob a transparência antes de medir o claro/escuro. */
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const data = image.data;
+    const pixels = data.length / 4;
+    const grays = new Uint8ClampedArray(pixels);
+    for (let p = 0, i = 0; p < pixels; p++, i += 4) {
+        grays[p] = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) | 0;
+    }
+
+    if (mode === 'bw') {
+        const threshold = otsuThreshold(grays);
+        for (let p = 0, i = 0; p < pixels; p++, i += 4) {
+            const v = grays[p] <= threshold ? 0 : 255;
+            data[i] = data[i + 1] = data[i + 2] = v;
+            data[i + 3] = 255;
+        }
+    } else {
+        let min = 255, max = 0;
+        for (let p = 0; p < pixels; p++) {
+            if (grays[p] < min) min = grays[p];
+            if (grays[p] > max) max = grays[p];
+        }
+        const range = Math.max(1, max - min);
+        for (let p = 0, i = 0; p < pixels; p++, i += 4) {
+            let v = Math.round((grays[p] - min) * 255 / range);
+            if (mode === 'invert') v = 255 - v;
+            data[i] = data[i + 1] = data[i + 2] = v;
+            data[i + 3] = 255;
+        }
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+}
+
+async function loadImageSourceForScan(file) {
+    if (typeof createImageBitmap === 'function') {
+        try {
+            return await createImageBitmap(file);
+        } catch (e) {
+            console.warn('createImageBitmap falhou; tentando <img>:', e);
+        }
+    }
+    const img = new Image();
+    const objUrl = URL.createObjectURL(file);
+    img.src = objUrl;
+    try {
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+        return img;
+    } finally {
+        /* A imagem continua em uso pelas retentativas: revoga depois de um tempo seguro. */
+        setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (e) {} }, 30000);
+    }
+}
+
+async function detectWithNativeDetector(detector, source) {
+    if (!detector || !source) return null;
+    try {
+        const barcodes = await detector.detect(source);
+        const first = Array.isArray(barcodes) ? barcodes[0] : null;
+        return first?.rawValue || null;
+    } catch (e) {
+        console.warn('BarcodeDetector nativo falhou na imagem:', e);
+        return null;
+    }
+}
+
+async function decodeImageWithHtml5(imageFile) {
+    if (typeof Html5Qrcode === 'undefined' || !imageFile) return null;
+    let wrap = $('html5QrCodeFileReaderWrap');
+    if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'html5QrCodeFileReaderWrap';
+        wrap.style.display = 'none';
+        document.body.appendChild(wrap);
+    }
+    const html5Qr = new Html5Qrcode('html5QrCodeFileReaderWrap');
+    try {
+        return await html5Qr.scanFile(imageFile, true);
+    } catch (h5Err) {
+        console.warn('Html5Qrcode falhou na imagem:', h5Err);
+        return null;
+    } finally {
+        try { html5Qr.clear(); } catch (e) {}
+    }
+}
+
+async function decodeCanvasWithHtml5(canvas) {
+    if (typeof File !== 'function') return null;
+    const blob = await new Promise(resolve => {
+        try { canvas.toBlob(resolve, 'image/png'); } catch (e) { resolve(null); }
+    });
+    return blob ? decodeImageWithHtml5(new File([blob], 'qr-pro-variante.png', { type: 'image/png' })) : null;
+}
+
+async function decodeImageFileBestEffort(file, detector) {
+    let source = null;
+    try {
+        source = await loadImageSourceForScan(file);
+    } catch (e) {
+        console.warn('Falha ao abrir a imagem para leitura:', e);
+    }
+    try {
+        /* 1) Imagem original, na mesma ordem de antes: detector nativo, depois Html5Qrcode. */
+        const directText = (source ? await detectWithNativeDetector(detector, source) : null)
+            || await decodeImageWithHtml5(file);
+        if (directText) return { text: directText, enhanced: '' };
+
+        /* 2) Nada lido: tentar versões corrigidas da imagem. A primeira que for lida encerra. */
+        if (!source) return { unreadable: true };
+        const srcW = source.naturalWidth || source.width || 0;
+        const srcH = source.naturalHeight || source.height || 0;
+        const longest = Math.max(srcW, srcH);
+        if (!longest) return { unreadable: true };
+        const fit = Math.min(1, SCAN_VARIANT_MAX_DIM / longest);
+        const variants = [
+            { label: 'cinza com contraste', mode: 'gray', scale: fit },
+            { label: 'cores invertidas', mode: 'invert', scale: fit },
+            { label: 'preto e branco', mode: 'bw', scale: fit }
+        ];
+        if (longest <= SCAN_UPSCALE_MAX_DIM) {
+            variants.push(
+                { label: 'ampliação 2×', mode: 'gray', scale: 2 },
+                { label: 'ampliação 2× em preto e branco', mode: 'bw', scale: 2 }
+            );
+        }
+        for (const variant of variants) {
+            await yieldToMainThread();
+            let canvas;
+            try {
+                canvas = buildScanVariantCanvas(source, srcW, srcH, variant.mode, variant.scale);
+            } catch (e) {
+                console.warn('Falha ao gerar variante de leitura:', variant.label, e);
+                continue;
+            }
+            const text = await detectWithNativeDetector(detector, canvas)
+                || await decodeCanvasWithHtml5(canvas);
+            if (text) return { text, enhanced: variant.label };
+        }
+        return null;
+    } finally {
+        source?.close?.();
+    }
+}
+
 async function scanQrFromFile(file) {
     if (!file) return;
     try {
         showToast('Processando imagem do QR Code...', 'info', 1500);
 
         const detector = await getOrInitBarcodeDetector();
-        if (detector) {
-            let objUrl = null;
-            try {
-                let source = null;
-                if (typeof createImageBitmap === 'function') {
-                    source = await createImageBitmap(file);
-                } else {
-                    const img = new Image();
-                    objUrl = URL.createObjectURL(file);
-                    img.src = objUrl;
-                    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
-                    source = img;
-                }
-                const barcodes = await detector.detect(source);
-                if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
-                    handleScanSuccess(barcodes[0].rawValue, 'file');
-                    return;
-                }
-            } catch(e) {
-                console.warn('BarcodeDetector nativo falhou na imagem:', e);
-            } finally {
-                if (objUrl) {
-                    try { URL.revokeObjectURL(objUrl); } catch(e){}
-                }
+        const result = await decodeImageFileBestEffort(file, detector);
+        if (result?.text) {
+            handleScanSuccess(result.text, 'file');
+            if (result.enhanced) {
+                showToast(`✓ QR Code lido com aprimoramento automático (${result.enhanced}).`, 'success', 5000);
             }
+            return;
         }
-
-        if (typeof Html5Qrcode !== 'undefined') {
-            try {
-                let tempWrap = $('html5QrCodeFileReaderWrap');
-                if (!tempWrap) {
-                    tempWrap = document.createElement('div');
-                    tempWrap.id = 'html5QrCodeFileReaderWrap';
-                    tempWrap.style.display = 'none';
-                    document.body.appendChild(tempWrap);
-                }
-                const html5Qr = new Html5Qrcode('html5QrCodeFileReaderWrap');
-                const decoded = await html5Qr.scanFile(file, true);
-                try { html5Qr.clear(); } catch(e){}
-                if (decoded) {
-                    handleScanSuccess(decoded, 'file');
-                    return;
-                }
-            } catch(h5Err) {
-                console.warn('Html5Qrcode falhou na imagem:', h5Err);
-            }
+        if (result?.unreadable) {
+            showToast('Não foi possível abrir esta imagem. O arquivo pode estar corrompido ou em um formato não suportado; use PNG ou JPG.', 'error');
+            return;
         }
 
         showToast('Nenhum QR Code detectado na imagem selecionada. Verifique nitidez e enquadramento.', 'warning');
@@ -11507,6 +11814,114 @@ function setupPwa() {
 }
 
 /* ==========================================================
+   WEB SHARE TARGET — RECEBER COMPARTILHAMENTO (v4.2)
+   Com o app instalado, "Compartilhar" envia um POST que o Service
+   Worker grava no Cache Storage; o app então abre em #share-target,
+   consome o conteúdo aqui e apaga o cache (uso único).
+========================================================== */
+const SHARE_TARGET_CACHE = 'qr-pro-share-target-v1';
+const SHARE_TARGET_TTL_MS = 24 * 60 * 60 * 1000;
+const SHARED_PAYLOAD_FIELDS = {
+    url:      'f_urls',
+    whatsapp: 'f_numbers',
+    text:     'f_text'
+};
+
+function isSharedHttpUrl(value) {
+    if (!value || /\s/.test(value) || !isSafeUrlScheme(value)) return false;
+    if (/^https?:\/\//i.test(value)) return true;
+    /* Sem esquema: exige um host com ponto e terminação alfabética (ex.: exemplo.com.br/cardapio). */
+    return !/^[a-z][a-z0-9+.-]*:/i.test(value) && /^(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]\S*)?$/i.test(value);
+}
+
+function normalizeSharedPhone(value) {
+    const text = String(value || '').trim();
+    /* Só aceita texto formado exclusivamente por algarismos e separadores de telefone. */
+    if (!/^\+?[\d\s().-]+$/.test(text)) return '';
+    const digits = text.replace(/[^\d+]/g, '');
+    return /^\+?\d{10,13}$/.test(digits) ? digits : '';
+}
+
+/* Função pura: decide qual formulário do Gerador recebe o conteúdo compartilhado. */
+function classifySharedPayload({ url = '', text = '', title = '' } = {}) {
+    const urlField = String(url ?? '').trim();
+    const textField = String(text ?? '').trim();
+    const titleField = String(title ?? '').trim();
+
+    if (isSharedHttpUrl(urlField)) return { type: 'url', value: urlField };
+    if (isSharedHttpUrl(textField)) return { type: 'url', value: textField };
+    const phone = normalizeSharedPhone(textField);
+    if (phone) return { type: 'whatsapp', value: phone };
+    /* Sem texto, um link de esquema seguro (mailto:, tel:…) vira QR de texto; esquema inseguro é descartado. */
+    const safeLink = urlField && isSafeUrlScheme(urlField) ? urlField : '';
+    const value = textField || safeLink || titleField;
+    return value ? { type: 'text', value } : null;
+}
+
+function openSharedPayloadInGenerator(intent) {
+    const fieldId = SHARED_PAYLOAD_FIELDS[intent?.type];
+    if (!fieldId || !intent.value) return;
+    switchAppMode('generator');
+    switchType(intent.type);
+    const field = $(fieldId);
+    if (!field) return;
+    /* O evento input dispara o mesmo caminho de quem digita: estado salvo, prévia e contador. */
+    field.value = intent.value;
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+    const notes = {
+        url: 'Link compartilhado carregado no Gerador.',
+        whatsapp: 'Número compartilhado aberto como WhatsApp.',
+        text: 'Texto compartilhado carregado no Gerador.'
+    };
+    showToast(notes[intent.type], 'success');
+}
+
+async function consumeWebShareTarget() {
+    if (!('caches' in window)) return;
+    const openedFromShare = location.hash.startsWith('#share-target');
+    if (!openedFromShare) {
+        /* Abertura comum: descarta a sobra de um compartilhamento que não chegou a ser consumido. */
+        try { await caches.delete(SHARE_TARGET_CACHE); } catch (e) { /* sem Cache Storage */ }
+        return;
+    }
+    try { history.replaceState(null, '', location.pathname); } catch { /* file:// sem suporte: a âncora é inofensiva */ }
+    try {
+        const cache = await caches.open(SHARE_TARGET_CACHE);
+        /* As entradas são gravadas com a URL do Service Worker como base (a raiz do app).
+           Localizar pelo nome evita depender do caminho da página em cada implantação. */
+        const entries = await cache.keys();
+        const entryName = request => new URL(request.url).pathname.split('/').pop();
+        const metaReq = entries.find(request => entryName(request) === 'share-meta');
+        const fileReq = entries.find(request => entryName(request) === 'shared-file');
+        const metaResp = metaReq ? await cache.match(metaReq) : null;
+        const meta = metaResp ? await metaResp.json().catch(() => null) : null;
+        const isFresh = Boolean(meta) && Date.now() - (Number(meta.ts) || 0) <= SHARE_TARGET_TTL_MS;
+        const sharedFile = isFresh && Array.isArray(meta.files) ? meta.files[0] : null;
+        const fileResp = sharedFile && fileReq ? await cache.match(fileReq) : null;
+        /* Uso único: lido ou vencido, o conteúdo compartilhado sai do aparelho. */
+        await caches.delete(SHARE_TARGET_CACHE);
+        if (!isFresh) return;
+
+        if (fileResp && typeof File === 'function') {
+            const blob = await fileResp.blob();
+            const rawName = fileResp.headers.get('X-Qrpro-Share-Name') || sharedFile.name || 'compartilhado.png';
+            let name = rawName;
+            try { name = decodeURIComponent(rawName); } catch (e) { /* já legível */ }
+            const safeName = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') || 'compartilhado.png';
+            const file = new File([blob], safeName, { type: sharedFile.type || blob.type || 'image/png' });
+            /* Abre na aba de arquivo do Scanner, sem acionar a câmera. */
+            $('scannerFileTab')?.click();
+            switchAppMode('scanner');
+            scanQrFromFile(file);
+            return;
+        }
+        openSharedPayloadInGenerator(classifySharedPayload(meta));
+    } catch (e) {
+        console.warn('[Share Target] Falha ao receber compartilhamento:', e);
+    }
+}
+
+/* ==========================================================
    INICIALIZAÇÃO DA APLICAÇÃO (DOMContentLoaded)
 ========================================================= */
 document.addEventListener('DOMContentLoaded', () => {
@@ -11838,6 +12253,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if ($('batchFeedback')) $('batchFeedback').style.display = 'none';
         refreshBatchQuickCounter();
     });
+
+    /* --- Gerador de Sequências Numéricas (v4.2) --- */
+    $('seqGenerateBtn')?.addEventListener('click', applyBatchSequence);
+    ['seqPrefixInput', 'seqSuffixInput', 'seqStartInput', 'seqEndInput', 'seqStepInput', 'seqPadSelect'].forEach(id => {
+        $(id)?.addEventListener('input', updateBatchSequencePreview);
+        $(id)?.addEventListener('change', updateBatchSequencePreview);
+    });
+    updateBatchSequencePreview();
 
     $('batchDownloadSampleCsvBtn')?.addEventListener('click', () => {
         const headerLabel = Types[selectedBatchTargetType]?.label || 'Itens';
@@ -12183,6 +12606,17 @@ document.addEventListener('DOMContentLoaded', () => {
     window.openBatchLabelsA4PrintSheet = openBatchLabelsA4PrintSheet;
     window.BUSINESS_KITS = BUSINESS_KITS;
     window.applyBusinessKit = applyBusinessKit;
+
+    // Utilitários do release v4.2 (Sequências em Lote, Share Target e Scanner Tolerante)
+    window.buildBatchSequence = buildBatchSequence;
+    window.applyBatchSequence = applyBatchSequence;
+    window.classifySharedPayload = classifySharedPayload;
+    window.openSharedPayloadInGenerator = openSharedPayloadInGenerator;
+    window.otsuThreshold = otsuThreshold;
+
+    // Web Share Target (v4.2): consome o conteúdo se a aba foi aberta por um compartilhamento
+    // e descarta sobras de compartilhamentos não consumidos nas aberturas comuns
+    consumeWebShareTarget();
 });
 </script>
 </body>

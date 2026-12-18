@@ -445,6 +445,70 @@
                     recordTest(25, 'Backup JSON & Controles v4.2', 'Validação de backup JSON e controles v4.2', false, e.message);
                 }
 
+                // Teste 26: Gerador de Sequências Numéricas em Lote (buildBatchSequence)
+                try {
+                    const tables = win.buildBatchSequence({ prefix: 'MESA-', start: 1, end: 40 });
+                    const padded = win.buildBatchSequence({ prefix: 'MESA-', start: 1, end: 40, pad: '3' });
+                    const stepped = win.buildBatchSequence({ prefix: 'PAT-', start: 0, end: 20, step: 5, suffix: '-A' });
+                    const single = win.buildBatchSequence({ start: 7, end: 7 });
+                    const reversed = win.buildBatchSequence({ start: 10, end: 2 });
+                    const brokenStep = win.buildBatchSequence({ start: 1, end: 5, step: 'abc' });
+                    const huge = win.buildBatchSequence({ start: 0, end: 9999999 });
+                    const comma = win.buildBatchSequence({ prefix: 'A,B', start: 1, end: 3 });
+                    const okSeq = tables.ok && tables.count === 40 && tables.first === 'MESA-01' && tables.last === 'MESA-40'
+                        && padded.first === 'MESA-001' && padded.last === 'MESA-040'
+                        && stepped.items.join('|') === 'PAT-00-A|PAT-05-A|PAT-10-A|PAT-15-A|PAT-20-A'
+                        && single.count === 1 && single.first === '7'
+                        && !reversed.ok && !brokenStep.ok && !huge.ok && !comma.ok
+                        && new Set(tables.items).size === 40;
+                    recordTest(26, 'Lote · Sequências', 'buildBatchSequence: zeros automáticos e fixos, passo, sufixo, duplicatas e recusas (inversão, passo inválido, limite, vírgula)', Boolean(okSeq), `${tables.first} … ${tables.last} | ${padded.first} … ${padded.last} | ${stepped.count} itens com passo 5`);
+                } catch(e) {
+                    recordTest(26, 'Lote · Sequências', 'buildBatchSequence', false, e.message);
+                }
+
+                // Teste 27: Recebimento de Compartilhamento (classifySharedPayload)
+                try {
+                    const fromUrl = win.classifySharedPayload({ title: 'Cardápio', text: 'https://exemplo.com/cardapio', url: 'https://exemplo.com/cardapio' });
+                    const fromText = win.classifySharedPayload({ text: 'exemplo.com.br/mesa/12' });
+                    const fromPhone = win.classifySharedPayload({ text: '+55 (11) 99999-8888' });
+                    const fromMulti = win.classifySharedPayload({ text: 'Rua A, 10\nBairro Centro' });
+                    const fromTitle = win.classifySharedPayload({ title: 'Pedido #42' });
+                    const blocked = win.classifySharedPayload({ url: 'javascript:alert(1)', title: 'Pedido #42' });
+                    const dropped = win.classifySharedPayload({ url: 'javascript:alert(1)' });
+                    const mailto = win.classifySharedPayload({ url: 'mailto:oi@exemplo.com' });
+                    const dateLike = win.classifySharedPayload({ text: '18/12/2026 às 10h' });
+                    const okShare = fromUrl.type === 'url' && fromUrl.value === 'https://exemplo.com/cardapio'
+                        && fromText.type === 'url' && fromText.value === 'exemplo.com.br/mesa/12'
+                        && fromPhone.type === 'whatsapp' && fromPhone.value === '+5511999998888'
+                        && fromMulti.type === 'text' && fromMulti.value === 'Rua A, 10\nBairro Centro'
+                        && fromTitle.type === 'text' && fromTitle.value === 'Pedido #42'
+                        && blocked.type === 'text' && blocked.value === 'Pedido #42'
+                        && dropped === null
+                        && mailto.type === 'text' && mailto.value === 'mailto:oi@exemplo.com'
+                        && dateLike.type === 'text';
+                    recordTest(27, 'Share Target', 'classifySharedPayload: link, link como texto, telefone, texto com quebras, título, esquema javascript: rejeitado', Boolean(okShare), `url=${fromUrl.type} | texto-link=${fromText.type} | telefone=${fromPhone.type} | texto=${fromMulti.type} | javascript:→${blocked.type} / ${dropped === null ? 'descartado' : 'aceito'}`);
+                } catch(e) {
+                    recordTest(27, 'Share Target', 'classifySharedPayload', false, e.message);
+                }
+
+                // Teste 28: Controles das Sequências (rótulos acessíveis) e Limiar de Otsu
+                try {
+                    const seqIds = ['seqPrefixInput', 'seqStartInput', 'seqEndInput', 'seqStepInput', 'seqSuffixInput', 'seqPadSelect', 'seqGenerateBtn', 'seqPreviewBadge'];
+                    const allPresent = seqIds.every(id => Boolean(doc.getElementById(id)));
+                    const allNamed = ['seqPrefixInput', 'seqStartInput', 'seqEndInput', 'seqStepInput', 'seqSuffixInput', 'seqPadSelect']
+                        .every(id => doc.getElementById(id)?.hasAttribute('aria-label'));
+                    const live = doc.getElementById('seqPreviewBadge')?.getAttribute('aria-live') === 'polite';
+                    /* Histograma bimodal: metade dos pixels em 40, metade em 200 → o limiar cai entre os dois picos. */
+                    const bimodal = new Uint8ClampedArray(2000);
+                    bimodal.fill(40, 0, 1000);
+                    bimodal.fill(200, 1000);
+                    const threshold = win.otsuThreshold(bimodal);
+                    const okCtrl = allPresent && allNamed && live && threshold >= 40 && threshold < 200;
+                    recordTest(28, 'Lote · Sequências & Scanner', 'Controles de sequência com aria-label, prévia em região viva e limiar de Otsu em histograma bimodal', Boolean(okCtrl), `8 controles, 6 com aria-label | limiar Otsu=${threshold}`);
+                } catch(e) {
+                    recordTest(28, 'Lote · Sequências & Scanner', 'Controles de sequência e Otsu', false, e.message);
+                }
+
             } catch(err) {
                 recordTest(0, 'Execução Global', 'Erro ao instanciar iframe de testes', false, err.message);
             }
